@@ -33,8 +33,12 @@ DEPENDABOT = Path(".github/dependabot.yml")
 # The tables of the Issues section of GOVERNANCE.md that explain the labels.
 LABEL_TABLES = {"| Priority | Use |", "| Label | Use |"}
 TABLE_LABEL = re.compile(r"^\|\s*`([^`]+)`\s*\|")
-# The target completion date: the Schedule section's line takes precedence over
-# the form field, which GitHub renders as a heading followed by the value.
+# The planned start and target completion dates: the Schedule section's line
+# takes precedence over the form field, which GitHub renders as a heading
+# followed by the value.
+START_LINE = re.compile(r"Planned start:\s*\*\*([^*\n]*)\*\*", re.I)
+START_FIELD = "start_date"
+START_LABEL = "Planned start date"
 TARGET_LINE = re.compile(r"Target completion:\s*\*\*([^*\n]*)\*\*", re.I)
 TARGET_FIELD = "target_end_date"
 TARGET_LABEL = "Target end date"
@@ -102,22 +106,39 @@ def heading_words(heading: str) -> str:
     return re.sub(r"^\W+", "", heading).strip().lower()
 
 
-def target_date(body: str) -> str | None:
-    """The issue's target completion date as written, or None if it states none.
-
-    The line ``Target completion: **YYYY-MM-DD**`` of the Schedule section (the
+def schedule_values(body: str, pattern: re.Pattern[str]) -> list[str]:
+    """Every value of the planning line ``pattern`` in the Schedule section (the
     first heading whose first word is "Schedule", such as "Schedule — baseline
-    2026-10-29") takes precedence; otherwise the first non-blank line under the
-    form field's heading, unless GitHub rendered it as unanswered.
-    """
+    2026-10-29"), in order and as written."""
     schedule = section(body, lambda heading: re.match(r"schedule\b", heading_words(heading)) is not None)
-    if schedule is not None:
-        for line in schedule:
-            if match := TARGET_LINE.search(line):
-                return match.group(1).strip()
-    field = section(body, lambda heading: heading_words(heading) == TARGET_LABEL.lower())
+    return [value.strip() for line in schedule or () for value in pattern.findall(line)]
+
+
+def planned_date(body: str, pattern: re.Pattern[str], label: str) -> str | None:
+    """A planning date as written, or None if the issue states none.
+
+    The first Schedule line matching ``pattern`` takes precedence; otherwise the
+    first non-blank line under the form field's heading ``label``, unless GitHub
+    rendered it as unanswered.
+    """
+    values = schedule_values(body, pattern)
+    if values:
+        return values[0]
+    field = section(body, lambda heading: heading_words(heading) == label.lower())
     value = next((line.strip() for line in field or () if line.strip()), None)
     return None if value in (None, NO_RESPONSE) else value
+
+
+def target_date(body: str) -> str | None:
+    """The target completion date: ``Target completion: **YYYY-MM-DD**`` under
+    Schedule, else the form's *Target end date* field."""
+    return planned_date(body, TARGET_LINE, TARGET_LABEL)
+
+
+def start_date(body: str) -> str | None:
+    """The planned start date: ``Planned start: **YYYY-MM-DD**`` under Schedule,
+    else the form's *Planned start date* field."""
+    return planned_date(body, START_LINE, START_LABEL)
 
 
 def calendar_date(text: str) -> date | None:
@@ -140,22 +161,56 @@ def milestone_due_date(issue: Issue) -> date | None:
     return due
 
 
+def conflict_findings(issue: Issue) -> list[Finding]:
+    """The Schedule section may repeat a planning line only with the same value."""
+    findings = []
+    for rule, pattern, line in (("start-date-conflict", START_LINE, "Planned start"),
+                                ("target-date-conflict", TARGET_LINE, "Target completion")):
+        values = list(dict.fromkeys(schedule_values(issue.body, pattern)))
+        if len(values) > 1:
+            listed = ", ".join(repr(value) for value in values)
+            findings.append(Finding(issue.number, rule,
+                                    f"has conflicting `{line}` lines under Schedule ({listed}): "
+                                    "keep one"))
+    return findings
+
+
+def checked_date(number: int, written: str | None, kind: str) -> Finding | date:
+    """The stated ``kind`` date ("start" or "target") as a date, or its
+    ``-date-missing`` or ``-date-invalid`` finding."""
+    name, line = (("planned start", "Planned start") if kind == "start"
+                  else ("target completion", "Target completion"))
+    if written is None:
+        return Finding(number, f"{kind}-date-missing",
+                       f"states no {name} date: add `{line}: **YYYY-MM-DD**` under Schedule")
+    found = calendar_date(written)
+    if found is None:
+        return Finding(number, f"{kind}-date-invalid",
+                       f"has {name} date {written!r}, which is not a real YYYY-MM-DD date")
+    return found
+
+
 def schedule_findings(issue: Issue) -> list[Finding]:
-    """The milestone must be open, and the target date real and not after its due date."""
+    """The milestone must be open and have a due date; the start and target dates
+    must be real and not conflicting, the start not after the target, and the
+    target not after the milestone's due date (it may equal it)."""
     findings = []
     if issue.milestone and issue.milestone_state == "closed":
         findings.append(Finding(issue.number, "milestone-closed",
                                 f"is in the closed milestone {issue.milestone!r}"))
-    written = target_date(issue.body)
-    if written is None:
-        return findings + [Finding(issue.number, "target-date-missing",
-                                   "states no target completion date: add "
-                                   "`Target completion: **YYYY-MM-DD**` under Schedule")]
-    target = calendar_date(written)
-    if target is None:
-        return findings + [Finding(issue.number, "target-date-invalid",
-                                   f"has target completion date {written!r}, "
-                                   "which is not a real YYYY-MM-DD date")]
+    if issue.milestone and issue.milestone_due is None:
+        findings.append(Finding(issue.number, "milestone-due-missing",
+                                f"is in the milestone {issue.milestone!r}, which has no due date"))
+    findings += conflict_findings(issue)
+    start = checked_date(issue.number, start_date(issue.body), "start")
+    target = checked_date(issue.number, target_date(issue.body), "target")
+    findings += [found for found in (start, target) if isinstance(found, Finding)]
+    if isinstance(target, Finding):
+        return findings
+    if isinstance(start, date) and start > target:
+        findings.append(Finding(issue.number, "start-date-after-target",
+                                f"has planned start date {start.isoformat()}, after its "
+                                f"target completion date {target.isoformat()}"))
     due = milestone_due_date(issue)
     if due is not None and target > due:
         findings.append(Finding(issue.number, "target-date-after-due",
@@ -202,8 +257,13 @@ def dependency_findings(issue: Issue, states: Mapping[int, str], repository: str
     open_prerequisites = sorted(n for n in named if states.get(n) == "open")
     external = any(EXTERNAL.match(line) for line in section)
     blocked = BLOCKED in issue.labels
-    findings = [Finding(issue.number, "dependencies", f"names #{n}, which does not exist")
-                for n in missing]
+    findings = []
+    if [line.strip() for line in section if line.strip()] in ([], [NO_RESPONSE]):
+        findings.append(Finding(issue.number, "dependencies-empty",
+                                "has an empty dependency section: name each prerequisite "
+                                "or write None"))
+    findings += [Finding(issue.number, "dependencies", f"names #{n}, which does not exist")
+                 for n in missing]
     if blocked and not open_prerequisites and not external:
         findings.append(Finding(issue.number, "blocked",
                                 "is blocked but names no open prerequisite or external "
@@ -218,11 +278,45 @@ def dependency_findings(issue: Issue, states: Mapping[int, str], repository: str
     return findings
 
 
+def reachable(graph: Mapping[int, Collection[int]], start: int) -> set[int]:
+    """The nodes reachable from ``start`` in one or more steps."""
+    seen: set[int] = set()
+    stack = list(graph.get(start, ()))
+    while stack:
+        node = stack.pop()
+        if node not in seen:
+            seen.add(node)
+            stack.extend(graph.get(node, ()))
+    return seen
+
+
+def cycle_findings(issues: Sequence[Issue], repository: str) -> list[Finding]:
+    """Each open issue in a cycle of open issues that name each other, directly or
+    through others, in their dependency sections. Closed issues and pull requests
+    never close a cycle."""
+    open_numbers = {issue.number for issue in issues if issue.state == "open"}
+    graph = {issue.number: references(dependency_section(issue.body) or (), repository,
+                                      issue.number) & open_numbers
+             for issue in issues if issue.state == "open"}
+    reach = {number: reachable(graph, number) for number in graph}
+    findings = []
+    for number in sorted(graph):
+        # references() drops self-references, so a cycle has two or more issues.
+        if number in reach[number]:
+            others = ", ".join(f"#{n}" for n in sorted(reach[number])
+                               if n != number and number in reach[n])
+            findings.append(Finding(number, "dependency-cycle",
+                                    f"is in a dependency cycle with {others}: "
+                                    "remove the dependency that does not hold"))
+    return findings
+
+
 def audit(issues: Sequence[Issue], states: Mapping[int, str], repository: str,
           catalogue: set[str] | None = None, pulls: Collection[int] = (),
           *, assignee: str) -> list[Finding]:
     """Audit every open issue; ``states`` maps every known issue number to its state
-    and ``pulls`` holds the numbers of the repository's pull requests."""
+    and ``pulls`` holds the numbers of the repository's pull requests. Dependency
+    cycles are reported last, after the findings of each issue."""
     findings = []
     for issue in sorted(issues, key=lambda item: item.number):
         if issue.state != "open":
@@ -234,7 +328,7 @@ def audit(issues: Sequence[Issue], states: Mapping[int, str], repository: str,
             findings += [Finding(issue.number, "catalogue", f"has label {label!r}, "
                                  "which is not in .github/labels.json")
                          for label in issue.labels if label not in catalogue]
-    return findings
+    return findings + cycle_findings(issues, repository)
 
 
 def catalogue_labels(root: Path) -> set[str]:
@@ -342,7 +436,9 @@ def config_findings(root: Path) -> list[str]:
             problems.append(f"{name} must assign {assignee}")
         if not re.search(r"^\s*id:\s*dependencies\s*$", text, re.M):
             problems.append(f"{name} has no dependencies field")
-        problems += target_field_problems(name, text)
+        problems += date_field_problems(name, text, START_FIELD, START_LABEL)
+        problems += date_field_problems(name, text, TARGET_FIELD, TARGET_LABEL)
+        problems += field_order_problems(name, text, START_FIELD, TARGET_FIELD)
     config = forms / "config.yml"
     if not config.is_file() or not re.search(r"^blank_issues_enabled:\s*false\s*$",
                                              config.read_text(encoding="utf-8"), re.M):
@@ -380,22 +476,30 @@ def form_field(text: str, field_id: str) -> list[str] | None:
     return None
 
 
-def target_field_problems(name: str, text: str) -> list[str]:
-    """The form must ask for the target end date as a required input whose label
-    is the heading ``target_date`` reads."""
-    element = form_field(text, TARGET_FIELD)
+def date_field_problems(name: str, text: str, field_id: str, label: str) -> list[str]:
+    """The form must ask for a planning date as a required input whose label is
+    the heading ``planned_date`` reads: ``label``, after any leading emoji."""
+    element = form_field(text, field_id)
     if element is None:
-        return [f"{name} has no {TARGET_FIELD} field"]
+        return [f"{name} has no {field_id} field"]
     joined = "\n".join(element)
     problems = []
     if not re.match(r"^\s*-\s+type:\s*input\s*$", element[0]):
-        problems.append(f"{name}: {TARGET_FIELD} must be an input")
-    label = re.search(r"^\s*label:\s*(.*?)\s*$", joined, re.M)
-    if not label or heading_words(label.group(1).strip("\"'")) != TARGET_LABEL.lower():
-        problems.append(f"{name}: {TARGET_FIELD} must have the label {TARGET_LABEL!r}")
+        problems.append(f"{name}: {field_id} must be an input")
+    found = re.search(r"^\s*label:\s*(.*?)\s*$", joined, re.M)
+    if not found or heading_words(found.group(1).strip("\"'")) != label.lower():
+        problems.append(f"{name}: {field_id} must have the label {label!r}")
     if not re.search(r"^\s*validations:\s*\n\s*required:\s*true\s*$", joined, re.M):
-        problems.append(f"{name}: {TARGET_FIELD} must be required")
+        problems.append(f"{name}: {field_id} must be required")
     return problems
+
+
+def field_order_problems(name: str, text: str, first: str, second: str) -> list[str]:
+    """When the form has both fields, ``first`` must come just before ``second``."""
+    ids = re.findall(r"^\s*id:\s*(\S+)\s*(?:#.*)?$", text, re.M)
+    if first in ids and second in ids and ids.index(first) + 1 != ids.index(second):
+        return [f"{name}: {first} must come just before {second}"]
+    return []
 
 
 def flow_list(text: str, key: str) -> list[str]:
