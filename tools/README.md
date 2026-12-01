@@ -365,14 +365,15 @@ its last value and could hide, say, a second `issues:` entry.
   | `traffic-history.yml` / `collect` | `contents` |
   | `traffic-history.yml` / `alert` | `issues` |
   | `pr-milestones.yml` / `reconcile` | `pull-requests` |
-  | `codeql.yml` / `analyze` | `security-events` |
+  | `codeql.yml` / `analyze` (not on pull requests) | `security-events` |
 
 - **Required check:** the job of `repository-integrity.yml` must be named as
   the required check of [docs/GOVERNANCE.md](../docs/GOVERNANCE.md#-protection-policy)
   and of the rulesets in
   [docs/REPOSITORY_SETTINGS.md](../docs/REPOSITORY_SETTINGS.md), have no
-  `if` and no `strategy`, and filter `pull_request` and `push` only by the
-  protected branches, `main` and `release/**`, with no path filter. It
+  `if` and no `strategy`, run on `pull_request` with no filter at all and
+  filter `push` only by the protected branches, `main` and `release/**`,
+  with no path filter. It
   pins Python and Node.js to exact `X.Y.Z` versions, and its concurrency
   groups a pull request's runs by number, cancelling only an older run of the
   same pull request, while every push or manual run has a group of its own.
@@ -386,15 +387,21 @@ its last value and could hide, say, a second `issues:` entry.
 - **`link-check.yml`:** its only events are `schedule` and
   `workflow_dispatch`, so it never runs on a pull request, and its workflow
   and job permissions are `{}` or `contents: read`.
+- **CodeQL:** `codeql.yml` has exactly the jobs `analyze-pr`, run only on
+  pull requests, with no write permission and one analysis with
+  `upload: never`, and `analyze`, run on every other event.
 - **Dependabot:** `github-actions` (`/`) and `pip` (`/tools`), the pinned
   ecosystems, are each covered exactly once; no update sets a milestone;
-  each update's only priority label is `P3`.
+  each update sets `cooldown.default-days: 14`; each update's only priority
+  label is `P3`.
 
 `test_check_workflows.py`, in `tool-tests`, breaks each rule on a copy of the
 files and expects its finding. It also runs the inline script of
 `pr-milestones.yml` against a fake GitHub API: a pull request with a milestone
 is cleared, a scan over three pages clears every pull request with a
-milestone and no issue, and a number that belongs to an issue is refused.
+milestone and no issue, a number that belongs to an issue is refused, a
+removal that the read-back does not confirm fails, and the job summary lists
+each removal with the milestone title escaped for its table cell.
 
 PyYAML is hash-locked in `tools/requirements-quality-ci.txt`. Without it the
 gate is **NOT RUN** locally; when `GITHUB_ACTIONS` is set it runs and fails,
@@ -453,8 +460,8 @@ series is a decision of its own.
 ## ☁️ Continuous integration
 
 `.github/workflows/repository-integrity.yml` runs `python tools/check.py --ci`
-on every pull request into `main` or `release/**`, on every push to them and
-on manual dispatch. It has no path filter, so its `Repository integrity` job
+on every pull request, whatever its base, on every push to `main` or
+`release/**` and on manual dispatch. It has no path filter, so its `Repository integrity` job
 reports on every pull request and can be made a required check.
 
 - A newer run of the same pull request cancels the older one; a push or a
@@ -477,8 +484,11 @@ reports on every pull request and can be made a required check.
 can be read from any commit: the `actions`, `javascript-typescript` and
 `python` languages, `build-mode: none`, the `security-extended` query suite,
 on pull requests into and pushes to `main` and `release/**`, weekly and on
-manual dispatch. Its only write permission is `security-events: write`, to
-upload the results; the VBA is not analysed. It replaces GitHub's default
+manual dispatch. A pull request is analysed by the job `analyze-pr`, with no
+write permission and `upload: never`; its SARIF is kept as an artifact for 30
+days. The other events run the job `analyze`, whose only write permission is
+`security-events: write`, to upload the results; `workflow-invariants`
+checks this split. The VBA is not analysed. It replaces GitHub's default
 setup, which must stay switched off in **Settings → Code security**: both
 together would run every scan twice, and GitHub refuses results from this
 workflow while the default setup is on. It is not a required check.
@@ -510,8 +520,9 @@ Nothing merges automatically. Before merging an update:
 4. Review the final diff and head SHA yourself: the code-review bot does not
    review bot-authored pull requests (`docs/GOVERNANCE.md`, Review).
 
-Python version updates to `tools/requirements-quality-ci.txt` use a 14-day
-`cooldown.default-days` for all packages. Eligible versions are considered at
+GitHub Actions and Python version updates use a 14-day
+`cooldown.default-days` for all packages, and `workflow-invariants` requires
+it on every update. Eligible versions are considered at
 the next weekly check; this is not a promise of a PR exactly on day 14.
 Cooldown applies to version updates, not Dependabot security updates. See the
 [GitHub options reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown).

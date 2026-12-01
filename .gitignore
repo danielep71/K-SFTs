@@ -205,6 +205,14 @@ Icon[[:cntrl:]]
 *.pvk
 *.key
 *.pem
+*.jks
+*.keystore
+*.kdbx
+
+# Private SSH keys by their default names; public halves stay trackable.
+id_rsa*
+id_ed25519*
+!*.pub
 
 
 #------------------------------------------------------------------------------
