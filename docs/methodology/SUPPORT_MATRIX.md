@@ -7,6 +7,12 @@ of the workbook and the reason. It records my decisions of 2026-10-30
 ([#172](https://github.com/danielep71/K-SFTs/issues/172)), which close the
 open decisions D4, D6 and D7
 ([REPOSITORY_STRUCTURE.md](../REPOSITORY_STRUCTURE.md#-open-product-and-methodology-decisions)).
+On 2026-12-01, after the rules were compared with the registered CRR
+([RULES.md](RULES.md#differences-found), #173), I recorded in the rows below
+the assumptions 6 to 12 of [PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)
+and the conditions the user enters for large or illiquid netting sets,
+unrated institution debt, securitisation positions and funds, and corrected
+the citations. Nothing gained or lost support, and no calculation changed.
 
 > [!IMPORTANT]
 > A **supported** item is the scope that v0.3.0 traces to the CRR, tests and
@@ -61,15 +67,15 @@ Taken by me on 2026-10-30 in #172.
 
 | Item | Status | Behaviour | 0.2.0 prototype | Reason |
 | --- | --- | --- | --- | --- |
-| `REPO`, `REVREPO`, `SECLEND`, `SECBORROW` | Supported | 5 BD holding period | Same | D4; CRR Art. 224(2) |
-| `MARGINLEND` | Supported | 10 BD holding period | Same | D4; CRR Art. 224(2) |
+| `REPO`, `REVREPO`, `SECLEND`, `SECBORROW` | Supported | 5 BD holding period | Same | D4; CRR Art. 224(2)(b) |
+| `MARGINLEND` | Supported | 10 BD holding period | Same | D4; CRR Art. 224(2)(c), with Art. 192(3): a capital market-driven transaction gives *"the right to receive margin at least daily"* |
 | Any other transaction type | Rejected | The transaction is rejected; its netting sets are INCOMPLETE | Same | D4 |
-| Single transactions (no eligible master netting agreement) | Supported | E\* per transaction, summed | Same | D5; CRR Art. 223 |
-| Netting under an eligible master netting agreement | Supported | Netted E\* of the netting set | Same | D5; CRR Art. 220(3) |
+| Single transactions (no eligible master netting agreement) | Supported | E\* per transaction, summed; several legs lent or received are value-weighted, `Hfx` included (assumption 8 of [PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) | Same | D5; CRR Art. 223(2), (3), (5), (7) |
+| Netting under an eligible master netting agreement | Supported | Netted E\* of the netting set; one position per Issue ID, and net and gross summed over every issue (assumptions 10 and 12 of [PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) | Same | D5; CRR Art. 220(3), (5) |
 | Eligibility of the master netting agreement | Entered | `MNA = Y` is taken as declared | Same | CRR Art. 206: legal conditions the inputs cannot show |
-| Repo-style and margin lending in one netting set | Supported | 10 BD for the whole set (assumption 1 of PROTOTYPE.md) | Same | CRE22.58; the conservative reading of Art. 224(2) |
-| More than 5,000 transactions, illiquid collateral, margin disputes | Supported | 20 BD minimum; doubled after disputes | Same | CRR Art. 224(2), 285(3)–(4) |
-| Holding-period override, remargining frequency | Supported | An override can only lengthen the period | Same | CRR Art. 224(2), 226 |
+| Repo-style and margin lending in one netting set | Supported | 10 BD for the whole set (assumptions 1 and 10 of [PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) | Same | CRE22.58; the conservative reading of Art. 224(2). Art. 220(5), p. 312, would group each issue by liquidation period |
+| More than 5,000 transactions, illiquid collateral, margin disputes | Supported, conditions entered | 20 BD minimum; doubled after disputes. Entered as two Y/N flags per netting set: the engine counts no trades or disputes and keeps no quarters, so the user judges whether the netting set exceeded 5,000 trades during the preceding quarter, holds illiquid collateral, or falls in the two quarters after more than two long disputes | Same | CRR Art. 224(2), p. 320; Art. 285(3)–(4), p. 421–422 ([RULES.md](RULES.md#margin-period-of-risk)) |
+| Holding-period override, remargining frequency | Supported | An override can only lengthen the period; doubled with the rest after disputes | Same | CRR Art. 224(2), 226 |
 | Cross-product netting with derivatives | Out of scope | Not representable | Same | D5; SA-CCR does not apply to SFTs |
 | Commodity repos, secured lending (20 BD) | Out of scope | No product type for them | Same | D4 |
 
@@ -78,14 +84,15 @@ Taken by me on 2026-10-30 in #172.
 | Item | Status | Behaviour | 0.2.0 prototype | Reason |
 | --- | --- | --- | --- | --- |
 | Cash | Supported | Haircut 0 | Same | CRR Art. 224 Table 1 |
-| Debt of sovereigns, institutions, corporates, securitisations, by CQS and residual maturity | Supported | 10-day haircut from the table, scaled | Same | D6; CRR Art. 224 Table 1 |
-| Unrated debt of an institution | Supported | Treated as CQS 2–3 | Same | CRR Art. 197(4), 224(6) |
-| Equities: main index, other listed | Supported | 20% / 30%, scaled | Same | CRR Art. 224 Table 3 |
-| Gold | Supported | 20%, scaled | Same | CRR Art. 224 Table 3 |
-| Funds | Entered | Look-through or highest haircut entered on the leg | Same | CRR Art. 224(5) |
-| Non-eligible securities lent (`OTHER`, or no table row) | Supported | 30%, scaled | Same | CRR Art. 224(4) |
-| Non-eligible collateral received | Supported | Not recognised: excluded from C and the positions | Same | CRR Art. 197, 223 |
-| 0% haircut | Supported, conditions partly entered | Checked: repo-style, cash and eligible central government debt, one currency, daily remargining. Entered: the 0% risk weight of the securities, core market participant, documentation, settlement | Same | CRR Art. 227; my decision in #141 |
+| Debt of sovereigns, institutions, corporates, securitisations, by CQS and residual maturity | Supported | 10-day haircut from the table, scaled from the 10-day column (assumption 9 of [PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) | Same | D6; CRR Art. 197(1)(b)–(d), 224 Table 1, 226 |
+| Securitisation positions (`SEC`) | Supported, conditions entered | Table 1 securitisation column, CQS 1 to 3. Entered: that the position is not a resecuritisation and has a risk weight of 100 % or lower under Art. 261 to 264 (not registered); entering `SEC` declares both | Same | CRR Art. 197(1)(h), p. 286 |
+| Unrated debt of an institution or investment firm | Supported, conditions entered | Treated as CQS 2–3, with an INFO on Checks. Entered: the criteria (a) to (e) of Art. 197(4) (listed, senior, other rated issues of CQS 3 or better, no contrary information, liquid); entering unrated `INST` debt declares them met | Same | CRR Art. 197(4), p. 287; 224(6), p. 321 |
+| Equities: main index, other listed | Supported | 20% / 30%, scaled | Same | CRR Art. 197(1)(f) and 198(1)(a) (eligibility), 224 Table 3 |
+| Gold | Supported | 20%, scaled | Same | CRR Art. 197(1)(g), 224 Table 3 |
+| Funds | Entered | Look-through or highest haircut entered on the leg. Also entered: the conditions of Art. 198(1)(b) (a daily public price quote, investments limited to eligible items); a `FUND` leg is always eligible | Same | CRR Art. 198(1)(b), p. 289; 224(5) |
+| Non-eligible securities lent (`OTHER`, or no table row) | Supported | 30%, scaled, in every transaction type, `MARGINLEND` included (assumption 7 of [PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) | Same | CRR Art. 224(4), p. 321, which names repurchase transactions and securities lending or borrowing |
+| Non-eligible collateral received | Supported | Not recognised: excluded from C and the positions | Same | CRR Art. 196, 197, 198(1), 223 |
+| 0% haircut | Supported, conditions partly entered | Checked: repo-style, cash and eligible central government debt, one currency, daily remargining. Entered: the 0% risk weight of the securities, core market participant, documentation, settlement. One currency over the whole netting set and `N_R` = 1 are stricter than Art. 227(2)(b)–(c), which apply per transaction and also accept a maturity of one day or less (assumption 6 of [PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) | Same | CRR Art. 227, p. 322–323; my decision in #141 |
 | Currency mismatch | Supported | 8%, scaled, on legs received in another currency; under a master netting agreement, on net positions per currency | Same | CRR Art. 224 Table 4, 220(3) |
 | FX rates, market values, ratings (CQS) | Entered | Taken as given; K-SFTs prices nothing | Same | [Assumptions](README.md#assumptions-and-scope) |
 | Short-term issue ratings (A-1 and similar) | Out of scope | No input for them | Same | Not in the prototype's tables |
@@ -108,13 +115,13 @@ Taken by me on 2026-10-30 in #172.
 
 | Item | Status | Behaviour | 0.2.0 prototype | Reason |
 | --- | --- | --- | --- | --- |
-| E\* per netting set | Supported | On Results, with the status | Same | D7 |
+| E\* per netting set | Supported | On Results, with the status. Equal to the CRR's E\* only where no collateral has a shorter residual maturity than the exposure: no maturity-mismatch adjustment is made, and a mismatch is not detected (assumption 11 of [PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) | Same | D7; CRR Art. 223(5), p. 317–318 |
 | Intermediate amounts: positions, scaled haircuts, holding period, ΣE, ΣC, net, gross, N, FX term | Supported | On Results and Positions | Same | D7: exposure with its intermediate amounts for audit |
 | Status `VALID`, `INVALID`, `INCOMPLETE`, `NO TRANSACTIONS`; the Checks log | Supported | As PROTOTYPE.md specifies | Same | Run integrity |
 | Run class `REGULATORY` / `WHAT-IF` | Supported | WHAT-IF when a parameter or table differs from the reference set | Same | Traceability of the parameter set |
-| Risk weight, RWA, own funds requirement | Illustrative | Shown, labelled illustrative | Shown alike with E\* | D7; CRE20 is not registered and the risk-weight table is not checked |
+| Risk weight, RWA, own funds requirement | Illustrative | Shown, labelled illustrative | Shown alike with E\* | D7; CRE20 and CRR Articles 92 and 114 to 122 are not registered, and the risk-weight table is not checked |
 | Risk-weight override | Illustrative | Replaces the table value and makes the run WHAT-IF | Same | Follows the risk weight |
-| Maturity mismatch, the SCRA sovereign floor, CVA, buffers, Pillar 2, large exposures, leverage, reporting | Out of scope | Not calculated | Same | The [first scope](README.md#scope) |
+| Maturity mismatch, the SCRA sovereign floor, CVA, buffers, Pillar 2, large exposures, leverage, reporting | Out of scope | Not calculated | Same | The [first scope](README.md#scope); Section 5 of Chapter 4 (maturity mismatch) is not registered |
 
 <a id="prototype-departures"></a>
 
@@ -138,6 +145,13 @@ resolved here or assigned to the issue that resolves it.
 | Assumption 3, short-term risk weight only when every transaction qualifies | Kept, illustrative with the risk weight |
 | Assumption 4, CRE20 locators by section | Illustrative with the risk weight; checked if the risk weight is ever supported |
 | Assumption 5, expected values illustrative | #174 keeps the reference class honest |
+| Assumption 6, 0% adjustment stricter than Art. 227(2)(b)–(c) | Decided 2026-12-01: kept, supported |
+| Assumption 7, 30% for non-eligible securities lent under margin lending | Decided 2026-12-01: kept, supported |
+| Assumption 8, value weighting of the legs lent and of `Hfx` | Decided 2026-12-01: kept, supported |
+| Assumption 9, scaling from the 10-day column | Decided 2026-12-01: kept, supported; #174 states the rounding tolerance |
+| Assumption 10, one holding period and one position per issue | Decided 2026-12-01: kept, supported |
+| Assumption 11, no maturity mismatch | Decided 2026-12-01: a scope limit; E\* supported without a mismatch only |
+| Assumption 12, net and gross summed over every issue | Decided 2026-12-01: kept, supported |
 
 <a id="architecture-waiver"></a>
 
