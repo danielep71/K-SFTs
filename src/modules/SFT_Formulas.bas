@@ -63,7 +63,8 @@ Option Explicit
 '
 ' REFERENCE
 '   BCBS CRE22 (paragraph numbers in brackets); EU CRR Art. 220, 223, 224,
-'   226; risk weights per CRE20 and CRR Part Three Title II Chapter 2.
+'   226; risk weights (illustrative) per CRE20 and CRR Part Three Title II
+'   Chapter 2, not registered.
 '
 ' COMPATIBILITY
 '   Excel VBA; no references beyond the defaults.
@@ -148,8 +149,8 @@ Public Function SFT_HoldingPeriod( _
 '   None
 '
 ' REFERENCE
-'   CRE22.57-22.58; CRR Art. 224(2), Art. 285(3)-(4). The longest minimum
-'   for a netting set holding both types is in CRE22.58 only.
+'   CRE22.57-22.58; CRR Art. 192(3), 224(2), Art. 285(3)-(4). The longest
+'   minimum for a netting set holding both types is in CRE22.58 only.
 '
 ' UPDATED
 '   2026-10-29
@@ -976,7 +977,8 @@ Public Function SFT_CapitalRequirement( _
 '   amount and with the configured ratio for the own funds requirement
 '
 ' REFERENCE
-'   CRE22.48, RBC20.1; CRR Art. 92(1)(c), (4).
+'   CRE22.48; RBC20.1 and CRR Art. 92(1)(c), (4), not registered;
+'   illustrative (D7).
 '
 ' UPDATED
 '   2026-10-24
