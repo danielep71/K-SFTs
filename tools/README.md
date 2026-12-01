@@ -44,7 +44,7 @@ versions; each gate also writes `<gate>.log`.
 | `issue-config` | The issue forms set the assignee and exactly their default priority (bug `P2`, enhancement and documentation `P3`), use only catalogue labels and have a dependencies field; blank issues are disabled; `blocked` is the catalogue's only dependency status label (`check_issues.py --check-config`). |
 | `test-cases` | The numerical test-case files under `tests/fixtures/` and `tests/expected/` follow [docs/methodology/TEST_CASES.md](../docs/methodology/TEST_CASES.md): envelopes, identifiers and references, unit suffixes, output forms, rule IDs, the regime and calculation date against the version applicability table, reference classes, register sources and tolerances (`check_test_cases.py`). Format only: no value is computed or compared. |
 | `changelog` | `CHANGELOG.md` follows its [date and version rules](../CHANGELOG.md#date-and-version-rules): `## [Unreleased]` first, release headings `## [X.Y.Z] - YYYY-MM-DD` with real dates, newest first by version and date, a link reference for each, a release's pointing to its tag; `VERSION` absent before the first dated release, then equal to the newest one (`check_changelog.py`). Nothing is tagged or published. |
-| `links` | Every relative link and image of the Markdown files that Git tracks, outside code, points to a tracked, non-empty file or a tracked directory inside the repository, and every fragment on a Markdown target matches a GitHub heading slug or an `<a id>` or `<a name>` anchor of that file (`check_links.py`); see [Documentation links](#documentation-links). Offline: external URLs are left to the [weekly check](#external-links). |
+| `links` | Every relative link and image of the Markdown files that Git tracks, outside code, points to a tracked, non-empty file or a tracked directory inside the repository, and every fragment on a Markdown target matches a GitHub heading slug or an `<a id>` or `<a name>` anchor of that file, and no link uses plain `http:` (`check_links.py`); see [Documentation links](#documentation-links). Offline: external URLs are left to the [weekly check](#external-links). |
 | `vba-source` | VBA components only in their homes, named with their role's prefix, `VB_Name` equal to the file name; ASCII only; `Option Explicit`, and `Option Private Module` in `src/core/` and `tests/modules/`; no `Option Base 1`, tab, trailing white space or unclosed string literal; each form beside its `.frx`; stored with LF and checked out with CRLF; no committed workbook (`check_vba_source.py`). |
 | `vba-conditionals` | Every `#If` block evaluates in each modeled host; a project `#Const`, an unknown symbol or an unbalanced block fails; a `Declare` reachable under VBA7 is `PtrSafe` (`check_vba_conditionals.py`). |
 | `vba-jumps` | Every `GoTo`, `GoSub` and `Resume` target is a label of the same procedure, labels are unique per procedure and every procedure is closed, in each modeled host (`check_vba_jumps.py`). |
@@ -149,14 +149,15 @@ python tools/check_external_links.py --summary test-results/external-links.md
 It collects every `http` and `https` URL, skips those of this repository,
 its raw files and its website, drops fragments and duplicates, and requests
 each with GET, following up to 10 redirects within a 25-second budget per
-attempt, at most three at a time. A timeout, a network failure, 429 or a
+attempt, at most three at a time; a redirect to a URL that is not HTTPS is
+not followed and makes the link broken. A timeout, a network failure, 429 or a
 5xx answer is retried twice, after 5 and 10 seconds. Each URL is then:
 
 | Class | Answer | Effect |
 | --- | --- | --- |
 | Verified | 2xx | none |
 | Not verifiable | 403, 429, 5xx, a timeout, a network failure or too many redirects | a warning, never a pass |
-| Broken | any other answer, such as 404 or 410 | an error: exit code 1 |
+| Broken | any other answer, such as 404 or 410, or a redirect away from HTTPS | an error: exit code 1 |
 
 The Markdown report, on standard output, in the file given with `--summary`
 and in the workflow's job summary, lists each class with its count. Its
