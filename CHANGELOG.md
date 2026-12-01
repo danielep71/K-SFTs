@@ -190,6 +190,10 @@ to v1.0.0.
 - *Keep milestones issue-only* reads each pull request back after removing
   its milestone and fails if the milestone is still set, and its job
   summary lists each pull request and the removed milestone's title (#316).
+- CodeQL analyses a pull request read-only: the job `analyze-pr` has no
+  write permission, uploads nothing to code scanning and keeps the SARIF as
+  an artifact for 30 days; pushes, the weekly run and manual runs upload as
+  before. `workflow-invariants` checks the split (#317).
 
 ### Fixed
 
