@@ -176,6 +176,9 @@ to v1.0.0.
   regression gives the same 118 figures, and `tools/lo_regression.py`
   removes the `VBA.` qualifier, which LibreOffice Basic does not know, from
   its in-memory copy.
+- GitHub Actions version updates wait the same 14-day cooldown as the
+  Python tools, and `workflow-invariants` requires
+  `cooldown.default-days: 14` on every Dependabot update (#318).
 
 ### Fixed
 
