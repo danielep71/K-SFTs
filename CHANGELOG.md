@@ -187,6 +187,9 @@ to v1.0.0.
   retargeted; pushes still run only on `main` and `release/**`.
   `workflow-invariants` requires the unfiltered `pull_request` trigger
   (#321).
+- *Keep milestones issue-only* reads each pull request back after removing
+  its milestone and fails if the milestone is still set, and its job
+  summary lists each pull request and the removed milestone's title (#316).
 
 ### Fixed
 
