@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-holding-period-disputes",
+  "synthetic": true,
+  "description": "The margin disputes flag alone doubles the 5 BD holding period of a repo-style netting set to 10 BD (Article 285(4)); the 20 BD floor does not apply",
+  "category": "boundary",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "NS-DISPUTES-ONLY",
+      "counterparty_id": "BANK-Q",
+      "inputs": {
+        "master_netting_agreement_flag": true,
+        "counterparty_class_code": "INST",
+        "counterparty_credit_quality_step_count": 2,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": true,
+        "zero_haircut_conditions_flag": false
+      },
+      "transactions": [
+        {
+          "id": "DS-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-15",
+            "maturity_date": "2026-12-15",
+            "asset_code": "CASH",
+            "market_value_amount": 50000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "DS-C1",
+          "transaction_id": "DS-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "FR-OAT-2033",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 2,
+            "security_maturity_date": "2033-05-25",
+            "market_value_amount": 52000000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}

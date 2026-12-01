@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-no-master-netting-agreement",
+  "synthetic": true,
+  "description": "No eligible master netting agreement: each transaction on its own, margin lending at 10 BD, two equity haircuts and a GBP currency mismatch; ported from CRR-NO-MNA",
+  "category": "nominal",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "CRR-NO-MNA",
+      "counterparty_id": "CORP-C",
+      "inputs": {
+        "master_netting_agreement_flag": false,
+        "counterparty_class_code": "CORP",
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false
+      },
+      "transactions": [
+        {
+          "id": "NM-T1",
+          "product": "margin_lending",
+          "inputs": {
+            "start_date": "2026-07-01",
+            "asset_code": "CASH",
+            "market_value_amount": 10000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "NM-T2",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-01",
+            "maturity_date": "2027-09-01",
+            "asset_code": "CASH",
+            "market_value_amount": 20000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "NM1-L2",
+          "transaction_id": "NM-T1",
+          "inputs": {
+            "asset_code": "EQUITY",
+            "issue_id": "EQ-BETA",
+            "listing_code": "LISTED",
+            "market_value_amount": 14000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "NM1-L3",
+          "transaction_id": "NM-T1",
+          "inputs": {
+            "asset_code": "EQUITY",
+            "issue_id": "EQ-ALPHA",
+            "listing_code": "MAIN",
+            "market_value_amount": 2000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "NM2-L2",
+          "transaction_id": "NM-T2",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "UK-GILT-2045",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 2,
+            "security_maturity_date": "2045-01-22",
+            "market_value_amount": 18000000,
+            "currency_code": "GBP",
+            "fx_rate": 1.16
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -16,6 +16,9 @@ dropped (neither exists in LibreOffice) and the `VBA.` qualifier of a library
 call is removed outside string literals (LibreOffice does not define `VBA` as
 a library name; the bare name calls the same function).
 
+launch_office, open_engine_document, run_macro and close_office are the harness that
+tools/run_fixtures.py reuses to run the numerical fixtures.
+
 Usage: python tools/lo_regression.py [--keep OUT.xlsx]
 Needs LibreOffice (soffice), its Python UNO bridge and openpyxl.
 """
@@ -92,8 +95,8 @@ def formula_tests() -> tuple[str, int]:
     return "\n".join(lines) + "\n", len(tests)
 
 
-def run(out_path: Path) -> list[str]:
-    port = 2002
+def launch_office(port: int = 2002) -> tuple[subprocess.Popen[bytes], Any]:
+    """Start a headless LibreOffice on its own profile and return the process and its desktop."""
     profile = Path(tempfile.mkdtemp(prefix="ksft_lo_"))
     office = subprocess.Popen(["soffice", "--headless", "--invisible", "--norestore", "--nologo",
                                f"--accept=socket,host=localhost,port={port};urp;",
@@ -108,8 +111,13 @@ def run(out_path: Path) -> list[str]:
         except Exception:
             time.sleep(0.5)
     else:
+        office.kill()
         raise RuntimeError("LibreOffice did not start")
-    desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+    return office, ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+
+
+def open_engine_document(desktop: Any) -> Any:
+    """Load the template and insert the modules of src/ and the TEST_LO driver into its Basic library."""
     template = uno.systemPathToFileUrl(str(ROOT / "src/workbook/SFT_Template.xlsx"))
     doc = desktop.loadComponentFromURL(template, "_blank", 0, (prop("Hidden", True), prop("MacroExecutionMode", 4)))
     library = doc.BasicLibraries.getByName("Standard") if doc.BasicLibraries.hasByName("Standard") \
@@ -123,19 +131,36 @@ def run(out_path: Path) -> list[str]:
         library.insertByName(name, shim(source))
     test_source, _ = formula_tests()
     library.insertByName("TEST_LO", "Option VBASupport 1\n" + test_source)
+    return doc
+
+
+def run_macro(doc: Any, procedure: str) -> str:
+    """Run a function of the TEST_LO module and return its text result."""
     provider = doc.getScriptProvider()
-    outcomes = []
-    for proc in ("RunEngine", "RunFormulaTests"):
-        script = provider.getScript(f"vnd.sun.star.script:Standard.TEST_LO.{proc}?language=Basic&location=document")
-        outcomes.append(str(script.invoke((), (), ())[0]))
-    doc.calculateAll()
-    doc.storeToURL(uno.systemPathToFileUrl(str(out_path)), (prop("FilterName", "Calc Office Open XML"),))
-    doc.close(True)
+    script = provider.getScript(f"vnd.sun.star.script:Standard.TEST_LO.{procedure}?language=Basic&location=document")
+    return str(script.invoke((), (), ())[0])
+
+
+def close_office(office: subprocess.Popen[bytes], desktop: Any) -> None:
+    """Ask LibreOffice to quit, and stop it if it does not."""
     try:
         desktop.terminate()
     except Exception:
         pass
-    office.wait(timeout=60)
+    try:
+        office.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        office.kill()
+
+
+def run(out_path: Path) -> list[str]:
+    office, desktop = launch_office()
+    doc = open_engine_document(desktop)
+    outcomes = [run_macro(doc, proc) for proc in ("RunEngine", "RunFormulaTests")]
+    doc.calculateAll()
+    doc.storeToURL(uno.systemPathToFileUrl(str(out_path)), (prop("FilterName", "Calc Office Open XML"),))
+    doc.close(True)
+    close_office(office, desktop)
     return outcomes
 
 

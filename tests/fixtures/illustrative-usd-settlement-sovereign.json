@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-usd-settlement-sovereign",
+  "synthetic": true,
+  "description": "A USD reverse repo with a sovereign, settlement currency USD, so the euro reporting currency creates no mismatch; ported from CRR-USD-SOV",
+  "category": "nominal",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "CRR-USD-SOV",
+      "counterparty_id": "SOV-H",
+      "inputs": {
+        "master_netting_agreement_flag": true,
+        "settlement_currency_code": "USD",
+        "counterparty_class_code": "SOV",
+        "counterparty_credit_quality_step_count": 2,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false
+      },
+      "transactions": [
+        {
+          "id": "US-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-01",
+            "maturity_date": "2026-11-30",
+            "asset_code": "CASH",
+            "market_value_amount": 50000000,
+            "currency_code": "USD",
+            "fx_rate": 0.86
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "US1-L2",
+          "transaction_id": "US-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "US-UST-2036",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2036-02-15",
+            "market_value_amount": 51000000,
+            "currency_code": "USD",
+            "fx_rate": 0.86
+          }
+        }
+      ]
+    }
+  ]
+}

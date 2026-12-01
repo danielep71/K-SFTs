@@ -417,6 +417,47 @@ class CheckTestCasesTests(unittest.TestCase):
         self.ws.case(data, ("bcbs", expected(regime="BCBS")))
         self.assertFinding("valuation_date 2028-11-01 is outside every registered BCBS version")
 
+    @staticmethod
+    def refusal_status() -> dict[str, Any]:
+        status = number_output(quantity="netting_set_status", text="STOPPED")
+        for key in ("value", "unit", "tolerance"):
+            del status[key]
+        return status
+
+    def test_invalid_case_may_be_dated_before_the_first_registered_version(self) -> None:
+        # SUPPORT_MATRIX.md: a reporting date before 2025-01-01 is refused, and the case that
+        # shows the refusal has such a date.
+        data = fixture()
+        data["category"] = "invalid"
+        data["valuation_date"] = "2024-12-31"
+        self.ws.case(data, ("crr", expected("illustrative-case", "CRR", self.refusal_status())))
+        self.assertEqual(self.ws.findings(), [])
+
+    def test_the_date_relaxation_is_for_the_invalid_category_only(self) -> None:
+        for category in ("nominal", "boundary"):
+            data = fixture()
+            data["category"] = category
+            data["valuation_date"] = "2024-12-31"
+            self.ws.case(data, ("crr", expected("illustrative-case", "CRR", number_output())))
+            self.assertFinding("valuation_date 2024-12-31 is outside every registered CRR version")
+
+    def test_an_invalid_case_is_still_bound_to_the_end_of_a_version(self) -> None:
+        data = fixture()
+        data["category"] = "invalid"
+        data["valuation_date"] = "2028-11-01"
+        self.ws.case(data, ("bcbs", expected("illustrative-case", "BCBS", self.refusal_status())))
+        self.assertFinding("valuation_date 2028-11-01 is outside every registered BCBS version")
+        data["valuation_date"] = "2022-12-31"  # before the BCBS window, which starts 2023-01-01
+        self.ws.case(data, ("bcbs", expected("illustrative-case", "BCBS", self.refusal_status())))
+        self.assertFalse([f for f in self.ws.findings() if "outside every registered" in f])
+
+    def test_an_invalid_date_must_still_be_a_date(self) -> None:
+        data = fixture()
+        data["category"] = "invalid"
+        data["valuation_date"] = "2024-13-31"
+        self.ws.case(data, ("crr", expected("illustrative-case", "CRR", self.refusal_status())))
+        self.assertFinding("valuation_date is not an ISO date")
+
     def test_regime_must_be_in_the_applicability_table(self) -> None:
         register = self.ws.root / "docs/methodology/README.md"
         register.write_text(register.read_text(encoding="utf-8").replace(

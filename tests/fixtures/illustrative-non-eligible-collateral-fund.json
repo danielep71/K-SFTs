@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-non-eligible-collateral-fund",
+  "synthetic": true,
+  "description": "Non-eligible securities lent at the 30% haircut, non-eligible collateral not recognised and a fund at its entered haircut; ported from CRR-NONELIG",
+  "category": "nominal",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "CRR-NONELIG",
+      "counterparty_id": "CORP-J",
+      "inputs": {
+        "master_netting_agreement_flag": true,
+        "settlement_currency_code": "EUR",
+        "counterparty_class_code": "CORP",
+        "counterparty_credit_quality_step_count": 3,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false
+      },
+      "transactions": [
+        {
+          "id": "NE-T1",
+          "product": "repo",
+          "inputs": {
+            "start_date": "2026-09-01",
+            "maturity_date": "2026-12-01",
+            "asset_code": "DEBT",
+            "issue_id": "XS-UNRATED-2031",
+            "issuer_code": "CORP",
+            "security_maturity_date": "2031-03-31",
+            "market_value_amount": 12000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "NE-T2",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-10",
+            "maturity_date": "2026-12-10",
+            "asset_code": "CASH",
+            "market_value_amount": 15000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "NE1-L2",
+          "transaction_id": "NE-T1",
+          "inputs": {
+            "asset_code": "CASH",
+            "market_value_amount": 10000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "NE2-L2",
+          "transaction_id": "NE-T2",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "XS-HY-2030",
+            "issuer_code": "CORP",
+            "credit_quality_step_count": 5,
+            "security_maturity_date": "2030-06-30",
+            "market_value_amount": 5000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "NE2-L3",
+          "transaction_id": "NE-T2",
+          "inputs": {
+            "asset_code": "FUND",
+            "issue_id": "FUND-MM-1",
+            "fund_haircut_rate": 0.02,
+            "market_value_amount": 11000000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}
