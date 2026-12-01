@@ -364,7 +364,7 @@ its last value and could hide, say, a second `issues:` entry.
   | `traffic-history.yml` / `collect` | `contents` |
   | `traffic-history.yml` / `alert` | `issues` |
   | `pr-milestones.yml` / `reconcile` | `pull-requests` |
-  | `codeql.yml` / `analyze` | `security-events` |
+  | `codeql.yml` / `analyze` (not on pull requests) | `security-events` |
 
 - **Required check:** the job of `repository-integrity.yml` must be named as
   the required check of [docs/GOVERNANCE.md](../docs/GOVERNANCE.md#-protection-policy)
@@ -386,6 +386,9 @@ its last value and could hide, say, a second `issues:` entry.
 - **`link-check.yml`:** its only events are `schedule` and
   `workflow_dispatch`, so it never runs on a pull request, and its workflow
   and job permissions are `{}` or `contents: read`.
+- **CodeQL:** `codeql.yml` has exactly the jobs `analyze-pr`, run only on
+  pull requests, with no write permission and one analysis with
+  `upload: never`, and `analyze`, run on every other event.
 - **Dependabot:** `github-actions` (`/`) and `pip` (`/tools`), the pinned
   ecosystems, are each covered exactly once; no update sets a milestone;
   each update sets `cooldown.default-days: 14`; each update's only priority
@@ -480,8 +483,11 @@ reports on every pull request and can be made a required check.
 can be read from any commit: the `actions`, `javascript-typescript` and
 `python` languages, `build-mode: none`, the `security-extended` query suite,
 on pull requests into and pushes to `main` and `release/**`, weekly and on
-manual dispatch. Its only write permission is `security-events: write`, to
-upload the results; the VBA is not analysed. It replaces GitHub's default
+manual dispatch. A pull request is analysed by the job `analyze-pr`, with no
+write permission and `upload: never`; its SARIF is kept as an artifact for 30
+days. The other events run the job `analyze`, whose only write permission is
+`security-events: write`, to upload the results; `workflow-invariants`
+checks this split. The VBA is not analysed. It replaces GitHub's default
 setup, which must stay switched off in **Settings → Code security**: both
 together would run every scan twice, and GitHub refuses results from this
 workflow while the default setup is on. It is not a required check.
