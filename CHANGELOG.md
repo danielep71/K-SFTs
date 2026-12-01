@@ -176,6 +176,9 @@ to v1.0.0.
   regression gives the same 118 figures, and `tools/lo_regression.py`
   removes the `VBA.` qualifier, which LibreOffice Basic does not know, from
   its in-memory copy.
+- Documentation links use HTTPS (#319): the `links` gate reports a plain
+  `http:` link, and the weekly external check treats a redirect away from
+  HTTPS as a broken link instead of following it.
 
 ### Fixed
 
