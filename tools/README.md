@@ -393,7 +393,9 @@ its last value and could hide, say, a second `issues:` entry.
 files and expects its finding. It also runs the inline script of
 `pr-milestones.yml` against a fake GitHub API: a pull request with a milestone
 is cleared, a scan over three pages clears every pull request with a
-milestone and no issue, and a number that belongs to an issue is refused.
+milestone and no issue, a number that belongs to an issue is refused, a
+removal that the read-back does not confirm fails, and the job summary lists
+each removal with the milestone title escaped for its table cell.
 
 PyYAML is hash-locked in `tools/requirements-quality-ci.txt`. Without it the
 gate is **NOT RUN** locally; when `GITHUB_ACTIONS` is set it runs and fails,

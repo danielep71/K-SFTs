@@ -176,6 +176,9 @@ to v1.0.0.
   regression gives the same 118 figures, and `tools/lo_regression.py`
   removes the `VBA.` qualifier, which LibreOffice Basic does not know, from
   its in-memory copy.
+- *Keep milestones issue-only* reads each pull request back after removing
+  its milestone and fails if the milestone is still set, and its job
+  summary lists each pull request and the removed milestone's title (#316).
 
 ### Fixed
 
