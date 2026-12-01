@@ -176,6 +176,11 @@ to v1.0.0.
   regression gives the same 118 figures, and `tools/lo_regression.py`
   removes the `VBA.` qualifier, which LibreOffice Basic does not know, from
   its in-memory copy.
+- `Repository integrity` runs on every pull request, whatever its base, so
+  a stacked pull request based on a task branch is checked before it is
+  retargeted; pushes still run only on `main` and `release/**`.
+  `workflow-invariants` requires the unfiltered `pull_request` trigger
+  (#321).
 
 ### Fixed
 
