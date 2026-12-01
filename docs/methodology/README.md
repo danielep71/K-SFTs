@@ -5,18 +5,26 @@ authority**: the controlling and reference texts with their dates, the
 primary-source provenance of every rule, the scope decisions, assumptions,
 and the trace from each rule to its formula, code and tests. The numerical
 test-case contract is in [TEST_CASES.md](TEST_CASES.md), the supported scope
-of v1.0.0 in [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md); copies of the texts
-relied on are in [sources/](sources/README.md). No derivative SA-CCR content
-applies here.
+of v1.0.0 in [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md), the rules transcribed
+from the controlling text in [RULES.md](RULES.md) and the check of the
+template's parameters in [PARAMETER_CHECK.md](PARAMETER_CHECK.md); copies of
+the texts relied on are in [sources/](sources/README.md). No derivative
+SA-CCR content applies here.
 
 > [!IMPORTANT]
-> **Status on 2026-10-29: the methodology of record is not written yet.** The
-> sources, their roles and the first scope are decided; no rule has entered
-> the [traceability](#traceability) table. The prototype implements
-> formulas, haircuts and parameters outside this methodology
-> ([PROTOTYPE.md](PROTOTYPE.md)); they are not validated. On 2026-10-30 I
+> **Status on 2026-12-01: the rules are traced; none is validated.** The
+> sources, their roles and the first scope are decided. On 2026-10-30 I
 > decided the supported scope of v1.0.0 and closed D4, D6 and D7
-> ([SUPPORT_MATRIX.md](SUPPORT_MATRIX.md), #172).
+> ([SUPPORT_MATRIX.md](SUPPORT_MATRIX.md), #172). On 2026-12-01 the rules
+> of that scope entered the [traceability](#traceability) table (#173):
+> each is transcribed from the registered CRR copy, with its page, in
+> [RULES.md](RULES.md), and every parameter of the template is compared
+> with it in [PARAMETER_CHECK.md](PARAMETER_CHECK.md). No rule is
+> validated: no `published` or `independent` case exists yet. The
+> differences found between the CRR text and the code, the template or
+> these documents are listed in [RULES.md](RULES.md#differences-found) and
+> not yet resolved; the prototype ([PROTOTYPE.md](PROTOTYPE.md)) still
+> calculates as before.
 
 <a id="regulatory-basis"></a>
 
@@ -121,9 +129,9 @@ reuse terms are in [sources/README.md](sources/README.md).
 
 | ID | Role | Source | Version | Status |
 | --- | --- | --- | --- | --- |
-| `CRR` | Controlling | Regulation (EU) No 575/2013, consolidated text | 26.06.2026, version 021.001 | **Relied on.** Copy in `sources/`: page 1 and pages 281 to 323 (Chapter 4, Articles 192 to 227, and the start of Article 228). Read on 2026-10-24: Article 220(1)–(5) in full; Articles 221, 223(1) and 224(1) in part; the headings of Articles 222 to 228. Read on 2026-10-29 to check the workbook text ([#197](https://github.com/danielep71/K-SFTs/issues/197)): Articles 220(3), 223(6)–(7), 224 (Tables 1, 3 and 4, paragraphs 2 and 4 to 6), 226 and 227; the prototype's haircut table equals Tables 1, 3 and 4 (10-day column). Formulas are not yet transcribed or checked |
+| `CRR` | Controlling | Regulation (EU) No 575/2013, consolidated text | 26.06.2026, version 021.001 | **Relied on.** Copy in `sources/`: page 1 and pages 281 to 323 (Chapter 4, Articles 192 to 227, and the start of Article 228). Read on 2026-10-24: Article 220(1)–(5) in full; Articles 221, 223(1) and 224(1) in part; the headings of Articles 222 to 228. Read on 2026-10-29 to check the workbook text ([#197](https://github.com/danielep71/K-SFTs/issues/197)): Articles 220(3), 223(6)–(7), 224 (Tables 1, 3 and 4, paragraphs 2 and 4 to 6), 226 and 227; the prototype's haircut table equals Tables 1, 3 and 4 (10-day column). Read on 2026-12-01 for #173: Articles 192(1)–(3), 196, 197, 198(1), 220, 221(7), 223, 224, 226 and 227 in full; the formulas of Articles 220(3), 223(2), (3), (5) and (7) and 226 and Tables 1, 3 and 4 of Article 224(1) are transcribed with their pages in [RULES.md](RULES.md) and checked against the rendered pages, and every parameter of the template is compared with them in [PARAMETER_CHECK.md](PARAMETER_CHECK.md). Article 285, to which Article 224(2) refers, is not in the copy |
 | `CRR3` | Controlling (amending act) | Regulation (EU) 2024/1623 | OJ L, 19.6.2024 | Read on 2026-10-24 for its date of application only (Article 2) and the list of its points amending Articles 194 to 227 |
-| `CRE22` | Methodological reference | Basel Framework, CRE22 *Standardised approach: credit risk mitigation* | In force 1 January 2023, published 26 November 2020 | **Relied on.** Copy in `sources/` (the chapter PDF of this version). CRE22.40 to CRE22.65 read on 2026-10-24; on 2026-10-29 the prototype's haircut table was found equal to CRE22.49 (#197). Formulas are not yet transcribed |
+| `CRE22` | Methodological reference | Basel Framework, CRE22 *Standardised approach: credit risk mitigation* | In force 1 January 2023, published 26 November 2020 | **Relied on.** Copy in `sources/` (the chapter PDF of this version). CRE22.40 to CRE22.65 read on 2026-10-24; on 2026-10-29 the prototype's haircut table was found equal to CRE22.49 (#197). CRE22.34 to CRE22.39 read on 2026-12-01, and the paragraphs that RULES.md cites read again, as explanations only (#173). Formulas are not yet transcribed |
 | `CRE22-2028` | Methodological reference | CRE22, future version | In force 1 November 2028, published 28 October 2025 | Registered, not relied on |
 | `CRE32` | Methodological reference | CRE32 *IRB approach: risk components* | In force 1 January 2023, published 27 March 2020 (future version in force 1 November 2028) | Copy in `sources/`; not read; out of scope |
 | `CRE50` | Methodological reference | CRE50 *Counterparty credit risk definitions and terminology* | In force 15 December 2019, published 5 July 2024 | Copy in `sources/`; not read |
@@ -176,12 +184,23 @@ admit enters the [traceability](#traceability) table through #173.
 There is one calculation regime, `CRR`; the prototype's `BCBS` regime is
 rejected from v1.0.0 ([SUPPORT_MATRIX.md](SUPPORT_MATRIX.md), #248). Where the Basel reference differs
 from the CRR, the CRR applies and the difference is recorded here before any
-code depends on it, so that the method stays explainable. None is recorded
-yet. Both texts define the exposure of SFTs under a master netting agreement
-with a current-exposure term, a net-exposure and a gross-exposure term over
-the security issues or groups, and currency-mismatch adjustments (CRR
-Article 220(2)–(3); CRE22.64–22.65); whether every term, haircut and
-threshold agrees has not been compared.
+code depends on it, so that the method stays explainable. Both texts define
+the exposure of SFTs under a master netting agreement with a
+current-exposure term, a net-exposure and a gross-exposure term over the
+security issues or groups, and currency-mismatch adjustments (CRR
+Article 220(2)–(3); CRE22.64–22.65). I compared them term by term on
+2026-12-01 (#173), after the prototype's code came to depend on them: the
+formulas, weights and 10-day haircuts agree. The differences are recorded
+in [RULES.md](RULES.md#differences-found): the CRR scales from the column of
+the liquidation period, which the code reproduces only to the rounding of
+the tables ([DIFF-03](RULES.md#diff-03)); it groups securities by
+liquidation period and writes its sums up to N
+([DIFF-02](RULES.md#diff-02), [DIFF-14](RULES.md#diff-14)); its 0%
+adjustment conditions differ from CRE22.36 and CRE22.37
+([DIFF-04](RULES.md#diff-04)); and the 10 BD for mixed netting sets, the
+20 BD for large or illiquid netting sets and the doubling after disputes of
+CRE22.58 have no counterpart in the registered CRR extract
+([DIFF-01](RULES.md#diff-01), [DIFF-02](RULES.md#diff-02)).
 
 <a id="traceability"></a>
 
@@ -194,11 +213,39 @@ table when code first implements it.
 
 | Rule ID | Source | Article and paragraph | Effective from | Formula | Implemented in | Cases | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| *None yet* | | | | | | | |
+| `CRR.197.1` | `CRR`; CRE22.34, CRE22.45 | Art. 197(1), with Art. 196; p. 285–286 | 2025-01-01 | [Eligible when the leg's key is in the haircut table](RULES.md#crr-197-1) | `CORE_Engine.FindHaircut`, `CORE_Engine.LoadHaircutTable` | None yet (illustrative: demo `CRR-NONELIG`) | Implemented, not validated |
+| `CRR.197.4` | `CRR`; CRE22.34 | Art. 197(4); p. 287 | 2025-01-01 | [Unrated `INST` debt eligible, criteria assumed met](RULES.md#crr-197-4) | `CORE_Engine.FindHaircut` | None yet | Implemented, not validated |
+| `CRR.198.1` | `CRR`; CRE22.45 | Art. 198(1); p. 289 | 2025-01-01 | [`EQUITY_LISTED` and `FUND` eligible](RULES.md#crr-198-1) | `CORE_Engine.FindHaircut` | None yet (illustrative: demo `CRR-NO-MNA`, `CRR-NONELIG`) | Implemented, not validated |
+| `CRR.220.2` | `CRR`; CRE22.65 | Art. 220(2); p. 309–310 | 2025-01-01 | [`E_s` per issue; `E_k^fx` per currency other than the settlement currency](RULES.md#crr-220-2) | `CORE_Engine.AddToPositions`, `CORE_Engine.PositionFor`, `CORE_Engine.AddLegValue`, `CORE_Engine.FinishOneNetted` | None yet (illustrative: demo `CRR-MNA`, `CRR-USD-SOV`) | Implemented, not validated |
+| `CRR.220.3` | `CRR`; CRE22.64, CRE22.65 | Art. 220(3); p. 310–312 | 2025-01-01 | [`E* = max(0, ΣE − ΣC + 0.4·net + 0.6·gross/sqrt(N) + Σ abs(E_k^fx)·Hfx)`](RULES.md#crr-220-3) | `SFT_Formulas.SFT_ExposureNetted`, `SFT_Formulas.SFT_NetExposure`, `SFT_Formulas.SFT_GrossExposure`, `SFT_Formulas.SFT_IssueCount`, `CORE_Engine.FinishNetted`, `CORE_Engine.FinishOneNetted` | None yet (illustrative: FormulaTest F-16 to F-25; demo `CRR-MNA`, `CRR-RR-SINGLE`, `CRR-LARGE`, `CRR-ST-SCRA`, `CRR-USD-SOV`, `CRR-NONELIG`, `CRR-ZERO-HC`) | Implemented, not validated |
+| `CRR.220.5` | `CRR`; CRE22.65 | Art. 220(5); p. 312 | 2025-01-01 | [A group of securities is an Issue ID](RULES.md#crr-220-5) | `CORE_Engine.AddToPositions`, `CORE_Engine.CheckIssues` | None yet (illustrative: demo `CRR-MNA`) | Implemented, not validated |
+| `CRR.223.1` | `CRR`; CRE22.43, CRE22.52 | Art. 223(1), second subparagraph; p. 316 | 2025-01-01 | [`Hfx` on collateral in another currency than the exposure](RULES.md#crr-223-1) | `CORE_Engine.ApplyHaircut`, `SFT_Formulas.SFT_ExposureSingle` | None yet (illustrative: FormulaTest F-13; demo `CRR-NO-MNA`) | Implemented, not validated |
+| `CRR.223.2` | `CRR`; CRE22.46 | Art. 223(2); p. 317 | 2025-01-01 | [`C·(1 − Hc − Hfx)`](RULES.md#crr-223-2) | `CORE_Engine.ApplyHaircut`, `SFT_Formulas.SFT_ExposureSingle` | None yet (illustrative: FormulaTest F-12, F-13; demo `CRR-NO-MNA`) | Implemented, not validated |
+| `CRR.223.3` | `CRR`; CRE22.46 | Art. 223(3); p. 317 | 2025-01-01 | [`E·(1 + He)`](RULES.md#crr-223-3) | `CORE_Engine.ApplyHaircut`, `SFT_Formulas.SFT_ExposureSingle` | None yet (illustrative: demo `CRR-NO-MNA`) | Implemented, not validated |
+| `CRR.223.5` | `CRR`; CRE22.46 | Art. 223(5); p. 317–318 | 2025-01-01 | [`E*_t = max(0, E·(1 + He) − C·(1 − Hc − Hfx))`, summed over the netting set](RULES.md#crr-223-5) | `SFT_Formulas.SFT_ExposureSingle`, `CORE_Engine.FinishSingles` | None yet (illustrative: FormulaTest F-12 to F-15; demo `CRR-NO-MNA`) | Implemented, not validated |
+| `CRR.223.7` | `CRR`; CRE22.55 | Art. 223(7); p. 318 | 2025-01-01 | [`H = Σ a_i·H_i`, value weights](RULES.md#crr-223-7) | `CORE_Engine.FinishSingles`, `CORE_Engine.ApplyHaircut` | None yet (illustrative: demo `CRR-NO-MNA`) | Implemented, not validated |
+| `CRR.224.1` | `CRR`; CRE22.49, CRE22.51, CRE22.52 | Art. 224(1), Tables 1, 3 and 4, with Art. 223(6); p. 318–320 | 2025-01-01 | [`H10` from the 10-day column; `Hfx` 8 %](RULES.md#crr-224-1) | `CORE_Engine.LoadHaircutTable`, `CORE_Engine.FindHaircut`, `CORE_Engine.MaturityBand`, `CORE_Engine.LoadParams` | None yet (illustrative: every demo netting set) | Implemented, not validated |
+| `CRR.224.2` | `CRR` (Art. 285 not registered); CRE22.56 to CRE22.58 | Art. 224(2), with Art. 192(3); p. 320, p. 281 | 2025-01-01 | [`T_M` 5 BD repo-style, 10 BD margin lending; 20 BD and doubling not in the extract](RULES.md#crr-224-2) | `SFT_Formulas.SFT_HoldingPeriod`, `CORE_Engine.MinimumHolding`, `CORE_Engine.HoldingFor`, `CORE_Engine.CheckHoldingOverride`, `CORE_Engine.ComputeNettingSets` | None yet (illustrative: FormulaTest F-01 to F-07; demo `CRR-LARGE`, `CRR-NO-MNA`) | Implemented, not validated; the 20 BD and the doubling not traceable to the registered CRR |
+| `CRR.224.4` | `CRR`; CRE22.54 | Art. 224(4); p. 321 | 2025-01-01 | [Non-eligible securities lent: `H10` = 0.30](RULES.md#crr-224-4) | `CORE_Engine.FindHaircut` | None yet (illustrative: demo `CRR-NONELIG`) | Implemented, not validated |
+| `CRR.224.5` | `CRR`; CRE22.49 | Art. 224(5); p. 321 | 2025-01-01 | [Fund `H10` as entered](RULES.md#crr-224-5) | `CORE_Engine.FindHaircut`, `CORE_Engine.ReadLegAsset` | None yet (illustrative: demo `CRR-NONELIG`) | Implemented, not validated |
+| `CRR.224.6` | `CRR`; CRE22.49 | Art. 224(6); p. 321 | 2025-01-01 | [Unrated `INST` debt as CQS 2 to 3](RULES.md#crr-224-6) | `CORE_Engine.FindHaircut` | None yet | Implemented, not validated |
+| `CRR.226` | `CRR`; CRE22.59 | Art. 226; p. 321 | 2025-01-01 | [`H = H10·sqrt((N_R + T_M − 1)/10)`](RULES.md#crr-226) | `SFT_Formulas.SFT_ScaledHaircut`, `CORE_Engine.ApplyHaircut`, `CORE_Engine.FinishOneNetted` | None yet (illustrative: FormulaTest F-08 to F-11; demo `CRR-LARGE`) | Implemented, not validated |
+| `CRR.227` | `CRR`; CRE22.60, CRE22.36, CRE22.37 | Art. 227(1) to (3); p. 322–323 | 2025-01-01 | [`H = Hfx = 0` when declared; visible conditions checked](RULES.md#crr-227) | `CORE_Engine.CheckZeroHaircut`, `CORE_Engine.ApplyHaircut`, `CORE_Engine.FinishOneNetted` | None yet (illustrative: demo `CRR-ZERO-HC`) | Implemented, not validated |
 
 - **Formula** is transcribed in `docs/methodology/` from the registered
   copy, naming the page and the formula or table it comes from, and checked
-  against it.
+  against it: each links to its section of [RULES.md](RULES.md), which
+  quotes the provision. Pages are those printed on the consolidated text.
+- **Effective from** is the first calculation date of the registered
+  version ([version applicability](#version-applicability)).
+- **Cases** names the test cases of [TEST_CASES.md](TEST_CASES.md) that
+  exercise the rule; none does yet. The prototype's `illustrative` checks
+  are named in brackets: the FormulaTest rows (F-01 to F-28) and the
+  netting sets of `tests/derivations/prototype/demo-portfolio.json`; they
+  never count as validation.
+- The risk weight, RWA and own funds requirement are illustrative (D7) and
+  have no row: CRR Articles 92 and 114 to 122 are not registered
+  ([RULES.md](RULES.md#outside-the-traced-scope)).
 - **Cases** lists the case IDs; **Status** is the validation status of the
   [completeness policy](TEST_CASES.md#completeness-policy).
 - A Basel paragraph that explains a rule may be added in **Source** next to
@@ -207,7 +254,8 @@ table when code first implements it.
 ## 📏 Rules
 
 - Every formula, parameter or threshold used later cites its registered
-  controlling source and locator here.
+  controlling source and locator here: the rules in [RULES.md](RULES.md),
+  the parameters in [PARAMETER_CHECK.md](PARAMETER_CHECK.md).
 - No derivative SA-CCR content is a default for SFTs.
 - Source documents are copied only under their publishers' terms, recorded
   in [sources/README.md](sources/README.md), and never edited.

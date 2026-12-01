@@ -210,6 +210,16 @@ to v1.0.0.
   instead of being refused outright, and is still refused when that read is
   malformed or reaches its page limit. A refusal names up to ten users per
   label, with "and others" beyond.
+- The supported rules are traced to the CRR (#173):
+  `docs/methodology/RULES.md` quotes each provision from the registered
+  copy with its page and states its formula in the code's notation, and
+  `docs/methodology/PARAMETER_CHECK.md` compares every parameter of the
+  template with it (119 rows: 48 match, 4 differ, 42 are not in the
+  registered source, 25 are user inputs). The traceability table of
+  `docs/methodology/README.md` holds 18 rules, none validated. The
+  differences found are listed for their own issues, among them that
+  Article 285, on which the 20-day holding period and its doubling rest, is
+  not in the registered extract. The code and the template are unchanged.
 
 ### Fixed
 

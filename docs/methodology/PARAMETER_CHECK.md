@@ -1,0 +1,311 @@
+# 🔎 Parameter check
+
+This document compares **every parameter the template defines** with the
+registered copy of the controlling text, the CRR consolidated text of
+26.06.2026 ([sources/](sources/README.md)), for #173. The rules these
+parameters feed are transcribed in [RULES.md](RULES.md); the differences
+found are listed there under [Differences found](RULES.md#differences-found).
+Nothing in the code, the template or its data was changed.
+
+> [!IMPORTANT]
+> **Checked on 2026-12-01** against `src/workbook/SFT_Template.xlsx` (the
+> Params sheet, read from the file), its source data
+> `tests/derivations/prototype/regulatory-tables.json` and
+> `demo-portfolio.json`, `tools/build_template.py`, and the constants of
+> `src/core/CORE_Config.bas`, `src/core/CORE_Engine.bas` and
+> `src/modules/SFT_Formulas.bas`. The template, its data and the `REF_*`
+> constants hold the same values.
+
+## Contents
+
+- [Summary](#summary)
+- [How to read the tables](#how-to-read)
+- [Params](#params)
+- [Haircut table](#haircut-table)
+- [Derived columns](#derived-columns)
+- [Constants in the code](#constants-in-the-code)
+- [Inputs per netting set and leg](#inputs)
+- [Regimes column](#regimes-column)
+- [Risk-weight table](#risk-weight-table)
+- [FX rates](#fx-rates)
+
+<a id="summary"></a>
+
+## 📋 Summary
+
+| Group | Rows | Match | Differs | Not in registered source | User-input assumption |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Params](#params) | 14 | 7 | 1 | 3 | 3 |
+| [Haircut table](#haircut-table) | 35 | 35 | 0 | 0 | 0 |
+| [Constants in the code](#constants-in-the-code) | 14 | 6 | 3 | 4 | 1 |
+| [Inputs per netting set and leg](#inputs) | 16 | 0 | 0 | 0 | 16 |
+| [Regimes column](#regimes-column) | 1 | 0 | 0 | 1 | 0 |
+| [Risk-weight table](#risk-weight-table) | 34 | 0 | 0 | 34 | 0 |
+| [FX rates](#fx-rates) | 5 | 0 | 0 | 0 | 5 |
+| **Total** | **119** | **48** | **4** | **42** | **25** |
+
+The 36 rows of Tables 1, 3 and 4 that the code scales also have a 5-day and
+a 20-day value in the CRR: the 72 values derived by the code differ from the
+printed ones by the rounding of the tables only, at most 0.000447 percentage
+points ([derived columns](#derived-columns); [DIFF-03](RULES.md#diff-03)).
+
+<a id="how-to-read"></a>
+
+## 📖 How to read the tables
+
+- **Template value** as stored: decimals for haircuts and weights, business
+  days (BD) for periods.
+- **CRR value** as printed: percentages with the CRR's decimal comma.
+- **Locator**: the page printed on the consolidated text, then the page of
+  the registered extract (*p. 319 (PDF page 40)*), and the table, row and
+  column or the paragraph.
+- **Result**: *match* (equal to the registered CRR text); *differs* (the
+  value or its rule is not the CRR's; the difference is in
+  [RULES.md](RULES.md#differences-found)); *not in registered source* (the
+  CRR provision is not in the registered extract, or the value is a
+  repository decision); *user-input assumption* (an input or convention the
+  user is responsible for; the CRR gives no value).
+
+<a id="params"></a>
+
+## ⚙️ Params
+
+| Row | Template value | CRR value | Locator | Result |
+| --- | --- | --- | --- | --- |
+| P01 `AsOfDate` | 2026-09-30 (demo); refused before 2025-01-01 | None: the calculation date | [Version applicability](README.md#version-applicability) (D2) | user-input assumption |
+| P02 `ReportingCcy` | EUR (demo) | None | — | user-input assumption |
+| P03 `Regime` | CRR; BCBS refused | None: a repository decision (D1) | [Regulatory basis](README.md#regulatory-basis) | not in registered source |
+| P04 `DaysPerYear` | 365 | None: Table 1 states residual maturity *"expressed in years"* without a day count | p. 318 (PDF page 39), Table 1, column heading | user-input assumption |
+| P05 `HaircutBaseBD` | 10 | No base period: Art. 226 divides by `T_M` and takes `H_M` from the column for `T_M` (20, 10 or 5 days); 10 is the 10-day column | p. 321 (PDF page 42), Art. 226; p. 318 (PDF page 39), Table 1 | differs ([DIFF-03](RULES.md#diff-03)); the same figure at `T_M` = 10 |
+| P06 `HoldingRepoBD` | 5 | 5 business days | p. 320 (PDF page 41), Art. 224(2)(b) | match |
+| P07 `HoldingCapitalMarketBD` | 10 | 10 business days | p. 320 (PDF page 41), Art. 224(2)(c); p. 281 (PDF page 2), Art. 192(3) | match ([DIFF-11](RULES.md#diff-11) for margin lending) |
+| P08 `HoldingLargeBD` | 20 | Not in the extract: Art. 224(2) refers to the margin period of risk of Art. 285(2), (3) and (4) | p. 320 (PDF page 41), Art. 224(2), last subparagraph | not in registered source ([DIFF-01](RULES.md#diff-01)) |
+| P09 `FXHaircut` | 0.08 | 8 % | p. 320 (PDF page 41), Table 4, 10-day | match |
+| P10 `NonEligibleHaircut` | 0.30 | 30 %: *"the same as for non-main index equities listed on a recognised exchange"* | p. 321 (PDF page 42), Art. 224(4); p. 320 (PDF page 41), Table 3, other listed equities, 10-day | match ([DIFF-05](RULES.md#diff-05) for its scope) |
+| P11 `NetWeight` | 0.4 | 0,4 | p. 310 (PDF page 31), Art. 220(3), formula | match |
+| P12 `GrossWeight` | 0.6 | 0,6 | p. 310 (PDF page 31), Art. 220(3), formula | match |
+| P13 `IssueCountThreshold` | 0.1 | 1/10 of the largest absolute net position | p. 311 (PDF page 32), Art. 220(3), definition of N | match |
+| P14 `CapitalRatio` | 0.08 | Not in the extract (Art. 92) | — | not in registered source (illustrative, D7) |
+
+<a id="haircut-table"></a>
+
+## 📊 Haircut table
+
+The `HC_Table` rows of Params, 10-day haircuts `H10`. Every row's
+*Regimes* is `BOTH` ([regimes column](#regimes-column)).
+
+| Row | Template value | CRR value | Locator | Result |
+| --- | --- | --- | --- | --- |
+| H01 `CASH` | 0 | 0 % | p. 320 (PDF page 41), Table 3, Cash, 10-day | match |
+| H02 `GOLD` | 0.2 | 20 % | p. 320 (PDF page 41), Table 3, Gold bullion, 10-day | match |
+| H03 `EQUITY_MAIN` | 0.2 | 20 % | p. 320 (PDF page 41), Table 3, Main index equities, main index convertible bonds, 10-day | match |
+| H04 `EQUITY_LISTED` | 0.3 | 30 % | p. 320 (PDF page 41), Table 3, Other equities or convertible bonds listed on a recognised exchange, 10-day | match |
+| H05 `DEBT_SOV_CQS1_LE1` | 0.005 | 0,5 % | p. 318 (PDF page 39), Table 1, CQS 1, m ≤ 1, Art. 197(1)(b), 10-day | match |
+| H06 `DEBT_SOV_CQS1_1TO3` | 0.02 | 2 % | p. 319 (PDF page 40), Table 1, CQS 1, 1 < m ≤ 3, Art. 197(1)(b), 10-day | match |
+| H07 `DEBT_SOV_CQS1_3TO5` | 0.02 | 2 % | p. 319 (PDF page 40), Table 1, CQS 1, 3 < m ≤ 5, Art. 197(1)(b), 10-day | match |
+| H08 `DEBT_SOV_CQS1_5TO10` | 0.04 | 4 % | p. 319 (PDF page 40), Table 1, CQS 1, 5 < m ≤ 10, Art. 197(1)(b), 10-day | match |
+| H09 `DEBT_SOV_CQS1_GT10` | 0.04 | 4 % | p. 319 (PDF page 40), Table 1, CQS 1, m > 10, Art. 197(1)(b), 10-day | match |
+| H10 `DEBT_OTH_CQS1_LE1` | 0.01 | 1 % | p. 318 (PDF page 39), Table 1, CQS 1, m ≤ 1, Art. 197(1)(c) and (d), 10-day | match |
+| H11 `DEBT_OTH_CQS1_1TO3` | 0.03 | 3 % | p. 319 (PDF page 40), Table 1, CQS 1, 1 < m ≤ 3, Art. 197(1)(c) and (d), 10-day | match |
+| H12 `DEBT_OTH_CQS1_3TO5` | 0.04 | 4 % | p. 319 (PDF page 40), Table 1, CQS 1, 3 < m ≤ 5, Art. 197(1)(c) and (d), 10-day | match |
+| H13 `DEBT_OTH_CQS1_5TO10` | 0.06 | 6 % | p. 319 (PDF page 40), Table 1, CQS 1, 5 < m ≤ 10, Art. 197(1)(c) and (d), 10-day | match |
+| H14 `DEBT_OTH_CQS1_GT10` | 0.12 | 12 % | p. 319 (PDF page 40), Table 1, CQS 1, m > 10, Art. 197(1)(c) and (d), 10-day | match |
+| H15 `DEBT_SEC_CQS1_LE1` | 0.02 | 2 % | p. 318 (PDF page 39), Table 1, CQS 1, m ≤ 1, Art. 197(1)(h), securitisation, 10-day | match |
+| H16 `DEBT_SEC_CQS1_1TO3` | 0.08 | 8 % | p. 319 (PDF page 40), Table 1, CQS 1, 1 < m ≤ 3, Art. 197(1)(h), securitisation, 10-day | match |
+| H17 `DEBT_SEC_CQS1_3TO5` | 0.08 | 8 % | p. 319 (PDF page 40), Table 1, CQS 1, 3 < m ≤ 5, Art. 197(1)(h), securitisation, 10-day | match |
+| H18 `DEBT_SEC_CQS1_5TO10` | 0.16 | 16 % | p. 319 (PDF page 40), Table 1, CQS 1, 5 < m ≤ 10, Art. 197(1)(h), securitisation, 10-day | match |
+| H19 `DEBT_SEC_CQS1_GT10` | 0.16 | 16 % | p. 319 (PDF page 40), Table 1, CQS 1, m > 10, Art. 197(1)(h), securitisation, 10-day | match |
+| H20 `DEBT_SOV_CQS23_LE1` | 0.01 | 1 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, m ≤ 1, Art. 197(1)(b), 10-day | match |
+| H21 `DEBT_SOV_CQS23_1TO3` | 0.03 | 3 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, 1 < m ≤ 3, Art. 197(1)(b), 10-day | match |
+| H22 `DEBT_SOV_CQS23_3TO5` | 0.03 | 3 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, 3 < m ≤ 5, Art. 197(1)(b), 10-day | match |
+| H23 `DEBT_SOV_CQS23_5TO10` | 0.06 | 6 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, 5 < m ≤ 10, Art. 197(1)(b), 10-day | match |
+| H24 `DEBT_SOV_CQS23_GT10` | 0.06 | 6 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, m > 10, Art. 197(1)(b), 10-day | match |
+| H25 `DEBT_OTH_CQS23_LE1` | 0.02 | 2 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, m ≤ 1, Art. 197(1)(c) and (d), 10-day | match |
+| H26 `DEBT_OTH_CQS23_1TO3` | 0.04 | 4 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, 1 < m ≤ 3, Art. 197(1)(c) and (d), 10-day | match |
+| H27 `DEBT_OTH_CQS23_3TO5` | 0.06 | 6 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, 3 < m ≤ 5, Art. 197(1)(c) and (d), 10-day | match |
+| H28 `DEBT_OTH_CQS23_5TO10` | 0.12 | 12 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, 5 < m ≤ 10, Art. 197(1)(c) and (d), 10-day | match |
+| H29 `DEBT_OTH_CQS23_GT10` | 0.2 | 20 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, m > 10, Art. 197(1)(c) and (d), 10-day | match |
+| H30 `DEBT_SEC_CQS23_LE1` | 0.04 | 4 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, m ≤ 1, Art. 197(1)(h), securitisation, 10-day | match |
+| H31 `DEBT_SEC_CQS23_1TO3` | 0.12 | 12 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, 1 < m ≤ 3, Art. 197(1)(h), securitisation, 10-day | match |
+| H32 `DEBT_SEC_CQS23_3TO5` | 0.12 | 12 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, 3 < m ≤ 5, Art. 197(1)(h), securitisation, 10-day | match |
+| H33 `DEBT_SEC_CQS23_5TO10` | 0.24 | 24 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, 5 < m ≤ 10, Art. 197(1)(h), securitisation, 10-day | match |
+| H34 `DEBT_SEC_CQS23_GT10` | 0.24 | 24 % | p. 319 (PDF page 40), Table 1, CQS 2 to 3, m > 10, Art. 197(1)(h), securitisation, 10-day | match |
+| H35 `DEBT_SOV_CQS4_ALL` | 0.15 | 15 % | p. 319 (PDF page 40), Table 1, CQS 4, all, Art. 197(1)(b), 10-day | match |
+
+Not in the table, so not eligible, as the CRR has no row for them: debt of
+CQS 5 or 6, institution or corporate debt of CQS 4 (*N/A* in Table 1,
+p. 319 (PDF page 40); Art. 197(1)(c) and (d) stop at CQS 3), unrated
+sovereign, corporate and securitisation debt. Table 2 (short-term
+assessments) has no row: out of scope.
+
+<a id="derived-columns"></a>
+
+## 📐 Derived columns
+
+The code never reads the 5- or 20-day columns: it scales `H10` by
+√(T_M/10) (with `N_R` = 1), [CRR.226](RULES.md#crr-226). Here that figure is
+compared with the column the CRR prints, in percent (decimal point for
+legibility; the CRR prints a decimal comma). Locators: Table 1, p. 318 and
+p. 319 (PDF pages 39 and 40); Tables 3 and 4, p. 320 (PDF page 41).
+
+| Row | 10-day | CRR 5-day | Code 5-day | Difference | CRR 20-day | Code 20-day | Difference |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `CASH` | 0 | 0 | 0.000000 | +0.000000 | 0 | 0.000000 | +0.000000 |
+| `GOLD` | 20 | 14.142 | 14.142136 | -0.000136 | 28.284 | 28.284271 | -0.000271 |
+| `EQUITY_MAIN` | 20 | 14.142 | 14.142136 | -0.000136 | 28.284 | 28.284271 | -0.000271 |
+| `EQUITY_LISTED` | 30 | 21.213 | 21.213203 | -0.000203 | 42.426 | 42.426407 | -0.000407 |
+| `DEBT_SOV_CQS1_LE1` | 0.5 | 0.354 | 0.353553 | +0.000447 | 0.707 | 0.707107 | -0.000107 |
+| `DEBT_SOV_CQS1_1TO3` | 2 | 1.414 | 1.414214 | -0.000214 | 2.828 | 2.828427 | -0.000427 |
+| `DEBT_SOV_CQS1_3TO5` | 2 | 1.414 | 1.414214 | -0.000214 | 2.828 | 2.828427 | -0.000427 |
+| `DEBT_SOV_CQS1_5TO10` | 4 | 2.828 | 2.828427 | -0.000427 | 5.657 | 5.656854 | +0.000146 |
+| `DEBT_SOV_CQS1_GT10` | 4 | 2.828 | 2.828427 | -0.000427 | 5.657 | 5.656854 | +0.000146 |
+| `DEBT_OTH_CQS1_LE1` | 1 | 0.707 | 0.707107 | -0.000107 | 1.414 | 1.414214 | -0.000214 |
+| `DEBT_OTH_CQS1_1TO3` | 3 | 2.121 | 2.121320 | -0.000320 | 4.243 | 4.242641 | +0.000359 |
+| `DEBT_OTH_CQS1_3TO5` | 4 | 2.828 | 2.828427 | -0.000427 | 5.657 | 5.656854 | +0.000146 |
+| `DEBT_OTH_CQS1_5TO10` | 6 | 4.243 | 4.242641 | +0.000359 | 8.485 | 8.485281 | -0.000281 |
+| `DEBT_OTH_CQS1_GT10` | 12 | 8.485 | 8.485281 | -0.000281 | 16.971 | 16.970563 | +0.000437 |
+| `DEBT_SEC_CQS1_LE1` | 2 | 1.414 | 1.414214 | -0.000214 | 2.828 | 2.828427 | -0.000427 |
+| `DEBT_SEC_CQS1_1TO3` | 8 | 5.657 | 5.656854 | +0.000146 | 11.314 | 11.313708 | +0.000292 |
+| `DEBT_SEC_CQS1_3TO5` | 8 | 5.657 | 5.656854 | +0.000146 | 11.314 | 11.313708 | +0.000292 |
+| `DEBT_SEC_CQS1_5TO10` | 16 | 11.314 | 11.313708 | +0.000292 | 22.627 | 22.627417 | -0.000417 |
+| `DEBT_SEC_CQS1_GT10` | 16 | 11.314 | 11.313708 | +0.000292 | 22.627 | 22.627417 | -0.000417 |
+| `DEBT_SOV_CQS23_LE1` | 1 | 0.707 | 0.707107 | -0.000107 | 1.414 | 1.414214 | -0.000214 |
+| `DEBT_SOV_CQS23_1TO3` | 3 | 2.121 | 2.121320 | -0.000320 | 4.243 | 4.242641 | +0.000359 |
+| `DEBT_SOV_CQS23_3TO5` | 3 | 2.121 | 2.121320 | -0.000320 | 4.243 | 4.242641 | +0.000359 |
+| `DEBT_SOV_CQS23_5TO10` | 6 | 4.243 | 4.242641 | +0.000359 | 8.485 | 8.485281 | -0.000281 |
+| `DEBT_SOV_CQS23_GT10` | 6 | 4.243 | 4.242641 | +0.000359 | 8.485 | 8.485281 | -0.000281 |
+| `DEBT_OTH_CQS23_LE1` | 2 | 1.414 | 1.414214 | -0.000214 | 2.828 | 2.828427 | -0.000427 |
+| `DEBT_OTH_CQS23_1TO3` | 4 | 2.828 | 2.828427 | -0.000427 | 5.657 | 5.656854 | +0.000146 |
+| `DEBT_OTH_CQS23_3TO5` | 6 | 4.243 | 4.242641 | +0.000359 | 8.485 | 8.485281 | -0.000281 |
+| `DEBT_OTH_CQS23_5TO10` | 12 | 8.485 | 8.485281 | -0.000281 | 16.971 | 16.970563 | +0.000437 |
+| `DEBT_OTH_CQS23_GT10` | 20 | 14.142 | 14.142136 | -0.000136 | 28.284 | 28.284271 | -0.000271 |
+| `DEBT_SEC_CQS23_LE1` | 4 | 2.828 | 2.828427 | -0.000427 | 5.657 | 5.656854 | +0.000146 |
+| `DEBT_SEC_CQS23_1TO3` | 12 | 8.485 | 8.485281 | -0.000281 | 16.971 | 16.970563 | +0.000437 |
+| `DEBT_SEC_CQS23_3TO5` | 12 | 8.485 | 8.485281 | -0.000281 | 16.971 | 16.970563 | +0.000437 |
+| `DEBT_SEC_CQS23_5TO10` | 24 | 16.971 | 16.970563 | +0.000437 | 33.941 | 33.941125 | -0.000125 |
+| `DEBT_SEC_CQS23_GT10` | 24 | 16.971 | 16.970563 | +0.000437 | 33.941 | 33.941125 | -0.000125 |
+| `DEBT_SOV_CQS4_ALL` | 15 | 10.607 | 10.606602 | +0.000398 | 21.213 | 21.213203 | -0.000203 |
+| `FXHaircut` | 8 | 5.657 | 5.656854 | +0.000146 | 11.314 | 11.313708 | +0.000292 |
+
+Every printed value is the code's figure rounded to three decimals: the
+largest difference is 0.000447 percentage points (`DEBT_SOV_CQS1_LE1`,
+5-day). Result for all 72: differs by rounding only
+([DIFF-03](RULES.md#diff-03)).
+
+<a id="constants-in-the-code"></a>
+
+## 🧱 Constants in the code
+
+Values fixed in the code rather than on Params.
+
+| Row | Template value | CRR value | Locator | Result |
+| --- | --- | --- | --- | --- |
+| K01 Doubling after margin-call disputes (`SFT_HoldingPeriod`) | × 2 | Not in the extract (Art. 285) | p. 320 (PDF page 41), Art. 224(2), last subparagraph | not in registered source ([DIFF-01](RULES.md#diff-01)) |
+| K02 Holding period of a netting set with an eligible MNA holding repo-style and margin lending (`CORE_Engine.MinimumHolding`) | 10 BD for the set | No such rule; Art. 220(5) groups securities by liquidation period | p. 320 (PDF page 41), Art. 224(2); p. 312 (PDF page 33), Art. 220(5) | not in registered source (CRE22.58; [DIFF-02](RULES.md#diff-02)) |
+| K03 Residual-maturity bands (`CORE_Engine.MaturityBand`) | ≤ 1, ≤ 3, ≤ 5, ≤ 10, above 10 years; upper bound included | m ≤ 1, 1 < m ≤ 3, 3 < m ≤ 5, 5 < m ≤ 10, m > 10 | p. 318 to p. 319 (PDF pages 39 and 40), Table 1 | match |
+| K04 Credit-quality bands (`CORE_Engine.FindHaircut`) | CQS 1; CQS 2 and 3 together; CQS 4 | Rows 1, 2 to 3, 4 | p. 318 to p. 319 (PDF pages 39 and 40), Table 1 | match |
+| K05 Issuer columns (`CORE_Engine.FindHaircut`) | `SOV`; `INST` and `CORP` as `OTH`; `SEC` | Art. 197(1)(b); Art. 197(1)(c) and (d); securitisation, Art. 197(1)(h) | p. 318 (PDF page 39), Table 1, column headings | match |
+| K06 CQS 4 only for sovereign debt | `DEBT_SOV_CQS4_ALL` only | 15 for Art. 197(1)(b); *N/A* in the other two columns | p. 319 (PDF page 40), Table 1, row 4 | match |
+| K07 Unrated institution debt (`CORE_Engine.FindHaircut`) | Treated as CQS 2 and 3 | *"the same as for securities issued by institutions or corporates with an external credit assessment associated with credit quality step 2 or 3"* | p. 321 (PDF page 42), Art. 224(6) | match (the Art. 197(4) criteria assumed: [DIFF-08](RULES.md#diff-08)) |
+| K08 Issue counted in N (`SFT_IssueCount`) | `abs(E_s)` ≥ 0.1 × the largest, and `E_s` ≠ 0 | Not counted when *"less than"* 1/10 of the largest | p. 311 (PDF page 32), Art. 220(3) | match |
+| K09 Remargining frequency when blank | `N_R` = 1 | `N_R` = *"the actual number of business days between revaluations"* | p. 321 (PDF page 42), Art. 226 | user-input assumption |
+| K10 0% adjustment: remargining (`CORE_Engine.CheckZeroHaircut`) | `N_R` = 1 required | Maturity of one day or less, or daily marking-to-market or re-margining | p. 322 (PDF page 43), Art. 227(2)(c) | differs ([DIFF-04](RULES.md#diff-04)) |
+| K11 0% adjustment: currency (`CORE_Engine.CheckZeroHaircut`) | One currency over the netting set | The same currency for the exposure and the collateral of the transaction | p. 322 (PDF page 43), Art. 227(2)(b) | differs ([DIFF-04](RULES.md#diff-04)) |
+| K12 Non-eligible haircut scope (`CORE_Engine.FindHaircut`) | Any non-eligible leg lent, `MARGINLEND` included | Securities lent or sold under repurchase transactions or securities lending or borrowing | p. 321 (PDF page 42), Art. 224(4) | differs ([DIFF-05](RULES.md#diff-05)) |
+| K13 Earliest reporting date (`CORE_Config.FIRST_ASOF`) | 2025-01-01 | Not in the extract: the date of application of Regulation (EU) 2024/1623 (`CRR3`, its Article 2) | [Version applicability](README.md#version-applicability) | not in registered source (equal to the version applicability) |
+| K14 Short-term limit of the risk weight (`CORE_Config.SHORT_TERM_MONTHS`) | 3 months | Not in the extract (Art. 120, 121) | — | not in registered source (illustrative, D7) |
+
+<a id="inputs"></a>
+
+## ✍️ Inputs per netting set and leg
+
+Entered by the user; the workbook checks their form, not their truth
+([support matrix](SUPPORT_MATRIX.md#statuses), *Entered*).
+
+| Row | Template value | CRR value | Locator | Result |
+| --- | --- | --- | --- | --- |
+| I01 Eligible master netting agreement (Y/N) | As entered | Conditions of Art. 206 | p. 295 to p. 296 (PDF pages 16 and 17), Art. 206 | user-input assumption |
+| I02 Settlement currency | Blank = reporting currency | *"the settlement currency of the master netting agreement"* | p. 310 (PDF page 31), Art. 220(2)(b) | user-input assumption |
+| I03 Remargin frequency `N_R` (BD) | Whole number of at least 1; blank = 1 | `N_R` of Art. 226 | p. 321 (PDF page 42), Art. 226 | user-input assumption |
+| I04 More than 5,000 trades or illiquid collateral (Y/N) | Y gives 20 BD | Criteria of Art. 285(2) to (4), not in the extract | p. 320 (PDF page 41), Art. 224(2) | user-input assumption ([DIFF-01](RULES.md#diff-01)) |
+| I05 Margin disputes (Y/N) | Y doubles `T_M` | Not in the extract (Art. 285) | p. 320 (PDF page 41), Art. 224(2) | user-input assumption ([DIFF-01](RULES.md#diff-01)) |
+| I06 Holding period override (BD) | Can only lengthen `T_M` | No override; Art. 224(2) sets minimums | p. 320 (PDF page 41), Art. 224(2) | user-input assumption |
+| I07 0% haircut conditions met (Y/N) | Y declares Art. 227(2)(a) risk weight and (d) to (h) | Conditions of Art. 227(2) | p. 322 (PDF page 43), Art. 227(2) | user-input assumption ([DIFF-04](RULES.md#diff-04)) |
+| I08 Issue ID | Groups the legs of one issue | *"group of securities"* | p. 312 (PDF page 33), Art. 220(5) | user-input assumption ([DIFF-02](RULES.md#diff-02)) |
+| I09 Issuer type (`SOV`, `INST`, `CORP`, `SEC`) | Selects the Table 1 column | Art. 197(1)(b) to (d), (h), with 197(2) and (3) | p. 285 to p. 286 (PDF pages 6 and 7), Art. 197(1) to (3) | user-input assumption ([DIFF-09](RULES.md#diff-09) for `SEC`) |
+| I10 CQS of a debt security | 1 to 6 or blank | The credit quality step under Chapter 2, with Art. 197(7) | p. 321 (PDF page 42), Art. 224(3); p. 288 (PDF page 9), Art. 197(7) | user-input assumption |
+| I11 Maturity date of a debt security | Residual maturity from `AsOfDate` | Residual maturity *m* in years | p. 318 (PDF page 39), Table 1 | user-input assumption |
+| I12 Equity listing (`MAIN`, `LISTED`, `OTHER`) | Selects `EQUITY_MAIN` or `EQUITY_LISTED`; `OTHER` not eligible | Art. 197(1)(f), Art. 198(1)(a) | p. 286 (PDF page 7); p. 289 (PDF page 10) | user-input assumption |
+| I13 Fund haircut H10 | Decimal 0 to 1 | Weighted average, or the highest when the assets are not known | p. 321 (PDF page 42), Art. 224(5) | user-input assumption ([DIFF-10](RULES.md#diff-10) for eligibility) |
+| I14 Counterparty class, CQS and SCRA grade | Select the illustrative risk weight | Not in the extract (Art. 114 to 122) | — | user-input assumption (illustrative, D7) |
+| I15 Risk weight override | Replaces the table value; WHAT-IF | Not in the extract | — | user-input assumption (illustrative, D7) |
+| I16 Regime override | Blank or CRR; BCBS refused | None: a repository decision (D1) | — | user-input assumption |
+
+<a id="regimes-column"></a>
+
+## 🏷️ Regimes column
+
+| Row | Template value | CRR value | Locator | Result |
+| --- | --- | --- | --- | --- |
+| R01 *Regimes* of the 35 haircut rows and 34 risk-weight rows | `BOTH` on every row; `CRR` allowed; `BCBS` refused | None: a repository decision (D1, #248) | [Regulatory basis](README.md#regulatory-basis) | not in registered source |
+
+<a id="risk-weight-table"></a>
+
+## ⚖️ Risk-weight table
+
+Illustrative outputs (D7): CRR Articles 114 to 122 are not in the
+registered extract and CRE20 is not registered, so no row can be checked.
+The template's own reference column is shown for each.
+
+| Row | Template value | CRR value | Locator | Result |
+| --- | --- | --- | --- | --- |
+| W01 `SOV_CQS1` | 0 | Not in the extract | CRE20.7 / CRR Art. 114(2) (template reference) | not in registered source |
+| W02 `SOV_CQS2` | 0.2 | Not in the extract | CRE20.7 / CRR Art. 114(2) (template reference) | not in registered source |
+| W03 `SOV_CQS3` | 0.5 | Not in the extract | CRE20.7 / CRR Art. 114(2) (template reference) | not in registered source |
+| W04 `SOV_CQS4` | 1 | Not in the extract | CRE20.7 / CRR Art. 114(2) (template reference) | not in registered source |
+| W05 `SOV_CQS5` | 1 | Not in the extract | CRE20.7 / CRR Art. 114(2) (template reference) | not in registered source |
+| W06 `SOV_CQS6` | 1.5 | Not in the extract | CRE20.7 / CRR Art. 114(2) (template reference) | not in registered source |
+| W07 `SOV_UNRATED` | 1 | Not in the extract | CRE20.7 / CRR Art. 114(2) (template reference) | not in registered source |
+| W08 `INST_CQS1` | 0.2 | Not in the extract | CRE20.18 / CRR Art. 120(1) (template reference) | not in registered source |
+| W09 `INST_CQS2` | 0.3 | Not in the extract | CRE20.18 / CRR Art. 120(1) (template reference) | not in registered source |
+| W10 `INST_CQS3` | 0.5 | Not in the extract | CRE20.18 / CRR Art. 120(1) (template reference) | not in registered source |
+| W11 `INST_CQS4` | 1 | Not in the extract | CRE20.18 / CRR Art. 120(1) (template reference) | not in registered source |
+| W12 `INST_CQS5` | 1 | Not in the extract | CRE20.18 / CRR Art. 120(1) (template reference) | not in registered source |
+| W13 `INST_CQS6` | 1.5 | Not in the extract | CRE20.18 / CRR Art. 120(1) (template reference) | not in registered source |
+| W14 `INST_ST_CQS1` | 0.2 | Not in the extract | CRE20.18-20.19 / CRR Art. 120(2) (template reference) | not in registered source |
+| W15 `INST_ST_CQS2` | 0.2 | Not in the extract | CRE20.18-20.19 / CRR Art. 120(2) (template reference) | not in registered source |
+| W16 `INST_ST_CQS3` | 0.2 | Not in the extract | CRE20.18-20.19 / CRR Art. 120(2) (template reference) | not in registered source |
+| W17 `INST_ST_CQS4` | 0.5 | Not in the extract | CRE20.18-20.19 / CRR Art. 120(2) (template reference) | not in registered source |
+| W18 `INST_ST_CQS5` | 0.5 | Not in the extract | CRE20.18-20.19 / CRR Art. 120(2) (template reference) | not in registered source |
+| W19 `INST_ST_CQS6` | 1.5 | Not in the extract | CRE20.18-20.19 / CRR Art. 120(2) (template reference) | not in registered source |
+| W20 `INST_SCRA_A` | 0.4 | Not in the extract | CRE20.21 / CRR Art. 121(3) (template reference) | not in registered source |
+| W21 `INST_SCRA_A_ENH` | 0.3 | Not in the extract | CRE20.21 / CRR Art. 121(3) (template reference) | not in registered source |
+| W22 `INST_SCRA_B` | 0.75 | Not in the extract | CRE20.21 / CRR Art. 121(3) (template reference) | not in registered source |
+| W23 `INST_SCRA_C` | 1.5 | Not in the extract | CRE20.21 / CRR Art. 121(3) (template reference) | not in registered source |
+| W24 `INST_ST_SCRA_A` | 0.2 | Not in the extract | CRE20.21 / CRR Art. 121(3) (template reference) | not in registered source |
+| W25 `INST_ST_SCRA_A_ENH` | 0.2 | Not in the extract | CRE20.21 / CRR Art. 121(3) (template reference) | not in registered source |
+| W26 `INST_ST_SCRA_B` | 0.5 | Not in the extract | CRE20.21 / CRR Art. 121(3) (template reference) | not in registered source |
+| W27 `INST_ST_SCRA_C` | 1.5 | Not in the extract | CRE20.21 / CRR Art. 121(3) (template reference) | not in registered source |
+| W28 `CORP_CQS1` | 0.2 | Not in the extract | CRE20 corporates / CRR Art. 122(1) (template reference) | not in registered source |
+| W29 `CORP_CQS2` | 0.5 | Not in the extract | CRE20 corporates / CRR Art. 122(1) (template reference) | not in registered source |
+| W30 `CORP_CQS3` | 0.75 | Not in the extract | CRE20 corporates / CRR Art. 122(1) (template reference) | not in registered source |
+| W31 `CORP_CQS4` | 1 | Not in the extract | CRE20 corporates / CRR Art. 122(1) (template reference) | not in registered source |
+| W32 `CORP_CQS5` | 1.5 | Not in the extract | CRE20 corporates / CRR Art. 122(1) (template reference) | not in registered source |
+| W33 `CORP_CQS6` | 1.5 | Not in the extract | CRE20 corporates / CRR Art. 122(1) (template reference) | not in registered source |
+| W34 `CORP_UNRATED` | 1 | Not in the extract | CRE20 corporates / CRR Art. 122(2) (template reference) | not in registered source |
+
+<a id="fx-rates"></a>
+
+## 💱 FX rates
+
+Units of the reporting currency per unit of each currency; labelled
+*illustrative - replace with market rates* on Params. K-SFTs sources no
+market data ([assumptions](README.md#assumptions-and-scope)).
+
+| Row | Template value | CRR value | Locator | Result |
+| --- | --- | --- | --- | --- |
+| X01 `EUR` | 1 | None | — | user-input assumption |
+| X02 `USD` | 0.86 | None | — | user-input assumption |
+| X03 `GBP` | 1.16 | None | — | user-input assumption |
+| X04 `JPY` | 0.0058 | None | — | user-input assumption |
+| X05 `CHF` | 1.07 | None | — | user-input assumption |
