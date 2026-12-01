@@ -387,7 +387,8 @@ its last value and could hide, say, a second `issues:` entry.
   and job permissions are `{}` or `contents: read`.
 - **Dependabot:** `github-actions` (`/`) and `pip` (`/tools`), the pinned
   ecosystems, are each covered exactly once; no update sets a milestone;
-  each update's only priority label is `P3`.
+  each update sets `cooldown.default-days: 14`; each update's only priority
+  label is `P3`.
 
 `test_check_workflows.py`, in `tool-tests`, breaks each rule on a copy of the
 files and expects its finding. It also runs the inline script of
@@ -509,8 +510,9 @@ Nothing merges automatically. Before merging an update:
 4. Review the final diff and head SHA yourself: the code-review bot does not
    review bot-authored pull requests (`docs/GOVERNANCE.md`, Review).
 
-Python version updates to `tools/requirements-quality-ci.txt` use a 14-day
-`cooldown.default-days` for all packages. Eligible versions are considered at
+GitHub Actions and Python version updates use a 14-day
+`cooldown.default-days` for all packages, and `workflow-invariants` requires
+it on every update. Eligible versions are considered at
 the next weekly check; this is not a promise of a PR exactly on day 14.
 Cooldown applies to version updates, not Dependabot security updates. See the
 [GitHub options reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown).
