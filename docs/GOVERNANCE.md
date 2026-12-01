@@ -216,10 +216,13 @@ check but was not exercised with a failing one.
   effect after integration into `main`. With `prune` enabled, reconciliation
   deletes a live label outside the catalogue, but never one still in use:
   before any change it asks GitHub whether an issue or pull request, open or
-  closed, carries each label planned for deletion. If one does, or its name
-  cannot be queried reliably (a name with a comma), the run fails and changes
-  nothing; add the label to the catalogue or remove it from every issue and
-  pull request first.
+  closed, carries each label planned for deletion (a name with a comma, which
+  GitHub's label filter cannot express, by reading every issue and pull
+  request). If one does, or its use cannot be determined (a malformed answer,
+  or a read cut short at its page limit), the run fails and changes nothing,
+  naming up to ten users per label; add the label to the catalogue or remove
+  it from every issue and pull request first. A `--dry-run` reconcile lists
+  the same blocked deletions in its plan and succeeds.
 - Run logs and report artifacts expire: the artifacts after 30 days, the logs
   after the repository's Actions retention period. The decisive lines of the
   enforcement evidence are therefore copied into
