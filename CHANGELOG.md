@@ -203,6 +203,13 @@ to v1.0.0.
   dependency section, open issues in a dependency cycle, two different
   `Planned start` or `Target completion` lines, and a milestone without a
   due date. A target on the milestone's due date still passes.
+- Label reconciliation (#315): a `--dry-run` reconcile now prints the whole
+  plan, marks each deletion that a reconcile would refuse with its users or
+  the reason its use cannot be determined, and succeeds. A label whose name
+  contains a comma is checked by reading every issue and pull request
+  instead of being refused outright, and is still refused when that read is
+  malformed or reaches its page limit. A refusal names up to ten users per
+  label, with "and others" beyond.
 
 ### Fixed
 
