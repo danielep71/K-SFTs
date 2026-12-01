@@ -41,7 +41,7 @@ versions; each gate also writes `<gate>.log`.
 | `labels-sync-self-test` | The label synchronizer's validation and reconciliation fixtures, including the pruning guard against a fake GitHub (a label on an open issue or only on a closed pull request is never deleted, a name with a comma is refused, nothing is changed when the guard fails, an unused extra label is deleted) and the summary's code spans for values with backticks, pipes and line breaks. |
 | `labels-manifest` | `.github/labels.json` is valid. |
 | `labels-drift-self-test` | The read-only drift detector's fixtures, including summary values with backticks, pipes and line breaks. |
-| `issue-config` | The issue forms set the assignee and exactly their default priority (bug `P2`, enhancement and documentation `P3`), use only catalogue labels and have a dependencies field; blank issues are disabled; `blocked` is the catalogue's only dependency status label (`check_issues.py --check-config`). |
+| `issue-config` | The issue forms set the assignee and exactly their default priority (bug `P2`, enhancement and documentation `P3`), use only catalogue labels and have a dependencies field and required planned start and target end date fields; blank issues are disabled; `blocked` is the catalogue's only dependency status label (`check_issues.py --check-config`). |
 | `test-cases` | The numerical test-case files under `tests/fixtures/` and `tests/expected/` follow [docs/methodology/TEST_CASES.md](../docs/methodology/TEST_CASES.md): envelopes, identifiers and references, unit suffixes, output forms, rule IDs, the regime and calculation date against the version applicability table, reference classes, register sources and tolerances (`check_test_cases.py`). Format only: no value is computed or compared. |
 | `changelog` | `CHANGELOG.md` follows its [date and version rules](../CHANGELOG.md#date-and-version-rules): `## [Unreleased]` first, release headings `## [X.Y.Z] - YYYY-MM-DD` with real dates, newest first by version and date, a link reference for each, a release's pointing to its tag; `VERSION` absent before the first dated release, then equal to the newest one (`check_changelog.py`). Nothing is tagged or published. |
 | `links` | Every relative link and image of the Markdown files that Git tracks, outside code, points to a tracked, non-empty file or a tracked directory inside the repository, and every fragment on a Markdown target matches a GitHub heading slug or an `<a id>` or `<a name>` anchor of that file (`check_links.py`); see [Documentation links](#documentation-links). Offline: external URLs are left to the [weekly check](#external-links). |
@@ -314,20 +314,31 @@ python tools/check_issues.py --input issues.json --repo-name danielep71/K-SFTs  
 python tools/check_issues.py --check-config        # configuration only: forms, catalogue, label guide, Dependabot
 ```
 
-Each open issue's milestone must be open (`milestone-closed`), and its target
+Each open issue's milestone must be open (`milestone-closed`) and have a due
+date (`milestone-due-missing`). Its planned start date must be present
+(`start-date-missing`), a real calendar date (`start-date-invalid`) and not
+after the target completion date (`start-date-after-target`); its target
 completion date present (`target-date-missing`), a real calendar date
 (`target-date-invalid`) and not after the date part of the milestone's
-`due_on` (`target-date-after-due`, skipped when the milestone has no due
-date). The date is the bold value of the line
+`due_on` (`target-date-after-due`; equal is allowed). The dates are the bold
+values of the lines `Planned start: **YYYY-MM-DD**` and
 `Target completion: **YYYY-MM-DD**` in the body's *Schedule* section (the
 first level-2 or level-3 heading whose first word is *Schedule*, such as
-`## Schedule — baseline 2026-10-29`); without
-it, the first line under the issue form's `### 📅 Target end date` heading,
-where `_No response_` counts as missing. A value is valid only if it matches
-`^\d{4}-\d{2}-\d{2}$` and `date.fromisoformat` accepts it, so `2026-02-30`
-fails. The milestone's state and due date come from the REST issue object, so
-an export read with `--input` must keep the `milestone` objects whole; a
-malformed `due_on` stops the audit (exit code 2).
+`## Schedule — baseline 2026-10-29`); without such a line, the first line
+under the issue form's `### 🛫 Planned start date` or
+`### 📅 Target end date` heading, where `_No response_` counts as missing.
+The section may repeat a line only with the same value (`start-date-conflict`,
+`target-date-conflict`); the first one counts. A value is valid only if it
+matches `^\d{4}-\d{2}-\d{2}$` and `date.fromisoformat` accepts it, so
+`2026-02-30` fails. The milestone's state and due date come from the REST
+issue object, so an export read with `--input` must keep the `milestone`
+objects whole; a malformed `due_on` stops the audit (exit code 2).
+
+A dependency section that is empty or only `_No response_` is reported
+(`dependencies-empty`). After the per-issue findings, each open issue in a
+cycle of two or more open issues whose dependency sections name each other,
+directly or through others, is reported (`dependency-cycle`); closed issues
+and pull requests never close a cycle.
 
 Exit code 0 means no findings, 1 means findings, 2 means the audit could not
 run. Offline exports require `--repo-name owner/name`; the required assignee
@@ -338,8 +349,9 @@ checks that the label tables of `docs/GOVERNANCE.md` (Issues) explain every
 catalogue label exactly once and no other, and that the labels and assignees
 of `.github/dependabot.yml` are in the catalogue and equal to the forms'
 assignee; it reads that file line by line, without a YAML library. It also
-requires each of the three forms to have a required `input` with
-`id: target_end_date` and the label *Target end date*, the heading that the
+requires each of the three forms to have required `input` fields with
+`id: start_date` and the label *Planned start date*, and, just after it,
+`id: target_end_date` and the label *Target end date*, the headings that the
 audit reads, reading the forms line by line as well. Its rules
 are tested by `test_check_issues.py` in `tool-tests`.
 

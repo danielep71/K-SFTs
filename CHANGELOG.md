@@ -176,6 +176,12 @@ to v1.0.0.
   regression gives the same 118 figures, and `tools/lo_regression.py`
   removes the `VBA.` qualifier, which LibreOffice Basic does not know, from
   its in-memory copy.
+- Issue triage (#322): the bug, documentation and enhancement forms ask a
+  required *Planned start date*, and the audit reports a missing, invalid or
+  late start date (after the target), an empty or `_No response_`
+  dependency section, open issues in a dependency cycle, two different
+  `Planned start` or `Target completion` lines, and a milestone without a
+  due date. A target on the milestone's due date still passes.
 
 ### Fixed
 

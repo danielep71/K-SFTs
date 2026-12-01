@@ -32,13 +32,15 @@ def issue(number: int, *labels: str, state: str = "open", body: str = READY,
                  milestone_state if milestone else None, due if milestone else None)
 
 
-def schedule(target: str) -> str:
-    return f"\n## Schedule\n\n- Target completion: **{target}**.\n"
+def schedule(target: str, start: str | None = "2026-11-04") -> str:
+    started = f"- Planned start: **{start}**.\n" if start is not None else ""
+    return f"\n## Schedule\n\n{started}- Target completion: **{target}**.\n"
 
 
-def form_target(value: str) -> str:
-    """The target end date field as GitHub renders an issue form answer."""
-    return f"\n### 📅 Target end date\n\n{value}\n\n### 🔗 Other field\n\nx\n"
+def form_target(value: str, start: str = "2026-11-04") -> str:
+    """The planned start and target end date fields as GitHub renders issue form answers."""
+    return (f"\n### 🛫 Planned start date\n\n{start}\n\n"
+            f"### 📅 Target end date\n\n{value}\n\n### 🔗 Other field\n\nx\n")
 
 
 def blocked_by(*numbers: int, heading: str = "## Dependencies and blocking status") -> str:
@@ -103,6 +105,18 @@ class DependencyTests(unittest.TestCase):
                 f"- https://github.com/{REPOSITORY}/issues/1\n")
         self.assertEqual(rules([issue(2, "P3", BLOCKED_LABEL, body=body), issue(1)]), [])
 
+    def test_empty_dependency_section(self) -> None:
+        for body in ("## Dependencies and blocking status\n\n",
+                     "## Dependencies and blocking status\n\n  \n## Objective\n\nx\n",
+                     "### 🔗 Dependencies and blocking status\n\n_No response_\n"):
+            with self.subTest(body=body):
+                self.assertEqual(rules([issue(1, body=body)]), [(1, "dependencies-empty")])
+        # A blocked issue with an empty section is also blocked without a blocker.
+        empty = "### 🔗 Dependencies and blocking status\n\n_No response_\n"
+        self.assertEqual(rules([issue(1, "P3", BLOCKED_LABEL, body=empty)]),
+                         [(1, "dependencies-empty"), (1, "blocked")])
+        self.assertEqual(rules([issue(1, body="## Dependencies and blocking status\n\nNone.\n")]), [])
+
     def test_missing_section_and_unknown_reference(self) -> None:
         self.assertEqual(rules([issue(1, body="## Objective\n\nx\n")]), [(1, "dependencies")])
         self.assertEqual(rules([issue(2, "P3", BLOCKED_LABEL, body=blocked_by(7))]),
@@ -121,21 +135,58 @@ class DependencyTests(unittest.TestCase):
                          [(2, "dependencies"), (2, "blocked")])
 
 
+class CycleTests(unittest.TestCase):
+    def test_two_open_issues_that_depend_on_each_other(self) -> None:
+        issues = [issue(1, "P3", BLOCKED_LABEL, body=blocked_by(2)),
+                  issue(2, "P3", BLOCKED_LABEL, body=blocked_by(1))]
+        self.assertEqual(rules(issues), [(1, "dependency-cycle"), (2, "dependency-cycle")])
+        findings = check_issues.audit(issues, {1: "open", 2: "open"}, REPOSITORY,
+                                      assignee="triage-person")
+        self.assertEqual(findings[0].message,
+                         "is in a dependency cycle with #2: remove the dependency that does not hold")
+
+    def test_longer_cycle_reports_only_its_members_after_the_other_findings(self) -> None:
+        issues = [issue(4, "P3", BLOCKED_LABEL, body=blocked_by(1)),
+                  issue(3, "P3", BLOCKED_LABEL, body=blocked_by(1)),
+                  issue(2, "P3", BLOCKED_LABEL, body=blocked_by(3)),
+                  issue(1, "P3", BLOCKED_LABEL, body=blocked_by(2), assignees=())]
+        self.assertEqual(rules(issues), [(1, "assignee"), (1, "dependency-cycle"),
+                                         (2, "dependency-cycle"), (3, "dependency-cycle")])
+        findings = check_issues.audit(issues, {n: "open" for n in range(1, 5)}, REPOSITORY,
+                                      assignee="triage-person")
+        self.assertEqual(findings[1].message,
+                         "is in a dependency cycle with #2, #3: remove the dependency that does not hold")
+
+    def test_closed_issues_and_pull_requests_never_close_a_cycle(self) -> None:
+        closed = issue(2, state="closed", body=blocked_by(1))
+        self.assertEqual(rules([issue(1, "P3", body=blocked_by(2)), closed]), [])
+        # #22 is a pull request whose body is not loaded as an issue.
+        body = "## Dependencies and blocking status\n\nNone. Delivered in #22.\n"
+        self.assertEqual(rules([issue(1, body=body)], pulls=frozenset({22})), [])
+
+    def test_chain_without_cycle_is_compliant(self) -> None:
+        issues = [issue(3, "P3", BLOCKED_LABEL, body=blocked_by(2)),
+                  issue(2, "P3", BLOCKED_LABEL, body=blocked_by(1)), issue(1)]
+        self.assertEqual(rules(issues), [])
+
+
 class ScheduleTests(unittest.TestCase):
     def test_closed_milestone_is_reported(self) -> None:
         self.assertEqual(rules([issue(1, milestone_state="closed")]), [(1, "milestone-closed")])
         self.assertEqual(rules([issue(1, milestone_state="open")]), [])
 
     def test_missing_target_date(self) -> None:
-        self.assertEqual(rules([issue(1, schedule="")]), [(1, "target-date-missing")])
+        self.assertEqual(rules([issue(1, schedule="")]),
+                         [(1, "start-date-missing"), (1, "target-date-missing")])
         # A Schedule section without the line, an unanswered form field, or the line
         # outside the Schedule section (here in the scope) state no date either.
         self.assertEqual(rules([issue(1, schedule="\n## Schedule\n\nPlanned start: **2026-11-04**.\n")]),
                          [(1, "target-date-missing")])
         self.assertEqual(rules([issue(1, schedule=form_target("_No response_"))]),
                          [(1, "target-date-missing")])
-        self.assertEqual(rules([issue(1, schedule="\n## Scope\n\n- Target completion: **2026-11-10**.\n")]),
-                         [(1, "target-date-missing")])
+        self.assertEqual(rules([issue(1, schedule="\n## Scope\n\n- Planned start: **2026-11-04**.\n"
+                                                  "- Target completion: **2026-11-10**.\n")]),
+                         [(1, "start-date-missing"), (1, "target-date-missing")])
 
     def test_invalid_target_date(self) -> None:
         for value in ("2026-02-30", "2026-13-01", "26-11-10", "2026-11-10T00:00", "TBD", ""):
@@ -147,7 +198,7 @@ class ScheduleTests(unittest.TestCase):
                          [(1, "target-date-invalid")])
 
     def test_target_date_after_the_milestone_due_date(self) -> None:
-        on_due = "\n## Schedule\n\nStart: **2026-12-14**. Target completion: **2026-12-20**. More.\n"
+        on_due = "\n## Schedule\n\nPlanned start: **2026-12-14**. Target completion: **2026-12-20**. More.\n"
         self.assertEqual(rules([issue(1, schedule=schedule("2026-12-21"))]), [(1, "target-date-after-due")])
         self.assertEqual(rules([issue(1, schedule=on_due)]), [])
         # Only the date part of the due date counts.
@@ -157,15 +208,83 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(rules([issue(1, schedule=form_target("2026-12-21"))]),
                          [(1, "target-date-after-due")])
 
-    def test_without_a_due_date_only_presence_and_validity_are_checked(self) -> None:
-        self.assertEqual(rules([issue(1, schedule=schedule("2099-01-01"), due=None)]), [])
-        self.assertEqual(rules([issue(1, schedule="", due=None)]), [(1, "target-date-missing")])
+    def test_milestone_without_a_due_date_is_reported(self) -> None:
+        self.assertEqual(rules([issue(1, schedule=schedule("2099-01-01"), due=None)]),
+                         [(1, "milestone-due-missing")])
         self.assertEqual(rules([issue(1, schedule=schedule("2026-02-30"), due=None)]),
-                         [(1, "target-date-invalid")])
+                         [(1, "milestone-due-missing"), (1, "target-date-invalid")])
+        findings = check_issues.audit([issue(1, due=None)], {1: "open"}, REPOSITORY,
+                                      assignee="triage-person")
+        self.assertEqual([f.message for f in findings],
+                         ["is in the milestone 'v0.1.0', which has no due date"])
+        # Without a milestone only the milestone rule applies, never the due date.
         self.assertEqual(rules([issue(1, schedule=schedule("2099-01-01"), milestone=None)]),
                          [(1, "milestone")])
         self.assertEqual(rules([issue(1, schedule=form_target("2026-02-30"), milestone=None)]),
                          [(1, "milestone"), (1, "target-date-invalid")])
+
+    def test_missing_start_date(self) -> None:
+        self.assertEqual(rules([issue(1, schedule=schedule("2026-11-10", start=None))]),
+                         [(1, "start-date-missing")])
+        self.assertEqual(rules([issue(1, schedule=form_target("2026-11-10", start="_No response_"))]),
+                         [(1, "start-date-missing")])
+        findings = check_issues.audit([issue(1, schedule=schedule("2026-11-10", start=None))],
+                                      {1: "open"}, REPOSITORY, assignee="triage-person")
+        self.assertEqual([f.message for f in findings],
+                         ["states no planned start date: add `Planned start: **YYYY-MM-DD**` "
+                          "under Schedule"])
+
+    def test_invalid_start_date(self) -> None:
+        for value in ("2026-02-30", "2026-13-01", "26-11-04", "TBD", ""):
+            with self.subTest(value=value):
+                self.assertEqual(rules([issue(1, schedule=schedule("2026-11-10", start=value))]),
+                                 [(1, "start-date-invalid")])
+        self.assertEqual(rules([issue(1, schedule=form_target("2026-11-10", start="04/11/2026"))]),
+                         [(1, "start-date-invalid")])
+        # An invalid start date is still reported when the target is invalid too.
+        self.assertEqual(rules([issue(1, schedule=schedule("2026-02-30", start="soon"))]),
+                         [(1, "start-date-invalid"), (1, "target-date-invalid")])
+
+    def test_start_date_after_the_target_date(self) -> None:
+        self.assertEqual(rules([issue(1, schedule=schedule("2026-11-10", start="2026-11-11"))]),
+                         [(1, "start-date-after-target")])
+        self.assertEqual(rules([issue(1, schedule=form_target("2026-11-10", start="2026-11-11"))]),
+                         [(1, "start-date-after-target")])
+        # Starting and finishing on the same day is allowed.
+        self.assertEqual(rules([issue(1, schedule=schedule("2026-11-10", start="2026-11-10"))]), [])
+        # Both rules apply at once.
+        self.assertEqual(rules([issue(1, schedule=schedule("2026-12-21", start="2026-12-22"))]),
+                         [(1, "start-date-after-target"), (1, "target-date-after-due")])
+
+    def test_schedule_start_line_takes_precedence_over_the_form_field(self) -> None:
+        self.assertEqual(check_issues.start_date(form_target("2026-11-10", start="  2026-11-05  ")),
+                         "2026-11-05")
+        self.assertEqual(rules([issue(1, schedule=SCHEDULE + form_target("2026-11-10", start="x"))]), [])
+        self.assertEqual(rules([issue(1, schedule=form_target("2026-11-10") +
+                                      schedule("2026-11-10", start="2026-11-12"))]),
+                         [(1, "start-date-after-target")])
+        self.assertIsNone(check_issues.start_date("\n## Scope\n\n- Planned start: **2026-11-04**.\n"))
+
+    def test_conflicting_planning_lines(self) -> None:
+        targets = SCHEDULE + "- Target completion: **2026-11-12**.\n"
+        self.assertEqual(rules([issue(1, schedule=targets)]), [(1, "target-date-conflict")])
+        starts = SCHEDULE + "- Planned start: **2026-11-05**.\n"
+        self.assertEqual(rules([issue(1, schedule=starts)]), [(1, "start-date-conflict")])
+        both = "\n## Schedule\n\nPlanned start: **2026-11-04**. Planned start: **2026-11-03**.\n" \
+               "Target completion: **2026-11-10**.\nRevised target completion: **2026-11-11**.\n"
+        findings = check_issues.audit([issue(1, schedule=both)], {1: "open"}, REPOSITORY,
+                                      assignee="triage-person")
+        self.assertEqual([(f.rule, f.message) for f in findings], [
+            ("start-date-conflict", "has conflicting `Planned start` lines under Schedule "
+             "('2026-11-04', '2026-11-03'): keep one"),
+            ("target-date-conflict", "has conflicting `Target completion` lines under Schedule "
+             "('2026-11-10', '2026-11-11'): keep one")])
+        # The same value repeated is fine, and so is a line outside the Schedule section
+        # or a different form field value.
+        self.assertEqual(rules([issue(1, schedule=SCHEDULE + "- Target completion: **2026-11-10**.\n")]), [])
+        self.assertEqual(rules([issue(1, schedule=SCHEDULE + "\n## Notes\n\nTarget completion: **2026-12-01**.\n")]),
+                         [])
+        self.assertEqual(rules([issue(1, schedule=SCHEDULE + form_target("2026-11-30", start="2026-11-20"))]), [])
 
     def test_schedule_heading_may_carry_a_qualifier(self) -> None:
         for heading in ("## Schedule — baseline 2026-10-29", "### 📅 Schedule", "## Schedule"):
@@ -314,6 +433,54 @@ class ConfigTests(unittest.TestCase):
                     self.assertIn(problem, check_issues.config_findings(root))
             form.write_text(text, encoding="utf-8")
             self.assertEqual(check_issues.config_findings(root), [])
+
+    def test_forms_require_the_start_date_just_before_the_target_end_date(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.copy_configuration(root)
+            for name in ("bug.yml", "documentation.yml", "enhancement.yml"):
+                text = (root / ".github/ISSUE_TEMPLATE" / name).read_text(encoding="utf-8")
+                element = check_issues.form_field(text, "start_date")
+                self.assertIsNotNone(element, name)
+            form = root / ".github/ISSUE_TEMPLATE/documentation.yml"
+            text = form.read_text(encoding="utf-8")
+            start = "\n".join(check_issues.form_field(text, "start_date") or []) + "\n"
+            self.assertIn(start, text)
+            prefix = "documentation.yml: start_date must"
+            required = "    validations:\n      required: true\n"
+            cases = [
+                (text.replace(start, ""), "documentation.yml has no start_date field"),
+                (text.replace("id: start_date", "id: start"), "documentation.yml has no start_date field"),
+                (text.replace(start, start.replace(required, "")), f"{prefix} be required"),
+                (text.replace(start, start.replace("type: input", "type: textarea")), f"{prefix} be an input"),
+                (text.replace('label: "🛫 Planned start date"', 'label: "🛫 Start"'),
+                 f"{prefix} have the label 'Planned start date'"),
+                (text.replace(start, "").replace("  - type: textarea\n    id: dependencies",
+                                                 start.rstrip("\n") + "\n\n  - type: textarea\n"
+                                                 "    id: dependencies"),
+                 "documentation.yml: start_date must come just before target_end_date"),
+            ]
+            for changed, problem in cases:
+                with self.subTest(problem=problem):
+                    self.assertNotEqual(changed, text)
+                    form.write_text(changed, encoding="utf-8")
+                    self.assertIn(problem, check_issues.config_findings(root))
+            form.write_text(text, encoding="utf-8")
+            # A form outside the three triaged ones, such as a security contact form,
+            # needs no planning dates.
+            (root / ".github/ISSUE_TEMPLATE/security-contact.yml").write_text(
+                "name: Security contact\nbody:\n  - type: markdown\n    attributes:\n      value: x\n",
+                encoding="utf-8")
+            self.assertEqual(check_issues.config_findings(root), [])
+
+    def test_field_order_problems(self) -> None:
+        text = "body:\n  - type: input\n    id: a\n  - type: input\n    id: b  # x\n  - type: input\n    id: c\n"
+        self.assertEqual(check_issues.field_order_problems("f.yml", text, "a", "b"), [])
+        self.assertEqual(check_issues.field_order_problems("f.yml", text, "a", "c"),
+                         ["f.yml: a must come just before c"])
+        self.assertEqual(check_issues.field_order_problems("f.yml", text, "b", "a"),
+                         ["f.yml: b must come just before a"])
+        self.assertEqual(check_issues.field_order_problems("f.yml", text, "a", "missing"), [])
 
     def test_form_field(self) -> None:
         text = ("body:\n  - type: input\n    id: a\n    attributes:\n      label: A\n"

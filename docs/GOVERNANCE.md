@@ -240,7 +240,8 @@ Open issues with a form: **Bug report**, **Enhancement** or **Documentation**
 ([.github/ISSUE_TEMPLATE](../.github/ISSUE_TEMPLATE)); blank issues are
 disabled. Each form asks for the scope, the reproduction or requested
 behavior, checkable acceptance criteria, the validation evidence required,
-the target end date and the dependency status; the Bug report also offers an
+the planned start date, the target end date and the dependency status; the
+Bug report also offers an
 optional *Evidence, workaround or recovery* field and the Enhancement form an
 optional *Alternatives considered* field. Pull requests follow
 [.github/PULL_REQUEST_TEMPLATE.md](../.github/PULL_REQUEST_TEMPLATE.md).
@@ -251,12 +252,17 @@ Every issue has:
 - exactly one priority, `P1`, `P2` or `P3`, and the appropriate type labels
   from [.github/labels.json](../.github/labels.json), as the tables below
   explain;
-- the milestone of the work it belongs to, which is open;
+- the milestone of the work it belongs to, which is open and has a due date;
+- a planned start date, a real calendar date written `YYYY-MM-DD` (Europe/Rome)
+  and not after its target completion date. The line
+  `Planned start: **YYYY-MM-DD**` of the issue's *Schedule* section states it;
+  without that line, the form's *Planned start date* field does;
 - a target completion date, a real calendar date written `YYYY-MM-DD` and not
-  after its milestone's due date. The line
+  after its milestone's due date (it may equal it). The line
   `Target completion: **YYYY-MM-DD**` of the issue's *Schedule* section states
-  it; without that line, the form's *Target end date* field does. The line
-  takes precedence, so update it, not the form field, when the plan changes.
+  it; without that line, the form's *Target end date* field does. The lines
+  take precedence, so update them, not the form fields, when the plan changes,
+  and state each date once: a second line with a different date is a conflict.
 
 Milestones belong only to issues, so milestone progress counts tasks rather
 than counting their implementation pull requests again. All pull requests
@@ -353,17 +359,26 @@ GitHub notifies me, when an open issue:
 
 - is not assigned to danielep71, has no milestone, or does not have exactly
   one priority;
-- is in a closed milestone (rule `milestone-closed`);
+- is in a closed milestone (rule `milestone-closed`) or in one without a due
+  date (`milestone-due-missing`);
+- states no planned start date (`start-date-missing`), states one that is not
+  a real `YYYY-MM-DD` calendar date (`start-date-invalid`), or states one
+  after its target completion date (`start-date-after-target`);
 - states no target completion date (`target-date-missing`), states one that
   is not a real `YYYY-MM-DD` calendar date, such as `2026-02-30`
   (`target-date-invalid`), or states one after the date of its milestone's
-  due date (`target-date-after-due`; not checked when the milestone has no
-  due date);
+  due date (`target-date-after-due`; a target on the due date passes);
+- has two *Schedule* lines `Planned start` or `Target completion` with
+  different dates (`start-date-conflict`, `target-date-conflict`);
 - has `P1` without `bug`;
 - carries a label that is not in the catalogue;
-- has no dependency section, or names a number that is neither an issue
-  nor a pull request (a named pull request is a reference, never a
+- has no dependency section, an empty one or one that says only
+  `_No response_` (`dependencies-empty`), or names a number that is neither
+  an issue nor a pull request (a named pull request is a reference, never a
   prerequisite);
+- belongs to a cycle of two or more open issues whose dependency sections
+  name each other, directly or through others (`dependency-cycle`; closed
+  issues and pull requests never close a cycle);
 - is `blocked` without an open prerequisite or external condition, or names
   an open prerequisite or external condition without being `blocked`.
 
@@ -372,7 +387,8 @@ milestone. On each new issue, and whenever the audit fails, I:
 
 1. set the milestone of the work the issue belongs to, an open one;
 2. confirm or change the priority;
-3. set or correct the target completion date in the *Schedule* section;
+3. set or correct the planned start and target completion dates in the
+   *Schedule* section;
 4. add or remove `blocked` as the dependency section requires;
 5. re-run the workflow, or make the next issue change, and check that it
    passes.
