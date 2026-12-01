@@ -214,12 +214,28 @@ to v1.0.0.
   `docs/methodology/RULES.md` quotes each provision from the registered
   copy with its page and states its formula in the code's notation, and
   `docs/methodology/PARAMETER_CHECK.md` compares every parameter of the
-  template with it (119 rows: 48 match, 4 differ, 42 are not in the
-  registered source, 25 are user inputs). The traceability table of
-  `docs/methodology/README.md` holds 18 rules, none validated. The
-  differences found are listed for their own issues, among them that
-  Article 285, on which the 20-day holding period and its doubling rest, is
-  not in the registered extract. The code and the template are unchanged.
+  template with it (119 rows: 50 match, 4 differ, 40 are not in the
+  registered source, 25 are user inputs). Article 285, on which the 20-day
+  holding period and its doubling after margin-call disputes rest through
+  Article 224(2), is registered as a second extract of the same CRR text
+  and transcribed as `CRR.285.3` and `CRR.285.4`: the 20 business days and
+  the doubling match it, and the quarter and dispute conditions are entered
+  by the user, not computed. The traceability table of
+  `docs/methodology/README.md` holds 20 rules, none validated. The other
+  differences found were decided on 2026-12-01 without changing a
+  calculation: the 0% adjustment stricter than Article 227, the 30% for
+  non-eligible securities lent under margin lending, the value weighting of
+  the legs lent, the scaling from the 10-day column (at most 0.000447
+  percentage points from the printed columns), one holding period and one
+  position per issue, and the sums over every issue are assumptions 6 to 10
+  and 12 of `docs/methodology/PROTOTYPE.md`, and the absence of a
+  maturity-mismatch adjustment is assumption 11, a scope limit; the support
+  matrix states the conditions the user enters, and the methodology
+  documents cite Articles 192(3), 196 and 198 and mark unregistered
+  sources. The same
+  citation corrections in the VBA `REFERENCE` sections and the template are
+  listed in `docs/methodology/RULES.md` for a separate issue. The code and
+  the template are unchanged.
 
 ### Fixed
 

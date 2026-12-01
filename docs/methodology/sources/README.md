@@ -27,6 +27,7 @@ and shows each formula in place. They are in the Git history.
 | File | Source ID | Document | Version | Retrieved from | Retrieved | SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `CRR_575-2013_consolidated_2026-06-26_extract.pdf` | `CRR` | Regulation (EU) No 575/2013, consolidated text: page 1 and pages 281 to 323 (Part Three, Title II, Chapter 4: Articles 192 to 227 and the start of Article 228), 44 pages | 26.06.2026, version 021.001 | <https://publications.europa.eu/resource/celex/02013R0575-20260626> (PDF/A-2a) | 2026-10-24 | `8f740a0f717c32c5874f5ce40b8f9cf722265cd1fec94f9bdb8a410c03863e05` |
+| `CRR_575-2013_consolidated_2026-06-26_extract_Art285.pdf` | `CRR` | Regulation (EU) No 575/2013, consolidated text: page 1 and pages 421 to 423 (Article 285 in full and the start of Article 286), 4 pages | 26.06.2026, version 021.001 | <https://publications.europa.eu/resource/celex/02013R0575-20260626> (PDF/A-2a) | 2026-12-01 | `becda60d8f12bd67f8cf36800b73a98c81c643b48c1fd7e42d209e7bb9d82d12` |
 | `BCBS_CRE22_effective_2023-01-01.pdf` | `CRE22` | Basel Framework, CRE22 *Standardised approach: credit risk mitigation*, with FAQs, 26 pages | Effective 1 January 2023 (last updated 26 November 2020) | <https://www.bis.org/committees/bcbs/basel-framework/81416/chapter.pdf?version=2023-01-01> | 2026-10-24 | `c1a8c52455e2a1613162632cd007109227d0d1bac71dc1ac9f210cb7728f4b25` |
 | `BCBS_CRE32_effective_2023-01-01.pdf` | `CRE32` | Basel Framework, CRE32 *IRB approach: risk components*, with FAQs, 17 pages | Effective 1 January 2023 (last updated 27 March 2020) | <https://www.bis.org/committees/bcbs/basel-framework/81396/chapter.pdf?version=2023-01-01> | 2026-10-24 | `6e5353f08495b3ec0a5d7d37f50fd4afa16a3f9d5fe3bdd3c64d2c48cdd061f3` |
 | `BCBS_CRE50_effective_2019-12-15.pdf` | `CRE50` | Basel Framework, CRE50 *Counterparty credit risk definitions and terminology*, with FAQs, 8 pages | Effective 15 December 2019, updated for the FAQ published 5 July 2024 | <https://www.bis.org/committees/bcbs/basel-framework/81426/chapter.pdf?version=2019-12-15> | 2026-10-24 | `e20096953ca024c8029543c275e4100eda619ed34db6ae0bc598f749b016a87d` |
@@ -40,8 +41,9 @@ and shows each formula in place. They are in the Git history.
 | `EBA_QA_2022_6630.md` | `EBA-QA-2022_6630` | EBA Q&A 2022_6630, notional and current market value of SFTs (C 34.02) | Final, published 28/04/2023 | <https://www.eba.europa.eu/single-rule-book-qa/qna/view/publicId/2022_6630> | 2026-10-24 | `8b92f1406b45e0324ae7610fdcfdc4555b9cd1932af57b4f935536a869a06e73` |
 
 Page numbers cited for the CRR are those printed on its pages (for example
-*02013R0575 — EN — 26.06.2026 — 021.001 — 309*), not the position in the
-extract.
+*02013R0575 — EN — 26.06.2026 — 021.001 — 309*), not the position in an
+extract. The two CRR extracts are cut from the same file, so a printed page
+number names one page of one of them.
 
 ## ✂️ How the copies were made
 
@@ -57,6 +59,16 @@ extract.
   levels), and the formulas of Article 220(3) are present.
   The same file was retrieved as XHTML first (SHA-256
   `2d041b5b32d4020fa1decb3bb64e835d6fcb747c5274a61f785b195a9dc9e6ad`).
+- **CRR extract of Article 285.** Article 224(2) refers to Article 285,
+  which the first extract does not hold. On 2026-12-01 the full
+  consolidated text was retrieved again from the same address, by content
+  negotiation (`Accept: application/pdf;type=pdfa2a`,
+  `Accept-Language: eng`): 895 pages, SHA-256
+  `6796302ed4213bcba4d4b9b17dc48aefcaf7ef586b875c30c8c71a7689288ecf`,
+  identical to the file the first extract was cut from. Page 1 and pages
+  421 to 423 were copied from it with pypdf 6.17.0, without changing their
+  content. Checked: the text of each of the 4 pages (`pdftotext -layout`)
+  equals the same page of the full file.
 - **Basel chapters (CRE22, CRE32, CRE50, CRE51, CRE53, CRE54, CRE56).** Each
   chapter PDF as served, unchanged. bis.org does not serve one version
   reliably: the same address returned the version in force on one download
@@ -94,12 +106,15 @@ under its publisher's terms.
 | European Banking Authority | <https://www.eba.europa.eu/legal-notice>: reproduction of EBA material is authorised, provided the source is acknowledged, save where otherwise stated | Read 2026-10-24; re-read 2026-10-25 |
 | European Union (EUR-Lex) | <https://eur-lex.europa.eu/content/legal-notice/legal-notice.html>, *Copyright notice*: under Commission Decision 2011/833/EU the legal documents published in EUR-Lex may be re-used for commercial or non-commercial purposes, unless otherwise specified; the consolidated texts are licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0), which requires the source to be acknowledged and any changes to be indicated | Read 2026-10-25 by me; I supplied the notice's text; this environment cannot retrieve the page |
 
-**CRR extract, CC BY 4.0 attribution.** `CRR_575-2013_consolidated_2026-06-26_extract.pdf`:
-© European Union, <https://eur-lex.europa.eu>, 1998-2026; Regulation (EU) No
-575/2013, consolidated text of 26.06.2026, licensed under
+**CRR extracts, CC BY 4.0 attribution.** `CRR_575-2013_consolidated_2026-06-26_extract.pdf`
+and `CRR_575-2013_consolidated_2026-06-26_extract_Art285.pdf`: © European
+Union, <https://eur-lex.europa.eu>, 1998-2026; Regulation (EU) No 575/2013,
+consolidated text of 26.06.2026, licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: only page 1
-and pages 281 to 323 of the 895-page consolidated PDF are kept, copied
-without change to their content (see *CRR extract* above).
+and pages 281 to 323 of the 895-page consolidated PDF are kept in the first
+file, and only page 1 and pages 421 to 423 in the second, copied without
+change to their content (see *CRR extract* and *CRR extract of Article 285*
+above).
 
 The repository is public since 2026-10-25 and non-commercial
 ([#123](https://github.com/danielep71/K-SFTs/issues/123)); the three terms

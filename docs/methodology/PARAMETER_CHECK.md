@@ -2,7 +2,7 @@
 
 This document compares **every parameter the template defines** with the
 registered copy of the controlling text, the CRR consolidated text of
-26.06.2026 ([sources/](sources/README.md)), for #173. The rules these
+26.06.2026 in its two extracts ([sources/](sources/README.md)), for #173. The rules these
 parameters feed are transcribed in [RULES.md](RULES.md); the differences
 found are listed there under [Differences found](RULES.md#differences-found).
 Nothing in the code, the template or its data was changed.
@@ -14,7 +14,9 @@ Nothing in the code, the template or its data was changed.
 > `demo-portfolio.json`, `tools/build_template.py`, and the constants of
 > `src/core/CORE_Config.bas`, `src/core/CORE_Engine.bas` and
 > `src/modules/SFT_Formulas.bas`. The template, its data and the `REF_*`
-> constants hold the same values.
+> constants hold the same values. The rows that rest on Article 285 (P08,
+> K01, I04, I05) were checked again the same day, once its extract was
+> registered.
 
 ## Contents
 
@@ -35,14 +37,14 @@ Nothing in the code, the template or its data was changed.
 
 | Group | Rows | Match | Differs | Not in registered source | User-input assumption |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [Params](#params) | 14 | 7 | 1 | 3 | 3 |
+| [Params](#params) | 14 | 8 | 1 | 2 | 3 |
 | [Haircut table](#haircut-table) | 35 | 35 | 0 | 0 | 0 |
-| [Constants in the code](#constants-in-the-code) | 14 | 6 | 3 | 4 | 1 |
+| [Constants in the code](#constants-in-the-code) | 14 | 7 | 3 | 3 | 1 |
 | [Inputs per netting set and leg](#inputs) | 16 | 0 | 0 | 0 | 16 |
 | [Regimes column](#regimes-column) | 1 | 0 | 0 | 1 | 0 |
 | [Risk-weight table](#risk-weight-table) | 34 | 0 | 0 | 34 | 0 |
 | [FX rates](#fx-rates) | 5 | 0 | 0 | 0 | 5 |
-| **Total** | **119** | **48** | **4** | **42** | **25** |
+| **Total** | **119** | **50** | **4** | **40** | **25** |
 
 The 36 rows of Tables 1, 3 and 4 that the code scales also have a 5-day and
 a 20-day value in the CRR: the 72 values derived by the code differ from the
@@ -57,11 +59,13 @@ points ([derived columns](#derived-columns); [DIFF-03](RULES.md#diff-03)).
   days (BD) for periods.
 - **CRR value** as printed: percentages with the CRR's decimal comma.
 - **Locator**: the page printed on the consolidated text, then the page of
-  the registered extract (*p. 319 (PDF page 40)*), and the table, row and
-  column or the paragraph.
+  the registered extract (*p. 319 (PDF page 40)*; for Article 285, *p. 421
+  (Art. 285 extract, PDF page 2)*), and the table, row and column or the
+  paragraph.
 - **Result**: *match* (equal to the registered CRR text); *differs* (the
   value or its rule is not the CRR's; the difference is in
-  [RULES.md](RULES.md#differences-found)); *not in registered source* (the
+  [RULES.md](RULES.md#differences-found), and each one here is kept as an
+  assumption of [PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)); *not in registered source* (the
   CRR provision is not in the registered extract, or the value is a
   repository decision); *user-input assumption* (an input or convention the
   user is responsible for; the CRR gives no value).
@@ -76,12 +80,12 @@ points ([derived columns](#derived-columns); [DIFF-03](RULES.md#diff-03)).
 | P02 `ReportingCcy` | EUR (demo) | None | — | user-input assumption |
 | P03 `Regime` | CRR; BCBS refused | None: a repository decision (D1) | [Regulatory basis](README.md#regulatory-basis) | not in registered source |
 | P04 `DaysPerYear` | 365 | None: Table 1 states residual maturity *"expressed in years"* without a day count | p. 318 (PDF page 39), Table 1, column heading | user-input assumption |
-| P05 `HaircutBaseBD` | 10 | No base period: Art. 226 divides by `T_M` and takes `H_M` from the column for `T_M` (20, 10 or 5 days); 10 is the 10-day column | p. 321 (PDF page 42), Art. 226; p. 318 (PDF page 39), Table 1 | differs ([DIFF-03](RULES.md#diff-03)); the same figure at `T_M` = 10 |
+| P05 `HaircutBaseBD` | 10 | No base period: Art. 226 divides by `T_M` and takes `H_M` from the column for `T_M` (20, 10 or 5 days); 10 is the 10-day column | p. 321 (PDF page 42), Art. 226; p. 318 (PDF page 39), Table 1 | differs ([DIFF-03](RULES.md#diff-03), [assumption 9 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)); the same figure at `T_M` = 10 |
 | P06 `HoldingRepoBD` | 5 | 5 business days | p. 320 (PDF page 41), Art. 224(2)(b) | match |
 | P07 `HoldingCapitalMarketBD` | 10 | 10 business days | p. 320 (PDF page 41), Art. 224(2)(c); p. 281 (PDF page 2), Art. 192(3) | match ([DIFF-11](RULES.md#diff-11) for margin lending) |
-| P08 `HoldingLargeBD` | 20 | Not in the extract: Art. 224(2) refers to the margin period of risk of Art. 285(2), (3) and (4) | p. 320 (PDF page 41), Art. 224(2), last subparagraph | not in registered source ([DIFF-01](RULES.md#diff-01)) |
+| P08 `HoldingLargeBD` | 20 | *"shall not be less than 20 business days"*, for more than 5 000 trades during a quarter (the following quarter) and for illiquid collateral, applied to the holding period through Art. 224(2) | p. 421 (Art. 285 extract, PDF page 2), Art. 285(3)(a); p. 422 (Art. 285 extract, PDF page 3), Art. 285(3)(b); p. 320 (PDF page 41), Art. 224(2), last subparagraph | match ([CRR.285.3](RULES.md#crr-285-3); [DIFF-01](RULES.md#diff-01) resolved) |
 | P09 `FXHaircut` | 0.08 | 8 % | p. 320 (PDF page 41), Table 4, 10-day | match |
-| P10 `NonEligibleHaircut` | 0.30 | 30 %: *"the same as for non-main index equities listed on a recognised exchange"* | p. 321 (PDF page 42), Art. 224(4); p. 320 (PDF page 41), Table 3, other listed equities, 10-day | match ([DIFF-05](RULES.md#diff-05) for its scope) |
+| P10 `NonEligibleHaircut` | 0.30 | 30 %: *"the same as for non-main index equities listed on a recognised exchange"* | p. 321 (PDF page 42), Art. 224(4); p. 320 (PDF page 41), Table 3, other listed equities, 10-day | match ([DIFF-05](RULES.md#diff-05) for its scope, [assumption 7 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) |
 | P11 `NetWeight` | 0.4 | 0,4 | p. 310 (PDF page 31), Art. 220(3), formula | match |
 | P12 `GrossWeight` | 0.6 | 0,6 | p. 310 (PDF page 31), Art. 220(3), formula | match |
 | P13 `IssueCountThreshold` | 0.1 | 1/10 of the largest absolute net position | p. 311 (PDF page 32), Art. 220(3), definition of N | match |
@@ -190,7 +194,8 @@ p. 319 (PDF pages 39 and 40); Tables 3 and 4, p. 320 (PDF page 41).
 Every printed value is the code's figure rounded to three decimals: the
 largest difference is 0.000447 percentage points (`DEBT_SOV_CQS1_LE1`,
 5-day). Result for all 72: differs by rounding only
-([DIFF-03](RULES.md#diff-03)).
+([DIFF-03](RULES.md#diff-03)), kept as
+[assumption 9 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points).
 
 <a id="constants-in-the-code"></a>
 
@@ -200,8 +205,8 @@ Values fixed in the code rather than on Params.
 
 | Row | Template value | CRR value | Locator | Result |
 | --- | --- | --- | --- | --- |
-| K01 Doubling after margin-call disputes (`SFT_HoldingPeriod`) | × 2 | Not in the extract (Art. 285) | p. 320 (PDF page 41), Art. 224(2), last subparagraph | not in registered source ([DIFF-01](RULES.md#diff-01)) |
-| K02 Holding period of a netting set with an eligible MNA holding repo-style and margin lending (`CORE_Engine.MinimumHolding`) | 10 BD for the set | No such rule; Art. 220(5) groups securities by liquidation period | p. 320 (PDF page 41), Art. 224(2); p. 312 (PDF page 33), Art. 220(5) | not in registered source (CRE22.58; [DIFF-02](RULES.md#diff-02)) |
+| K01 Doubling after margin-call disputes (`SFT_HoldingPeriod`) | × 2, of the period otherwise used (a longer override included) | *"at least double the period specified in paragraphs 2 and 3"*, for the two quarters after more than two disputes lasting longer than the applicable margin period of risk | p. 422 (Art. 285 extract, PDF page 3), Art. 285(4); p. 320 (PDF page 41), Art. 224(2), last subparagraph | match ([CRR.285.4](RULES.md#crr-285-4); [DIFF-01](RULES.md#diff-01) resolved) |
+| K02 Holding period of a netting set with an eligible MNA holding repo-style and margin lending (`CORE_Engine.MinimumHolding`) | 10 BD for the set | No such rule; Art. 220(5) groups securities by liquidation period, and Art. 285(2)(a) gives a netting set of only repo-style and margin lending transactions 5 BD | p. 320 (PDF page 41), Art. 224(2); p. 312 (PDF page 33), Art. 220(5); p. 421 (Art. 285 extract, PDF page 2), Art. 285(2) | not in registered source (CRE22.58; [DIFF-02](RULES.md#diff-02), assumptions 1 and 10 of [PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) |
 | K03 Residual-maturity bands (`CORE_Engine.MaturityBand`) | ≤ 1, ≤ 3, ≤ 5, ≤ 10, above 10 years; upper bound included | m ≤ 1, 1 < m ≤ 3, 3 < m ≤ 5, 5 < m ≤ 10, m > 10 | p. 318 to p. 319 (PDF pages 39 and 40), Table 1 | match |
 | K04 Credit-quality bands (`CORE_Engine.FindHaircut`) | CQS 1; CQS 2 and 3 together; CQS 4 | Rows 1, 2 to 3, 4 | p. 318 to p. 319 (PDF pages 39 and 40), Table 1 | match |
 | K05 Issuer columns (`CORE_Engine.FindHaircut`) | `SOV`; `INST` and `CORP` as `OTH`; `SEC` | Art. 197(1)(b); Art. 197(1)(c) and (d); securitisation, Art. 197(1)(h) | p. 318 (PDF page 39), Table 1, column headings | match |
@@ -209,9 +214,9 @@ Values fixed in the code rather than on Params.
 | K07 Unrated institution debt (`CORE_Engine.FindHaircut`) | Treated as CQS 2 and 3 | *"the same as for securities issued by institutions or corporates with an external credit assessment associated with credit quality step 2 or 3"* | p. 321 (PDF page 42), Art. 224(6) | match (the Art. 197(4) criteria assumed: [DIFF-08](RULES.md#diff-08)) |
 | K08 Issue counted in N (`SFT_IssueCount`) | `abs(E_s)` ≥ 0.1 × the largest, and `E_s` ≠ 0 | Not counted when *"less than"* 1/10 of the largest | p. 311 (PDF page 32), Art. 220(3) | match |
 | K09 Remargining frequency when blank | `N_R` = 1 | `N_R` = *"the actual number of business days between revaluations"* | p. 321 (PDF page 42), Art. 226 | user-input assumption |
-| K10 0% adjustment: remargining (`CORE_Engine.CheckZeroHaircut`) | `N_R` = 1 required | Maturity of one day or less, or daily marking-to-market or re-margining | p. 322 (PDF page 43), Art. 227(2)(c) | differs ([DIFF-04](RULES.md#diff-04)) |
-| K11 0% adjustment: currency (`CORE_Engine.CheckZeroHaircut`) | One currency over the netting set | The same currency for the exposure and the collateral of the transaction | p. 322 (PDF page 43), Art. 227(2)(b) | differs ([DIFF-04](RULES.md#diff-04)) |
-| K12 Non-eligible haircut scope (`CORE_Engine.FindHaircut`) | Any non-eligible leg lent, `MARGINLEND` included | Securities lent or sold under repurchase transactions or securities lending or borrowing | p. 321 (PDF page 42), Art. 224(4) | differs ([DIFF-05](RULES.md#diff-05)) |
+| K10 0% adjustment: remargining (`CORE_Engine.CheckZeroHaircut`) | `N_R` = 1 required | Maturity of one day or less, or daily marking-to-market or re-margining | p. 322 (PDF page 43), Art. 227(2)(c) | differs ([DIFF-04](RULES.md#diff-04), [assumption 6 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) |
+| K11 0% adjustment: currency (`CORE_Engine.CheckZeroHaircut`) | One currency over the netting set | The same currency for the exposure and the collateral of the transaction | p. 322 (PDF page 43), Art. 227(2)(b) | differs ([DIFF-04](RULES.md#diff-04), [assumption 6 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) |
+| K12 Non-eligible haircut scope (`CORE_Engine.FindHaircut`) | Any non-eligible leg lent, `MARGINLEND` included | Securities lent or sold under repurchase transactions or securities lending or borrowing | p. 321 (PDF page 42), Art. 224(4) | differs ([DIFF-05](RULES.md#diff-05), [assumption 7 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) |
 | K13 Earliest reporting date (`CORE_Config.FIRST_ASOF`) | 2025-01-01 | Not in the extract: the date of application of Regulation (EU) 2024/1623 (`CRR3`, its Article 2) | [Version applicability](README.md#version-applicability) | not in registered source (equal to the version applicability) |
 | K14 Short-term limit of the risk weight (`CORE_Config.SHORT_TERM_MONTHS`) | 3 months | Not in the extract (Art. 120, 121) | — | not in registered source (illustrative, D7) |
 
@@ -227,11 +232,11 @@ Entered by the user; the workbook checks their form, not their truth
 | I01 Eligible master netting agreement (Y/N) | As entered | Conditions of Art. 206 | p. 295 to p. 296 (PDF pages 16 and 17), Art. 206 | user-input assumption |
 | I02 Settlement currency | Blank = reporting currency | *"the settlement currency of the master netting agreement"* | p. 310 (PDF page 31), Art. 220(2)(b) | user-input assumption |
 | I03 Remargin frequency `N_R` (BD) | Whole number of at least 1; blank = 1 | `N_R` of Art. 226 | p. 321 (PDF page 42), Art. 226 | user-input assumption |
-| I04 More than 5,000 trades or illiquid collateral (Y/N) | Y gives 20 BD | Criteria of Art. 285(2) to (4), not in the extract | p. 320 (PDF page 41), Art. 224(2) | user-input assumption ([DIFF-01](RULES.md#diff-01)) |
-| I05 Margin disputes (Y/N) | Y doubles `T_M` | Not in the extract (Art. 285) | p. 320 (PDF page 41), Art. 224(2) | user-input assumption ([DIFF-01](RULES.md#diff-01)) |
+| I04 More than 5,000 trades or illiquid collateral (Y/N) | Y gives 20 BD | More than 5 000 trades *"at any point during a quarter"*, for the following quarter; or one or more trades involving illiquid collateral, judged in stressed market conditions | p. 421 (Art. 285 extract, PDF page 2), Art. 285(3)(a); p. 422 (Art. 285 extract, PDF page 3), Art. 285(3)(b) | user-input assumption: the engine counts no trades, keeps no quarters and judges no liquidity ([CRR.285.3](RULES.md#crr-285-3)) |
+| I05 Margin disputes (Y/N) | Y doubles `T_M` | More than two margin call disputes on the netting set over the two preceding quarters, lasting longer than the applicable margin period of risk; for the subsequent two quarters | p. 422 (Art. 285 extract, PDF page 3), Art. 285(4) | user-input assumption: the engine counts no disputes and keeps no quarters ([CRR.285.4](RULES.md#crr-285-4)) |
 | I06 Holding period override (BD) | Can only lengthen `T_M` | No override; Art. 224(2) sets minimums | p. 320 (PDF page 41), Art. 224(2) | user-input assumption |
-| I07 0% haircut conditions met (Y/N) | Y declares Art. 227(2)(a) risk weight and (d) to (h) | Conditions of Art. 227(2) | p. 322 (PDF page 43), Art. 227(2) | user-input assumption ([DIFF-04](RULES.md#diff-04)) |
-| I08 Issue ID | Groups the legs of one issue | *"group of securities"* | p. 312 (PDF page 33), Art. 220(5) | user-input assumption ([DIFF-02](RULES.md#diff-02)) |
+| I07 0% haircut conditions met (Y/N) | Y declares Art. 227(2)(a) risk weight and (d) to (h) | Conditions of Art. 227(2) | p. 322 (PDF page 43), Art. 227(2) | user-input assumption ([DIFF-04](RULES.md#diff-04), [assumption 6 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) |
+| I08 Issue ID | Groups the legs of one issue | *"group of securities"* | p. 312 (PDF page 33), Art. 220(5) | user-input assumption ([DIFF-02](RULES.md#diff-02), [assumption 10 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) |
 | I09 Issuer type (`SOV`, `INST`, `CORP`, `SEC`) | Selects the Table 1 column | Art. 197(1)(b) to (d), (h), with 197(2) and (3) | p. 285 to p. 286 (PDF pages 6 and 7), Art. 197(1) to (3) | user-input assumption ([DIFF-09](RULES.md#diff-09) for `SEC`) |
 | I10 CQS of a debt security | 1 to 6 or blank | The credit quality step under Chapter 2, with Art. 197(7) | p. 321 (PDF page 42), Art. 224(3); p. 288 (PDF page 9), Art. 197(7) | user-input assumption |
 | I11 Maturity date of a debt security | Residual maturity from `AsOfDate` | Residual maturity *m* in years | p. 318 (PDF page 39), Table 1 | user-input assumption |
