@@ -64,6 +64,8 @@ LINK_CHECK_FILE = "link-check.yml"
 LINK_CHECK_EVENTS = {"schedule", "workflow_dispatch"}
 READ_ONLY: tuple[dict[str, str], ...] = ({}, {"contents": "read"})
 
+# Days a version must be public before Dependabot proposes it, for every update.
+COOLDOWN_DAYS = 14
 # Ecosystems whose versions are pinned here, and where Dependabot must look.
 PINNED_ECOSYSTEMS = {"github-actions": "/", "pip": "/tools"}
 PRIORITY = re.compile(r"^P\d$")
@@ -191,11 +193,14 @@ def integrity_findings(workflows: Mapping[str, Workflow], governance: str,
                 findings.append(f"{file}: required job {job_id} has `{key}`")
     on = triggers(workflow) or {}
     expected = {"branches": protected}
-    for event in ("pull_request", "push"):
-        if not isinstance(on, Mapping) or on.get(event) != expected:
-            actual = on.get(event) if isinstance(on, Mapping) else on
-            findings.append(f"{file}: `{event}` filters are {actual!r}; {GOVERNANCE} requires "
-                            f"{expected!r} and no other filter")
+    if not isinstance(on, Mapping) or "pull_request" not in on or on["pull_request"] not in (None, {}):
+        actual = on.get("pull_request", "absent") if isinstance(on, Mapping) else on
+        findings.append(f"{file}: `pull_request` filters are {actual!r}; {GOVERNANCE} requires "
+                        "the event with no filter, so every pull request is checked")
+    if not isinstance(on, Mapping) or on.get("push") != expected:
+        actual = on.get("push") if isinstance(on, Mapping) else on
+        findings.append(f"{file}: `push` filters are {actual!r}; {GOVERNANCE} requires "
+                        f"{expected!r} and no other filter")
     return findings + runtime_findings(file, matching) + concurrency_findings(file, workflow)
 
 
@@ -342,6 +347,10 @@ def dependabot_findings(config: Any) -> list[str]:
         ecosystem = update.get("package-ecosystem")
         if "milestone" in update:
             findings.append(f"{DEPENDABOT}: `{ecosystem}` sets a milestone")
+        cooldown = update.get("cooldown")
+        if not isinstance(cooldown, Mapping) or cooldown.get("default-days") != COOLDOWN_DAYS:
+            findings.append(f"{DEPENDABOT}: `{ecosystem}` must set cooldown.default-days "
+                            f"to {COOLDOWN_DAYS}")
         priorities = sorted(str(label) for label in update.get("labels") or []
                             if PRIORITY.match(str(label)))
         if priorities != ["P3"]:
