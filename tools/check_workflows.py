@@ -53,11 +53,19 @@ MILESTONES_IF = ("github.event_name == 'pull_request_target' || "
                  "github.event_name == 'schedule' || " + DEFAULT_BRANCH_REF)
 SCRIPT = re.compile(r"<<'PY'\n(.*)\nPY\s*$", re.S)
 
+# CodeQL: pull requests are analysed read-only without upload; only the other
+# events upload to code scanning.
+CODEQL_FILE = "codeql.yml"
+CODEQL_JOBS = {"analyze-pr": "github.event_name == 'pull_request'",
+               "analyze": "github.event_name != 'pull_request'"}
+
 # The external link check depends on other sites: never on pull requests, read-only.
 LINK_CHECK_FILE = "link-check.yml"
 LINK_CHECK_EVENTS = {"schedule", "workflow_dispatch"}
 READ_ONLY: tuple[dict[str, str], ...] = ({}, {"contents": "read"})
 
+# Days a version must be public before Dependabot proposes it, for every update.
+COOLDOWN_DAYS = 14
 # Ecosystems whose versions are pinned here, and where Dependabot must look.
 PINNED_ECOSYSTEMS = {"github-actions": "/", "pip": "/tools"}
 PRIORITY = re.compile(r"^P\d$")
@@ -185,11 +193,14 @@ def integrity_findings(workflows: Mapping[str, Workflow], governance: str,
                 findings.append(f"{file}: required job {job_id} has `{key}`")
     on = triggers(workflow) or {}
     expected = {"branches": protected}
-    for event in ("pull_request", "push"):
-        if not isinstance(on, Mapping) or on.get(event) != expected:
-            actual = on.get(event) if isinstance(on, Mapping) else on
-            findings.append(f"{file}: `{event}` filters are {actual!r}; {GOVERNANCE} requires "
-                            f"{expected!r} and no other filter")
+    if not isinstance(on, Mapping) or "pull_request" not in on or on["pull_request"] not in (None, {}):
+        actual = on.get("pull_request", "absent") if isinstance(on, Mapping) else on
+        findings.append(f"{file}: `pull_request` filters are {actual!r}; {GOVERNANCE} requires "
+                        "the event with no filter, so every pull request is checked")
+    if not isinstance(on, Mapping) or on.get("push") != expected:
+        actual = on.get("push") if isinstance(on, Mapping) else on
+        findings.append(f"{file}: `push` filters are {actual!r}; {GOVERNANCE} requires "
+                        f"{expected!r} and no other filter")
     return findings + runtime_findings(file, matching) + concurrency_findings(file, workflow)
 
 
@@ -277,6 +288,29 @@ def milestone_findings(workflows: Mapping[str, Workflow]) -> list[str]:
     return findings
 
 
+def codeql_findings(workflows: Mapping[str, Workflow]) -> list[str]:
+    workflow = workflows.get(CODEQL_FILE)
+    if workflow is None:
+        return [f"{CODEQL_FILE}: not found"]
+    findings = []
+    all_jobs = dict(jobs(workflow))
+    if sorted(all_jobs) != sorted(CODEQL_JOBS):
+        findings.append(f"{CODEQL_FILE}: jobs must be exactly {sorted(CODEQL_JOBS)}, "
+                        f"not {sorted(all_jobs)}")
+    for job_id, condition in CODEQL_JOBS.items():
+        job = all_jobs.get(job_id)
+        if job is not None and squash(job.get("if", "")) != condition:
+            findings.append(f"{CODEQL_FILE}: {job_id}'s condition must be: {condition}")
+    pr_job = all_jobs.get("analyze-pr") or {}
+    if writes(pr_job.get("permissions")):
+        findings.append(f"{CODEQL_FILE}: analyze-pr must not hold a write permission")
+    analyze = [step for step in pr_job.get("steps") or []
+               if isinstance(step, Mapping) and "codeql-action/analyze@" in str(step.get("uses", ""))]
+    if len(analyze) != 1 or (analyze[0].get("with") or {}).get("upload") != "never":
+        findings.append(f"{CODEQL_FILE}: analyze-pr must analyse once with `upload: never`")
+    return findings
+
+
 def link_check_findings(workflows: Mapping[str, Workflow]) -> list[str]:
     workflow = workflows.get(LINK_CHECK_FILE)
     if workflow is None:
@@ -313,6 +347,10 @@ def dependabot_findings(config: Any) -> list[str]:
         ecosystem = update.get("package-ecosystem")
         if "milestone" in update:
             findings.append(f"{DEPENDABOT}: `{ecosystem}` sets a milestone")
+        cooldown = update.get("cooldown")
+        if not isinstance(cooldown, Mapping) or cooldown.get("default-days") != COOLDOWN_DAYS:
+            findings.append(f"{DEPENDABOT}: `{ecosystem}` must set cooldown.default-days "
+                            f"to {COOLDOWN_DAYS}")
         priorities = sorted(str(label) for label in update.get("labels") or []
                             if PRIORITY.match(str(label)))
         if priorities != ["P3"]:
@@ -328,7 +366,7 @@ def findings_for(workflows: Mapping[str, Workflow], dependabot: Any, governance:
         findings += action_findings(name, workflow) + permission_findings(name, workflow)
     findings += integrity_findings(workflows, governance, settings)
     findings += labels_sync_findings(workflows) + milestone_findings(workflows)
-    findings += link_check_findings(workflows)
+    findings += link_check_findings(workflows) + codeql_findings(workflows)
     findings += dependabot_findings(dependabot)
     return findings
 
