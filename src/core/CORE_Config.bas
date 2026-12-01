@@ -145,14 +145,14 @@ Option Private Module
     'Reference value of each parameter, with its source
     Public Const REF_HCBASE         As Double = 10      'CRE22.49; CRR Art. 224 Table 1 (10-day column)
     Public Const REF_HOLD_REPO      As Double = 5       'CRE22.57; CRR Art. 224(2)
-    Public Const REF_HOLD_CMT       As Double = 10      'CRE22.57; CRR Art. 224(2)
+    Public Const REF_HOLD_CMT       As Double = 10      'CRE22.57; CRR Art. 224(2)(c), 192(3)
     Public Const REF_HOLD_LARGE     As Double = 20      'CRE22.58; CRR Art. 224(2), 285(3)
     Public Const REF_HFX            As Double = 0.08    'CRE22.52; CRR Art. 224 Table 4
     Public Const REF_NONELIG        As Double = 0.3     'CRE22.54; CRR Art. 224(4)
     Public Const REF_NETW           As Double = 0.4     'CRE22.64-22.65; CRR Art. 220(3)
     Public Const REF_GROSSW         As Double = 0.6     'CRE22.64-22.65; CRR Art. 220(3)
     Public Const REF_NTHRESH        As Double = 0.1     'CRE22.65; CRR Art. 220(3)
-    Public Const REF_CAPRATIO       As Double = 0.08    'RBC20.1; CRR Art. 92(1)(c)
+    Public Const REF_CAPRATIO       As Double = 0.08    'RBC20.1; CRR Art. 92(1)(c); not registered, illustrative (D7)
 
     'REF_HAIRCUTS and REF_RISKWEIGHTS list each table row as KEY=value,
     'separated by ";"
@@ -197,7 +197,7 @@ Option Private Module
 '------------------------------------------------------------------------------
     'Transaction types. The first four are repo-style transactions, the
     'last an other capital-market-driven transaction [CRE22.56-22.57; CRR
-    'Art. 224(2)]. Secured lending is out of scope
+    'Art. 224(2)(b)-(c), 192(3)]. Secured lending is out of scope
     Public Const TT_REPO            As String = "REPO"          'Securities sold under repurchase, cash received
     Public Const TT_REVREPO         As String = "REVREPO"       'Cash lent, securities bought under resale
     Public Const TT_SECLEND         As String = "SECLEND"       'Securities lent against collateral
@@ -229,7 +229,8 @@ Option Private Module
     Public Const EL_OTHER           As String = "OTHER"     'Neither: not eligible
 
     'Months within which a transaction is short-term for the institution
-    'risk weights [CRE20.19, CRE20.21; CRR Art. 120(2), 121(3)(a)]
+    'risk weights [CRE20.19, CRE20.21; CRR Art. 120(2), 121(3)(a); not
+    'registered, illustrative (D7)]
     Public Const SHORT_TERM_MONTHS  As Long = 3     'Short-term limit, months
 
 '------------------------------------------------------------------------------

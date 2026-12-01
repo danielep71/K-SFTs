@@ -20,10 +20,10 @@ table (#173). The parameters of the template are checked value by value in
 > ([CRR.285.3](#crr-285-3), [CRR.285.4](#crr-285-4)), the other differences
 > are kept as assumptions or scope limits of [PROTOTYPE.md](PROTOTYPE.md)
 > and [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md), and the citations of these
-> documents are corrected. **What remains open** is only the same citation
-> correction in the VBA `REFERENCE` sections and in the template, listed in
-> [Citation corrections left](#citation-corrections-left) for a separate
-> issue.
+> documents are corrected. The same citation corrections in the VBA
+> `REFERENCE` comments and in the template were made on 2026-12-01 and are
+> listed in [Citation corrections](#citation-corrections); none remains
+> open.
 
 ## Contents
 
@@ -36,7 +36,7 @@ table (#173). The parameters of the template are checked value by value in
 - [Margin period of risk](#margin-period-of-risk)
 - [Outside the traced scope](#outside-the-traced-scope)
 - [Differences found](#differences-found)
-- [Citation corrections left](#citation-corrections-left)
+- [Citation corrections](#citation-corrections)
 
 <a id="how-to-read"></a>
 
@@ -922,9 +922,9 @@ would apply excluding the application of this sub-paragraph"*.
 Each difference between the registered CRR text and the code, the template,
 [PROTOTYPE.md](PROTOTYPE.md), [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) or a
 code `REFERENCE` is listed with what I decided on 2026-12-01. No calculation
-was changed. The corrections of the VBA `REFERENCE` sections and of the
-template that remain are listed in
-[Citation corrections left](#citation-corrections-left).
+was changed. The corrections of the VBA `REFERENCE` comments and of the
+template, made on 2026-12-01, are listed in
+[Citation corrections](#citation-corrections).
 
 <a id="diff-01"></a>
 
@@ -950,7 +950,8 @@ criteria, the 20 BD and the doubling, transcribed in
 *285(3)* and *285(3)-(4)* are now traceable and name the paragraphs that
 carry these rules; 285(2), the third paragraph Art. 224(2) names, sets
 floors of 5 and 10 BD that Art. 224(2)(b) and (c) already meet. The
-Basel_vs_CRR comparison of that row is listed under [DIFF-13](#diff-13).
+Basel_vs_CRR comparison of that row was corrected the same day
+([DIFF-13](#diff-13)).
 
 <a id="diff-02"></a>
 
@@ -984,6 +985,8 @@ column, so the code extends the formula. The Basel_vs_CRR rows *Scaling*
 size in #174.
 
 **Decided 2026-12-01:** kept as [assumption 9 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points).
+The Basel_vs_CRR rows *Haircut table* and *Scaling* of the template were
+corrected the same day ([DIFF-13](#diff-13)).
 
 <a id="diff-04"></a>
 
@@ -1001,7 +1004,7 @@ no counterpart in Art. 227(2), and CRE22.37 lists core market participants
 *"at the discretion of the national supervisor"* where Art. 227(3) says
 *"shall include"*.
 
-**Decided 2026-12-01:** kept as [assumption 6 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points). The Basel_vs_CRR row is listed under [DIFF-13](#diff-13).
+**Decided 2026-12-01:** kept as [assumption 6 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points). The Basel_vs_CRR row *0% haircut* of the template was corrected the same day ([DIFF-13](#diff-13)).
 
 <a id="diff-05"></a>
 
@@ -1085,7 +1088,7 @@ eligible, while SUPPORT_MATRIX.md marks only its haircut *Entered*.
 **Documents corrected 2026-12-01:** the README's *CRR provisions* table reads
 *192 to 198*, and SUPPORT_MATRIX.md and PROTOTYPE.md cite Art. 196, 197 and
 198(1); SUPPORT_MATRIX.md records the conditions of Art. 198(1)(b) as
-entered. **Left:** the VBA and the template,
+entered. **VBA and template corrected 2026-12-01:**
 [corrections for DIFF-10](#corrections-diff-10).
 
 <a id="diff-11"></a>
@@ -1101,7 +1104,7 @@ Art. 224(2)(a)), which the inputs cannot show.
 
 **Documents corrected 2026-12-01:** SUPPORT_MATRIX.md and PROTOTYPE.md cite
 Art. 224(2)(c) with 192(3), and the README's *CRR provisions* table names
-Art. 192(3). **Left:** the VBA and the template,
+Art. 192(3). **VBA and template corrected 2026-12-01:**
 [corrections for DIFF-11](#corrections-diff-11).
 
 <a id="diff-12"></a>
@@ -1120,7 +1123,7 @@ illustrative outputs.
 
 **Documents corrected 2026-12-01:** PROTOTYPE.md marks each of these
 citations *not registered*; the other documents already did.
-**Left:** the VBA and the template,
+**VBA and template corrected 2026-12-01:**
 [corrections for DIFF-12](#corrections-diff-12).
 
 <a id="diff-13"></a>
@@ -1131,7 +1134,7 @@ DIFF-01, DIFF-03 and DIFF-04, the Basel_vs_CRR row *Netting formula* says
 of securities with the same liquidation period (DIFF-02) and writes its sums
 to `N` (DIFF-14).
 
-**Left, the template only:** [corrections for DIFF-13](#corrections-diff-13).
+**Template corrected 2026-12-01:** [corrections for DIFF-13](#corrections-diff-13).
 
 <a id="diff-14"></a>
 
@@ -1144,26 +1147,42 @@ small issue is left out of `N`.
 
 **Decided 2026-12-01:** kept as [assumption 12 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points).
 
-<a id="citation-corrections-left"></a>
+<a id="citation-corrections"></a>
 
-## 🧹 Citation corrections left
+## 🧹 Citation corrections
 
-The documents of `docs/methodology/` were corrected on 2026-12-01. The same
-corrections in the VBA `REFERENCE` sections and in the template are left for
-a separate issue, together with the Basel_vs_CRR comparisons of
-[DIFF-13](#diff-13); they change no calculation. Template cells are those of
-`src/workbook/SFT_Template.xlsx`, which `tools/build_template.py` builds:
-the correction is made there and the template rebuilt, except the
-risk-weight references, which come from
-`tests/derivations/prototype/regulatory-tables.json`. *Input message* is the
-data-validation prompt of the cells named. A quoted current text is the part
-of the cell or line that changes.
+The documents of `docs/methodology/` were corrected on 2026-12-01, and the
+same corrections were **made on 2026-12-01** in the VBA `REFERENCE` comments
+and in the template, together with the Basel_vs_CRR comparisons of
+[DIFF-13](#diff-13); they change no calculation. **Every correction listed
+below is made; none is left**, the clause of Basel_vs_CRR!F11 included
+(*"except the period against which disputes are measured"*, which I decided
+to state on 2026-12-01: Art. 285(4) measures the length of a dispute against
+the margin period of risk of the regulation, CRE22.58 against the bank's own
+estimate).
+
+- **VBA.** Only comments changed, in `src/core/CORE_Engine.bas`,
+  `src/core/CORE_Config.bas` and `src/modules/SFT_Formulas.bas`. No
+  statement, name, signature, constant, literal or `UPDATED` date was
+  touched; a token-by-token comparison with the previous version of each
+  file finds 0 differences.
+- **Template.** The cells are those of `src/workbook/SFT_Template.xlsx`,
+  which `tools/build_template.py` builds: the correction was made there and
+  the template rebuilt with `python tools/build_template.py`, except the
+  risk-weight references, which come from
+  `tests/derivations/prototype/regulatory-tables.json`. No formula or value
+  changed. On Basel_vs_CRR, column F was widened and the rows that need it
+  made higher, and the note in C3 now wraps across C3:H3, so that the longer
+  texts show.
+- *Input message* is the data-validation prompt of the cells named. Each
+  table gives the text before the correction and the text now in the file;
+  a quoted text is the part of the cell or line that changes.
 
 <a id="corrections-diff-10"></a>
 
 ### For DIFF-10: Articles 196 and 198
 
-| File | Procedure or cell | Current text | Intended text |
+| File | Procedure or cell | Text before | Text now |
 | --- | --- | --- | --- |
 | `src/core/CORE_Engine.bas` | `FindHaircut`, REFERENCE | `CRE22.49, 22.54; CRR Art. 197, 224(1), (4)-(6).` | `CRE22.45, 22.49, 22.54; CRR Art. 196, 197, 198(1), 224(1), (4)-(6).` |
 | Template | README!D19 (*Eligibility*) | `… is not eligible: lent, …` | `… is not eligible [CRR Art. 196, 197, 198(1)]: lent, …` |
@@ -1175,7 +1194,7 @@ of the cell or line that changes.
 
 ### For DIFF-11: margin lending and Article 192(3)
 
-| File | Procedure or cell | Current text | Intended text |
+| File | Procedure or cell | Text before | Text now |
 | --- | --- | --- | --- |
 | `src/core/CORE_Config.bas` | Declarations, comment above `TT_REPO` | `[CRE22.56-22.57; CRR Art. 224(2)]` | `[CRE22.56-22.57; CRR Art. 224(2)(b)-(c), 192(3)]` |
 | `src/core/CORE_Config.bas` | Declarations, comment of `REF_HOLD_CMT` | `CRE22.57; CRR Art. 224(2)` | `CRE22.57; CRR Art. 224(2)(c), 192(3)` |
@@ -1192,7 +1211,7 @@ of the cell or line that changes.
 
 ### For DIFF-12: citations outside the registered sources
 
-| File | Procedure or cell | Current text | Intended text |
+| File | Procedure or cell | Text before | Text now |
 | --- | --- | --- | --- |
 | `src/core/CORE_Config.bas` | Declarations, comment of `REF_CAPRATIO` | `RBC20.1; CRR Art. 92(1)(c)` | `RBC20.1; CRR Art. 92(1)(c); not registered, illustrative (D7)` |
 | `src/core/CORE_Config.bas` | Declarations, comment above `SHORT_TERM_MONTHS` | `[CRE20.19, CRE20.21; CRR Art. 120(2), 121(3)(a)]` | `[CRE20.19, CRE20.21; CRR Art. 120(2), 121(3)(a); not registered, illustrative (D7)]` |
@@ -1221,9 +1240,9 @@ of the cell or line that changes.
 
 ### For DIFF-13: the Basel_vs_CRR comparisons
 
-With the template rows of DIFF-01, DIFF-03 and DIFF-04.
+With the template rows of DIFF-01, DIFF-03 and DIFF-04. All are made, F11 included.
 
-| File | Procedure or cell | Current text | Intended text |
+| File | Procedure or cell | Text before | Text now |
 | --- | --- | --- | --- |
 | Template | Basel_vs_CRR!E7 (*Haircut table*) | `Art. 224 Table 1 with 20-, 10- and 5-day columns; the 10-day column equals CRE22.49 since CRR3.` | the same, followed by ` The 20- and 5-day columns are the 10-day values times sqrt(2) and sqrt(1/2), rounded to three decimals.` |
 | Template | Basel_vs_CRR!E11, F11 (*20-day holding period and disputes*) | `Through Art. 285(3)-(4).`; `Yes` | `Through Art. 224(2) and 285(3)-(4): 20 BD after more than 5,000 trades during a quarter (for the following quarter) or with illiquid collateral; at least double after more than two disputes over the two preceding quarters lasting longer than the applicable margin period of risk.`; `Yes, except the period against which disputes are measured` |
