@@ -176,6 +176,9 @@ to v1.0.0.
   regression gives the same 118 figures, and `tools/lo_regression.py`
   removes the `VBA.` qualifier, which LibreOffice Basic does not know, from
   its in-memory copy.
+- `.gitignore` also excludes keystores (`*.jks`, `*.keystore`, `*.kdbx`)
+  and private SSH keys by their default names (`id_rsa*`, `id_ed25519*`);
+  public halves (`*.pub`) stay trackable (#320).
 
 ### Fixed
 

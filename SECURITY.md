@@ -93,7 +93,9 @@ vulnerabilities; a settings record does not establish scan coverage or enforceme
   trades, portfolios, counterparty, collateral or client data.
 - Never commit credentials, tokens, keys or internal paths. `.gitignore`
   excludes common secret and signing files (`.env`, `*.pem`, `*.key`,
-  `*.pfx`); that is a safeguard, not a substitute for care.
+  `*.pfx`, keystores such as `*.jks` and `*.kdbx`, and private SSH keys
+  named `id_rsa*` or `id_ed25519*`); that is a safeguard, not a substitute
+  for care.
 - Excel files can hold sensitive material outside visible cells; inspect any
   workbook before sharing it.
 - If a secret is exposed, revoke or rotate it at once, before reporting it.
