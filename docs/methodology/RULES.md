@@ -15,8 +15,15 @@ table (#173). The parameters of the template are checked value by value in
 > ([completeness policy](TEST_CASES.md#completeness-policy)). The cases
 > named under *Evidence* are the prototype's `illustrative` values. Where the
 > code, the template or a document differs from the CRR text, the difference
-> is listed under [Differences found](#differences-found); nothing was
-> changed to remove it.
+> is listed under [Differences found](#differences-found). By my decision of
+> 2026-12-01, no calculation changes: Article 285 is registered
+> ([CRR.285.3](#crr-285-3), [CRR.285.4](#crr-285-4)), the other differences
+> are kept as assumptions or scope limits of [PROTOTYPE.md](PROTOTYPE.md)
+> and [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md), and the citations of these
+> documents are corrected. **What remains open** is only the same citation
+> correction in the VBA `REFERENCE` sections and in the template, listed in
+> [Citation corrections left](#citation-corrections-left) for a separate
+> issue.
 
 ## Contents
 
@@ -26,8 +33,10 @@ table (#173). The parameters of the template are checked value by value in
 - [Single transactions](#single-transactions)
 - [Supervisory volatility adjustments](#volatility-adjustments)
 - [Scaling and the 0% adjustment](#scaling-and-zero)
+- [Margin period of risk](#margin-period-of-risk)
 - [Outside the traced scope](#outside-the-traced-scope)
 - [Differences found](#differences-found)
+- [Citation corrections left](#citation-corrections-left)
 
 <a id="how-to-read"></a>
 
@@ -36,12 +45,15 @@ table (#173). The parameters of the template are checked value by value in
 - **Source.** Only the registered copies of
   [sources/](sources/README.md) are cited: `CRR`, the consolidated text of
   26.06.2026, applying from 2025-01-01
-  ([version applicability](README.md#version-applicability)), and `CRE22`,
-  in force from 1 January 2023, which explains a rule and never replaces it.
+  ([version applicability](README.md#version-applicability)), in two
+  extracts of the same file, and `CRE22`, in force from 1 January 2023,
+  which explains a rule and never replaces it.
 - **Locator.** *p. 317 (PDF page 38)*: the page number printed on the
-  consolidated text, then the page of the registered extract. The extract
-  holds page 1 and pages 281 to 323, so the printed page is the PDF page
-  plus 279.
+  consolidated text, then the page of the registered extract. The first
+  extract holds page 1 and pages 281 to 323, so the printed page is the PDF
+  page plus 279. The extract of Article 285 holds page 1 and pages 421 to
+  423: *p. 421 (Art. 285 extract, PDF page 2)*, the printed page being the
+  PDF page plus 419.
 - **Quotation.** The operative sentence, copied from the page; line breaks
   and soft hyphens are removed and omissions are marked […], nothing else.
   A formula that the PDF prints as an image was read on the rendered page
@@ -59,6 +71,8 @@ table (#173). The parameters of the template are checked value by value in
   ([assumptions](README.md#assumptions-and-scope)).
 - **Rule ID.** `CRR.<article>[.<paragraph>]`, as the
   [traceability](README.md#traceability) table requires.
+- **Assumption N.** The numbered list of
+  [PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points).
 
 <a id="eligibility"></a>
 
@@ -281,7 +295,7 @@ number; the weights 0.4 and 0.6 and the threshold 0.1 are the Params values
 `CRR-RR-SINGLE`, `CRR-LARGE`, `CRR-ST-SCRA`, `CRR-USD-SOV`, `CRR-NONELIG`,
 `CRR-ZERO-HC`.
 
-**Differences.** [DIFF-14](#diff-14) (range of the sums).
+**Differences.** [DIFF-14](#diff-14) (range of the sums; assumption 12).
 
 <a id="crr-220-5"></a>
 
@@ -307,7 +321,7 @@ conditions are not inputs; the holding period is one per netting set.
 **Evidence.** Illustrative: demo `CRR-MNA` (one OAT issue in two
 transactions).
 
-**Differences.** [DIFF-02](#diff-02).
+**Differences.** [DIFF-02](#diff-02) (assumption 10).
 
 <a id="single-transactions"></a>
 
@@ -410,7 +424,7 @@ No maturity-mismatch adjustment is made: `C_VAM` is taken equal to `C_VA`.
 
 **Evidence.** Illustrative: FormulaTest F-12 to F-15; demo `CRR-NO-MNA`.
 
-**Differences.** [DIFF-07](#diff-07).
+**Differences.** [DIFF-07](#diff-07) (scope limit, assumption 11).
 
 <a id="crr-223-7"></a>
 
@@ -438,7 +452,7 @@ so  C · (1 − Hc − Hfx) = Σ_j V_j (1 − H_j − Hfx_j)  and  E · (1 + He)
 **Evidence.** Illustrative: demo `CRR-NO-MNA` (two shares received under one
 margin loan).
 
-**Differences.** [DIFF-06](#diff-06) (weighting on the exposure side).
+**Differences.** [DIFF-06](#diff-06) (weighting on the exposure side; assumption 8).
 
 <a id="volatility-adjustments"></a>
 
@@ -541,10 +555,11 @@ minimum = 5 BD   REPO, REVREPO, SECLEND, SECBORROW          224(2)(b)
 T_M = max(minimum, 20 BD if large or illiquid, override), then × 2 after disputes
 ```
 
-**Not in the registered extract.** Article 285 is not in the copy: the
-criteria of more than 5,000 transactions and of illiquid collateral, the
-20 BD they lead to, and the doubling after margin-call disputes cannot be
-checked against the CRR. They follow CRE22.58 only.
+The 20 BD for a large or illiquid netting set and the doubling after
+margin-call disputes come from the last subparagraph, through Article 285:
+[CRR.285.3](#crr-285-3) and [CRR.285.4](#crr-285-4). The 10 BD for a
+netting set with an eligible MNA holding both types comes from CRE22.58
+only ([assumptions 1 and 10 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)).
 
 **Units and domains.** BD, whole numbers of at least 1; the flags are
 entered Y or N; the override can only lengthen `T_M`.
@@ -558,7 +573,7 @@ entered Y or N; the override can only lengthen `T_M`.
 **Evidence.** Illustrative: FormulaTest F-01 to F-07; demo `CRR-LARGE`
 (40 BD), `CRR-NO-MNA` (10 BD for the margin loan, 5 BD for the reverse repo).
 
-**Differences.** [DIFF-01](#diff-01), [DIFF-02](#diff-02),
+**Differences.** [DIFF-01](#diff-01) (resolved), [DIFF-02](#diff-02),
 [DIFF-11](#diff-11).
 
 <a id="crr-224-4"></a>
@@ -582,7 +597,7 @@ entered Y or N; the override can only lengthen `T_M`.
 **Evidence.** Illustrative: demo `CRR-NONELIG` (unrated corporate bond lent
 under a repo).
 
-**Differences.** [DIFF-05](#diff-05).
+**Differences.** [DIFF-05](#diff-05) (assumption 7).
 
 <a id="crr-224-5"></a>
 
@@ -679,7 +694,7 @@ percentage.
 **Evidence.** Illustrative: FormulaTest F-08 to F-11; demo `CRR-LARGE`
 (`N_R = 3`, `T_M = 40`).
 
-**Differences.** [DIFF-03](#diff-03).
+**Differences.** [DIFF-03](#diff-03) (assumption 9).
 
 <a id="crr-227"></a>
 
@@ -734,7 +749,152 @@ in (a), and (d) to (h).
 
 **Evidence.** Illustrative: demo `CRR-ZERO-HC`.
 
-**Differences.** [DIFF-04](#diff-04).
+**Differences.** [DIFF-04](#diff-04) (assumption 6).
+
+<a id="margin-period-of-risk"></a>
+
+## ⏳ Margin period of risk
+
+Article 285 sets the margin period of risk used to model the exposure
+value of a netting set with a margin agreement. The comprehensive method
+uses it only through the last subparagraph of Art. 224(2), p. 320 (PDF page 41):
+*"Where an institution has a transaction or netting set which meets the
+criteria set out in Article 285(2), (3) and (4), the minimum holding period
+shall be brought in line with the margin period of risk that would apply
+under those paragraphs."* The minimum holding period `T_M` of
+[CRR.224.2](#crr-224-2) is therefore raised to the floors of
+Art. 285(3) and doubled under Art. 285(4); Art. 285 has no other effect on
+`E*`. Art. 285(2), p. 421 (Art. 285 extract, PDF page 2), reads:
+
+> For transactions subject to daily re-margining and mark-to-market
+> valuation, the margin period of risk used for the purpose of modelling the
+> exposure value with margin agreements shall not be less than: (a) 5
+> business days for netting sets consisting only of repurchase
+> transactions, securities or commodities lending or borrowing transactions
+> and margin lending transactions; (b) 10 business days for all other
+> netting sets.
+
+Its 5 and 10 BD are not applied as such: the engine keeps the minimums of
+Art. 224(2)(b) and (c), which give margin lending 10 BD where
+Art. 285(2)(a) counts it among the 5-day netting sets, and 10 BD for a
+netting set with an eligible MNA holding both types (CRE22.58); both are
+the longer period. Art. 285(5), p. 422 (Art. 285 extract, PDF page 3),
+*"Margin Period of Risk = F + N – 1"*, is not among the paragraphs
+Art. 224(2) names; the comprehensive method has its own
+`N_R + T_M − 1` in [CRR.226](#crr-226). The paragraphs used carry only the
+corrigendum marker C2: CRR3 (marker M17) changed paragraphs 7 and 7a only.
+
+<a id="crr-285-3"></a>
+
+### CRR.285.3 Twenty business days for a large or illiquid netting set
+
+**Provision.** CRR Art. 285(3), p. 421 (Art. 285 extract, PDF page 2) and
+p. 422 (Art. 285 extract, PDF page 3):
+
+> Points (a) and (b) of paragraph 2 shall be subject to the following
+> exceptions: (a) for all netting sets where the number of trades exceeds
+> 5 000 at any point during a quarter, the margin period of risk for the
+> following quarter shall not be less than 20 business days. This exception
+> shall not apply to institutions' trade exposures; (b) for netting sets
+> containing one or more trades involving either illiquid collateral, or an
+> OTC derivative that cannot be easily replaced, the margin period of risk
+> shall not be less than 20 business days.
+>
+> An institution shall determine whether collateral is illiquid or whether
+> OTC derivatives cannot be easily replaced in the context of stressed
+> market conditions, characterised by the absence of continuously active
+> markets where a counterparty would, within two days or fewer, obtain
+> multiple price quotations that would not move the market or represent a
+> price reflecting a market discount (in the case of collateral) or premium
+> (in the case of an OTC derivative).
+
+**Formula.**
+
+```text
+T_M = max(minimum, LargeBD, override)   when LargeOrIlliquid = Y      LargeBD = 20 BD
+T_M = max(minimum, override)            otherwise
+LargeOrIlliquid = Y  when the number of trades of the netting set exceeded 5,000 at any
+                     point during the quarter before the one of the reporting date
+                     (285(3)(a): the floor applies to the following quarter), or the
+                     netting set contains one or more trades involving illiquid
+                     collateral (285(3)(b))
+```
+
+`minimum` and `override` are those of [CRR.224.2](#crr-224-2).
+
+**How the engine takes the conditions.** One Y/N input per netting set,
+*>5,000 trades or illiquid collateral (Y/N)* on NettingSets (blank = N),
+read by `CORE_Engine.ReadNettingSet` into `LargeOrIlliquid`;
+`CORE_Engine.HoldingFor` passes it, with the Params value `HoldingLargeBD`,
+to `SFT_Formulas.SFT_HoldingPeriod`. Neither criterion is computed: the
+engine counts no trades and keeps no quarters, and it does not judge
+liquidity. The user enters Y when, for the quarter of the reporting date,
+the netting set exceeded 5,000 trades during the preceding quarter, or
+holds illiquid collateral by the test of the second subparagraph. The
+exclusion of trade exposures (exposures to a CCP) and the OTC derivatives
+of point (b) have no case in the supported scope: CCP exposures are refused
+and derivatives are out of scope ([SUPPORT_MATRIX.md](SUPPORT_MATRIX.md#matrix)).
+
+**Units and domains.** `LargeBD` in BD, a whole number from 1 to 250 on
+Params; the flag Y or N.
+
+**Implemented in.** `SFT_Formulas.SFT_HoldingPeriod`, `CORE_Engine.HoldingFor`,
+`CORE_Engine.ReadNettingSet`, `CORE_Engine.CheckHoldingOverride`,
+`CORE_Engine.LoadParams` (`HoldingLargeBD`).
+
+**Basel.** CRE22.58, items 1 and 2.
+
+**Evidence.** Illustrative: FormulaTest F-02, F-03; demo `CRR-LARGE`
+(large or illiquid, with disputes: 40 BD).
+
+**Differences.** [DIFF-01](#diff-01) (resolved by the registration).
+
+<a id="crr-285-4"></a>
+
+### CRR.285.4 Doubling after margin-call disputes
+
+**Provision.** CRR Art. 285(4), p. 422 (Art. 285 extract, PDF page 3):
+
+> If an institution has been involved in more than two margin call disputes
+> on a particular netting set over the immediately preceding two quarters
+> that have lasted longer than the applicable margin period of risk under
+> paragraphs 2 and 3, the institution shall use a margin period of risk
+> that is at least double the period specified in paragraphs 2 and 3 for
+> that netting set for the subsequent two quarters.
+
+**Formula.**
+
+```text
+T_M = 2 · max(minimum, LargeBD if LargeOrIlliquid, override)   when Disputes = Y
+Disputes = Y  in the two quarters that follow two quarters with more than two margin-call
+              disputes on the netting set, each lasting longer than its applicable period
+```
+
+The CRR asks for *"at least double the period specified in paragraphs 2
+and 3"*; the code doubles the period it would otherwise use, a longer
+override included, which is never less than that.
+
+**How the engine takes the conditions.** One Y/N input per netting set,
+*Margin disputes (Y/N)* on NettingSets (blank = N), read by
+`CORE_Engine.ReadNettingSet` into `Disputes` and applied by
+`SFT_Formulas.SFT_HoldingPeriod` through `CORE_Engine.HoldingFor`. The
+engine does not count disputes, measure how long they lasted against the
+applicable period, or track the two quarters that follow: the user enters
+Y when the reporting date falls in them.
+
+**Units and domains.** The flag Y or N; `T_M` in BD. A doubling beyond the
+range of a `Double` returns `#NUM!`.
+
+**Implemented in.** `SFT_Formulas.SFT_HoldingPeriod`, `CORE_Engine.HoldingFor`,
+`CORE_Engine.ReadNettingSet`.
+
+**Basel.** CRE22.58, item 3, which measures the disputes against *"the
+bank's estimate of the margin period of risk"* and doubles *"the level that
+would apply excluding the application of this sub-paragraph"*.
+
+**Evidence.** Illustrative: FormulaTest F-03, F-07; demo `CRR-LARGE`.
+
+**Differences.** [DIFF-01](#diff-01) (resolved by the registration).
 
 <a id="outside-the-traced-scope"></a>
 
@@ -761,7 +921,10 @@ in (a), and (d) to (h).
 
 Each difference between the registered CRR text and the code, the template,
 [PROTOTYPE.md](PROTOTYPE.md), [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md) or a
-code `REFERENCE` is listed for its own issue. Nothing was changed here.
+code `REFERENCE` is listed with what I decided on 2026-12-01. No calculation
+was changed. The corrections of the VBA `REFERENCE` sections and of the
+template that remain are listed in
+[Citation corrections left](#citation-corrections-left).
 
 <a id="diff-01"></a>
 
@@ -779,6 +942,16 @@ SUPPORT_MATRIX.md (*More than 5,000 transactions*) (*"285(3)-(4)"*); the
 Basel_vs_CRR row *20-day holding period and disputes* says *"Through
 Art. 285(3)-(4)"* and *Same in both? Yes*.
 
+**Resolved 2026-12-01** by the registration of Article 285
+([sources/](sources/README.md), second CRR extract): Art. 285(3) and (4),
+p. 421 and p. 422 (Art. 285 extract, PDF pages 2 and 3), hold the two
+criteria, the 20 BD and the doubling, transcribed in
+[CRR.285.3](#crr-285-3) and [CRR.285.4](#crr-285-4). The code's citations
+*285(3)* and *285(3)-(4)* are now traceable and name the paragraphs that
+carry these rules; 285(2), the third paragraph Art. 224(2) names, sets
+floors of 5 and 10 BD that Art. 224(2)(b) and (c) already meet. The
+Basel_vs_CRR comparison of that row is listed under [DIFF-13](#diff-13).
+
 <a id="diff-02"></a>
 
 **DIFF-02. Mixed netting sets and the group of securities.** Art. 224(2)
@@ -792,14 +965,16 @@ adjustment, and each counts in `N`. The engine uses one holding period per
 netting set and one position per Issue ID. The issue date and terms and
 conditions of Art. 220(5) are not inputs: the Issue ID is taken as entered.
 
+**Decided 2026-12-01:** kept as [assumption 10 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points).
+
 <a id="diff-03"></a>
 
 **DIFF-03. Scaling from the 10-day column.** Art. 226, p. 321 (PDF page
 42), scales the volatility adjustment of the `T_M` column by
 √((N_R + T_M − 1)/T_M); the code scales the 10-day value by
 √((N_R + T_M − 1)/10) (CRE22.59). For `T_M` = 5 or 20 the results differ by
-the rounding of the printed columns, at most 0.00045 percentage points
-(4.5 × 10⁻⁶ as a decimal): for example CQS 1 sovereign debt of one year or
+the rounding of the printed columns, at most 0.000447 percentage points
+(4.47 × 10⁻⁶ as a decimal): for example CQS 1 sovereign debt of one year or
 less at 5 days, 0,354 % in the CRR against 0.353553 % in the code
 ([PARAMETER_CHECK.md](PARAMETER_CHECK.md#derived-columns)). For `T_M` other
 than 5, 10 or 20 (40 after doubling, an override such as 15) the CRR has no
@@ -807,6 +982,8 @@ column, so the code extends the formula. The Basel_vs_CRR rows *Scaling*
 (*"Yes (same figure)"*) and *Haircut table* do not mention the rounding; a
 `published` value taken from the CRR tables would need a tolerance of that
 size in #174.
+
+**Decided 2026-12-01:** kept as [assumption 9 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points).
 
 <a id="diff-04"></a>
 
@@ -824,6 +1001,8 @@ no counterpart in Art. 227(2), and CRE22.37 lists core market participants
 *"at the discretion of the national supervisor"* where Art. 227(3) says
 *"shall include"*.
 
+**Decided 2026-12-01:** kept as [assumption 6 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points). The Basel_vs_CRR row is listed under [DIFF-13](#diff-13).
+
 <a id="diff-05"></a>
 
 **DIFF-05. Non-eligible securities lent outside repo-style transactions.**
@@ -833,6 +1012,8 @@ transactions"*; `CORE_Engine.FindHaircut` gives `NonEligibleHaircut` to a
 non-eligible leg lent in any transaction type, `MARGINLEND` included.
 CRE22.54 says *"For SFTs"*. The registered CRR text gives no haircut for
 that case.
+
+**Decided 2026-12-01:** kept as [assumption 7 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points).
 
 <a id="diff-06"></a>
 
@@ -845,6 +1026,8 @@ basket is referred to CRE22.55 in the METHOD of `FinishSingles` and the
 inputs of `SFT_ExposureSingle`, whose REFERENCE sections cite Art. 223 and
 223(2), (3), (5), never paragraph (7).
 
+**Decided 2026-12-01:** kept as [assumption 8 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points).
+
 <a id="diff-07"></a>
 
 **DIFF-07. Maturity mismatch.** Art. 223(5) subtracts `C_VAM`, *"C_VA further
@@ -855,6 +1038,10 @@ support matrix does not say that the supported `E*` equals the CRR's only
 where the collateral's residual maturity is not shorter than the
 exposure's.
 
+**Decided 2026-12-01:** recorded as a scope limit,
+[assumption 11 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)
+and the E\* row of [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md#outputs).
+
 <a id="diff-08"></a>
 
 **DIFF-08. Unrated debt of institutions: Art. 197(4) assumed, not entered.**
@@ -862,6 +1049,11 @@ The criteria (a) to (e) of Art. 197(4), p. 287 (PDF page 8), are not inputs;
 `CORE_Engine.FindHaircut` assumes them met and logs an INFO.
 SUPPORT_MATRIX.md marks the row *Supported*, not *Entered*. Art. 224(6) also
 covers investment firms, which the issuer type `INST` must then include.
+
+**Decided 2026-12-01:** support kept;
+[SUPPORT_MATRIX.md](SUPPORT_MATRIX.md#matrix) marks the row *Supported,
+conditions entered*: entering unrated `INST` debt declares the criteria of
+Art. 197(4) met, and `INST` covers investment firms.
 
 <a id="diff-09"></a>
 
@@ -871,6 +1063,11 @@ which are subject to a 100 % risk weight or lower in accordance with
 Article 261 to Article 264"*; the engine admits any `SEC` debt of CQS 1 to 3,
 and Articles 261 to 264 are not registered. SUPPORT_MATRIX.md marks it
 *Supported*; the conditions are in fact taken on trust.
+
+**Decided 2026-12-01:** support kept;
+[SUPPORT_MATRIX.md](SUPPORT_MATRIX.md#matrix) gives securitisation
+positions their own row, *Supported, conditions entered*: entering `SEC`
+declares both conditions met. Articles 261 to 264 stay unregistered.
 
 <a id="diff-10"></a>
 
@@ -885,6 +1082,12 @@ netting agreement. The CIU conditions of Art. 198(1)(b) (a daily public
 price quote, the investment limits) are not inputs: a `FUND` leg is always
 eligible, while SUPPORT_MATRIX.md marks only its haircut *Entered*.
 
+**Documents corrected 2026-12-01:** the README's *CRR provisions* table reads
+*192 to 198*, and SUPPORT_MATRIX.md and PROTOTYPE.md cite Art. 196, 197 and
+198(1); SUPPORT_MATRIX.md records the conditions of Art. 198(1)(b) as
+entered. **Left:** the VBA and the template,
+[corrections for DIFF-10](#corrections-diff-10).
+
 <a id="diff-11"></a>
 
 **DIFF-11. Margin lending is not named in the CRR extract.** The 10 BD of
@@ -895,6 +1098,11 @@ lending. SUPPORT_MATRIX.md and `CORE_Config` (*"[CRE22.56-22.57; CRR
 Art. 224(2)]"*) cite Art. 224(2) alone. A margin loan without that right
 would be a secured lending transaction (Art. 192(2), 20 BD under
 Art. 224(2)(a)), which the inputs cannot show.
+
+**Documents corrected 2026-12-01:** SUPPORT_MATRIX.md and PROTOTYPE.md cite
+Art. 224(2)(c) with 192(3), and the README's *CRR provisions* table names
+Art. 192(3). **Left:** the VBA and the template,
+[corrections for DIFF-11](#corrections-diff-11).
 
 <a id="diff-12"></a>
 
@@ -910,6 +1118,11 @@ REFERENCE, although the QCCP class is now refused). Not registered: CRE20
 and RBC20 (the same places). All but Art. 271 and 273 belong to the
 illustrative outputs.
 
+**Documents corrected 2026-12-01:** PROTOTYPE.md marks each of these
+citations *not registered*; the other documents already did.
+**Left:** the VBA and the template,
+[corrections for DIFF-12](#corrections-diff-12).
+
 <a id="diff-13"></a>
 
 **DIFF-13. CRR and Basel compared too strongly on the template.** Besides
@@ -917,6 +1130,8 @@ DIFF-01, DIFF-03 and DIFF-04, the Basel_vs_CRR row *Netting formula* says
 *"Same formula since CRR3"*; the formula agrees, but the CRR counts groups
 of securities with the same liquidation period (DIFF-02) and writes its sums
 to `N` (DIFF-14).
+
+**Left, the template only:** [corrections for DIFF-13](#corrections-diff-13).
 
 <a id="diff-14"></a>
 
@@ -926,3 +1141,92 @@ leaves out the groups below one tenth of the largest, while `l` *"denotes
 all distinct groups"*. The code sums over every issue, as CRE22.65 does
 (*Σ_s*). The reading should be recorded; it changes `net` and `gross` when a
 small issue is left out of `N`.
+
+**Decided 2026-12-01:** kept as [assumption 12 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points).
+
+<a id="citation-corrections-left"></a>
+
+## 🧹 Citation corrections left
+
+The documents of `docs/methodology/` were corrected on 2026-12-01. The same
+corrections in the VBA `REFERENCE` sections and in the template are left for
+a separate issue, together with the Basel_vs_CRR comparisons of
+[DIFF-13](#diff-13); they change no calculation. Template cells are those of
+`src/workbook/SFT_Template.xlsx`, which `tools/build_template.py` builds:
+the correction is made there and the template rebuilt, except the
+risk-weight references, which come from
+`tests/derivations/prototype/regulatory-tables.json`. *Input message* is the
+data-validation prompt of the cells named. A quoted current text is the part
+of the cell or line that changes.
+
+<a id="corrections-diff-10"></a>
+
+### For DIFF-10: Articles 196 and 198
+
+| File | Procedure or cell | Current text | Intended text |
+| --- | --- | --- | --- |
+| `src/core/CORE_Engine.bas` | `FindHaircut`, REFERENCE | `CRE22.49, 22.54; CRR Art. 197, 224(1), (4)-(6).` | `CRE22.45, 22.49, 22.54; CRR Art. 196, 197, 198(1), 224(1), (4)-(6).` |
+| Template | README!D19 (*Eligibility*) | `… is not eligible: lent, …` | `… is not eligible [CRR Art. 196, 197, 198(1)]: lent, …` |
+| Template | Basel_vs_CRR!H8 (*Equities and gold*) | `CRE22.49; Art. 224 Table 3` | `CRE22.45, 22.49; Art. 197(1)(f)-(g), 198(1)(a), 224 Table 3` |
+| Template | Basel_vs_CRR!G15 (*Funds*) | `Entered as Fund haircut H10.` | `Entered as Fund haircut H10; the conditions of Art. 198(1)(b) are taken as met.` |
+| Template | Basel_vs_CRR!H15 (*Funds*) | `CRE22.49; Art. 224(5)` | `CRE22.45, 22.49; Art. 198(1)(b), 224(5)` |
+
+<a id="corrections-diff-11"></a>
+
+### For DIFF-11: margin lending and Article 192(3)
+
+| File | Procedure or cell | Current text | Intended text |
+| --- | --- | --- | --- |
+| `src/core/CORE_Config.bas` | Declarations, comment above `TT_REPO` | `[CRE22.56-22.57; CRR Art. 224(2)]` | `[CRE22.56-22.57; CRR Art. 224(2)(b)-(c), 192(3)]` |
+| `src/core/CORE_Config.bas` | Declarations, comment of `REF_HOLD_CMT` | `CRE22.57; CRR Art. 224(2)` | `CRE22.57; CRR Art. 224(2)(c), 192(3)` |
+| `src/core/CORE_Engine.bas` | `MinimumHolding`, REFERENCE | `CRE22.57-22.58; CRR Art. 224(2). The rule for both present is in CRE22.58 only; the CRR does not state it (PROTOTYPE.md, assumption 1).` | `CRE22.57-22.58; CRR Art. 224(2)(b)-(c), 192(3). The rule for both present is in CRE22.58 only; the CRR does not state it (PROTOTYPE.md, assumptions 1 and 10).` |
+| `src/core/CORE_Engine.bas` | `HoldingFor`, REFERENCE | `CRE22.57-22.58; CRR Art. 224(2), 285(3)-(4).` | `CRE22.57-22.58; CRR Art. 192(3), 224(2), 285(3)-(4).` |
+| `src/modules/SFT_Formulas.bas` | `SFT_HoldingPeriod`, REFERENCE | `CRE22.57-22.58; CRR Art. 224(2), Art. 285(3)-(4).` | `CRE22.57-22.58; CRR Art. 192(3), 224(2), Art. 285(3)-(4).` |
+| Template | Params!F12 (`HoldingCapitalMarketBD`, reference) | `CRE22.57 / CRR Art. 224(2)` | `CRE22.57 / CRR Art. 224(2)(c), 192(3)` |
+| Template | Params!E12, input message | `(CRE22.57; CRR Art. 224(2))` | `(CRE22.57; CRR Art. 224(2)(c), 192(3))` |
+| Template | README!D16 (*Transaction type*) | `[CRE22.56-22.57; CRR Art. 224(2)]` | `[CRE22.56-22.57; CRR Art. 224(2)(b)-(c), 192(3)]` |
+| Template | README!D26 (*Holding period*) | `[CRE22.57-22.58; CRR Art. 224(2), 285(3)-(4)]` | `[CRE22.57-22.58; CRR Art. 192(3), 224(2), 285(3)-(4)]` |
+| Template | Basel_vs_CRR!H10 (*Holding periods*) | `CRE22.57-22.58; Art. 224(2)` | `CRE22.57-22.58; Art. 192(3), 224(2)` |
+
+<a id="corrections-diff-12"></a>
+
+### For DIFF-12: citations outside the registered sources
+
+| File | Procedure or cell | Current text | Intended text |
+| --- | --- | --- | --- |
+| `src/core/CORE_Config.bas` | Declarations, comment of `REF_CAPRATIO` | `RBC20.1; CRR Art. 92(1)(c)` | `RBC20.1; CRR Art. 92(1)(c); not registered, illustrative (D7)` |
+| `src/core/CORE_Config.bas` | Declarations, comment above `SHORT_TERM_MONTHS` | `[CRE20.19, CRE20.21; CRR Art. 120(2), 121(3)(a)]` | `[CRE20.19, CRE20.21; CRR Art. 120(2), 121(3)(a); not registered, illustrative (D7)]` |
+| `src/core/CORE_Engine.bas` | `LoadRiskWeightTable`, REFERENCE | `CRE20.7, 20.18-20.21, CRE54.7; CRR Art. 114, 120-122, 306(1)(a).` | `CRE20.7, 20.18-20.21; CRR Art. 114, 120-122; not registered, illustrative (D7). The QCCP class is refused.` |
+| `src/core/CORE_Engine.bas` | `FindRiskWeight`, REFERENCE | `CRE20.7, 20.18-20.21, CRE54.7; CRR Art. 114, 120-122, 306(1)(a).` | `CRE20.7, 20.18-20.21; CRR Art. 114, 120-122; not registered, illustrative (D7). The QCCP class is refused.` |
+| `src/modules/SFT_Formulas.bas` | `SFT_CapitalRequirement`, REFERENCE | `CRE22.48, RBC20.1; CRR Art. 92(1)(c), (4).` | `CRE22.48; RBC20.1 and CRR Art. 92(1)(c), (4), not registered; illustrative (D7).` |
+| `src/modules/SFT_Formulas.bas` | Module header, REFERENCE | `risk weights per CRE20 and CRR Part Three Title II Chapter 2.` | `risk weights (illustrative) per CRE20 and CRR Part Three Title II Chapter 2, not registered.` |
+| Template | Params!F19 (`CapitalRatio`, reference) | `RBC20.1 / CRR Art. 92(1)(c)` | `RBC20.1 / CRR Art. 92(1)(c) (not registered; illustrative)` |
+| Template | Params!E19, input message | `(RBC20.1; CRR Art. 92(1)(c))` | `(RBC20.1; CRR Art. 92(1)(c); not registered, illustrative)` |
+| Template | Params!C60 (risk-weight table title) | `Risk weights (illustrative) - CRE20 / CRR Art. 114, 120-122` | `Risk weights (illustrative) - CRE20 / CRR Art. 114, 120-122 (not registered)` |
+| Template (`regulatory-tables.json`) | Params!H62:H95, the 34 risk-weight references | for example `CRE20.7 / CRR Art. 114(2)` | the same text followed by ` (not registered)` |
+| Template | Params!F62:F95, input message | `(CRE20; CRR Art. 114, 120-122).` | `(CRE20; CRR Art. 114, 120-122; not registered).` |
+| Template | NettingSets!G7:G206 (*Counterparty class*), input message | `(CRE20; CRR Art. 114, 120-122)` | `(CRE20; CRR Art. 114, 120-122; not registered)` |
+| Template | NettingSets!I7:I206 (*SCRA grade*), input message | `(CRE20.18-20.21; CRR Art. 120-121)` | `(CRE20.18-20.21; CRR Art. 120-121; not registered)` |
+| Template | README!D12 (*Regime*) | `between CRE22 / CRE20 and the CRR` | `between CRE22 / CRE20 (CRE20 not registered) and the CRR` |
+| Template | README!D28 (*Capital (illustrative)*) | `[CRE22.48, RBC20.1; CRR Art. 92(1)(c)]` and `[CRE20.18-20.21; Art. 120-121]` | `[CRE22.48; RBC20.1 and CRR Art. 92(1)(c), not registered]` and `[CRE20.18-20.21; Art. 120-121, not registered]` |
+| Template | README!D55 (*Status*) | `CRE20 and the consolidated CRR of 26.06.2026; only its haircut table is checked (#197)` | `CRE20 (not registered) and the consolidated CRR of 26.06.2026; its parameters are checked in docs/methodology/PARAMETER_CHECK.md (#173)` |
+| Template | Basel_vs_CRR!C3 | `Checked against the registered copies (#197): CRE22, CRE54, CRE56 and CRR Art. 192-227 only.` | `Checked against the registered copies (#197, #173): CRE22, CRE54, CRE56 and CRR Art. 192-227 and 285 only; CRE20 and CRR Art. 92, 114-122, 271 and 306 are not registered.` |
+| Template | Basel_vs_CRR!H6 (*Exposure method*) | `CRE22.40-22.65, CRE51.8; CRR Art. 220-227, 271(1)` | `CRE22.40-22.65, CRE51.8; CRR Art. 220-227 (Art. 271(1) not registered)` |
+| Template | Basel_vs_CRR!E18, F18, H18 (*Institution risk weights*) | `Art. 120-121: the same weights and original-maturity test.`; `Yes`; `CRE20.18-20.21; Art. 120-121` | `Art. 120-121, not registered.`; `Not checked`; `CRE20.18-20.21; Art. 120-121 (not registered)` |
+| Template | Basel_vs_CRR!E19, F19, H19 (*Corporate and sovereign risk weights*) | `Art. 114, 122: the same weights.`; `Yes`; `CRE20.7, CRE20 corporates; Art. 114, 122` | `Art. 114, 122, not registered.`; `Not checked`; `CRE20.7, CRE20 corporates; Art. 114, 122 (not registered)` |
+| Template | Basel_vs_CRR!E20, F20, H20 (*QCCP*) | `2% under Art. 306(1)(a).`; `Yes`; `CRE54.7; Art. 306(1)(a)` | `Art. 306(1)(a), not registered.`; `Not checked`; `CRE54.7; Art. 306(1)(a) (not registered)` |
+| Template | Basel_vs_CRR!E21, F21, H21 (*Capital requirement*) | `Art. 92(1)(c).`; `Yes`; `RBC20.1; Art. 92(1)(c)` | `Art. 92(1)(c), not registered.`; `Not checked`; `RBC20.1; Art. 92(1)(c) (not registered)` |
+
+<a id="corrections-diff-13"></a>
+
+### For DIFF-13: the Basel_vs_CRR comparisons
+
+With the template rows of DIFF-01, DIFF-03 and DIFF-04.
+
+| File | Procedure or cell | Current text | Intended text |
+| --- | --- | --- | --- |
+| Template | Basel_vs_CRR!E7 (*Haircut table*) | `Art. 224 Table 1 with 20-, 10- and 5-day columns; the 10-day column equals CRE22.49 since CRR3.` | the same, followed by ` The 20- and 5-day columns are the 10-day values times sqrt(2) and sqrt(1/2), rounded to three decimals.` |
+| Template | Basel_vs_CRR!E11, F11 (*20-day holding period and disputes*) | `Through Art. 285(3)-(4).`; `Yes` | `Through Art. 224(2) and 285(3)-(4): 20 BD after more than 5,000 trades during a quarter (for the following quarter) or with illiquid collateral; at least double after more than two disputes over the two preceding quarters lasting longer than the applicable margin period of risk.`; `Yes, except the period against which disputes are measured` |
+| Template | Basel_vs_CRR!F12 (*Scaling*) | `Yes (same figure)` | `Yes, to the rounding of the printed 5- and 20-day columns (at most 0.000447 percentage points)` |
+| Template | Basel_vs_CRR!E13, F13, H13 (*Netting formula*) | `Same formula since CRR3; counts groups of the same securities and commodity types.`; `Yes`; `CRE22.64-22.65; Art. 220(3)` | `Same formula since CRR3; a group of securities also shares its liquidation period, and the sums run to N.`; `Yes, except the groups by liquidation period and the range of the sums (assumptions 10 and 12 of PROTOTYPE.md)`; `CRE22.64-22.65; Art. 220(3), (5)` |
+| Template | Basel_vs_CRR!F16, G16 (*0% haircut*) | `Yes`; `Declared per netting set; observable conditions checked.` | `No: CRE22.36(8) has no counterpart in Art. 227(2), and Art. 227(3) lists the core market participants that CRE22.37 leaves to the national supervisor`; `Declared per netting set; observable conditions checked, with daily remargining and one currency over the netting set, stricter than Art. 227(2)(b)-(c) (assumption 6 of PROTOTYPE.md).` |

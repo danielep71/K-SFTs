@@ -22,9 +22,14 @@ SA-CCR content applies here.
 > with it in [PARAMETER_CHECK.md](PARAMETER_CHECK.md). No rule is
 > validated: no `published` or `independent` case exists yet. The
 > differences found between the CRR text and the code, the template or
-> these documents are listed in [RULES.md](RULES.md#differences-found) and
-> not yet resolved; the prototype ([PROTOTYPE.md](PROTOTYPE.md)) still
-> calculates as before.
+> these documents are listed in [RULES.md](RULES.md#differences-found). The
+> same day I registered Article 285, to which Article 224(2) refers, and
+> decided the others without changing a calculation: each is kept as an
+> assumption or a scope limit of [PROTOTYPE.md](PROTOTYPE.md) and
+> [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md), and the citations of these
+> documents are corrected. Only the same citation corrections in the VBA
+> `REFERENCE` sections and the template remain open, listed in
+> [RULES.md](RULES.md#citation-corrections-left) for a separate issue.
 
 <a id="regulatory-basis"></a>
 
@@ -52,7 +57,8 @@ mainly derivatives and long-settlement transactions. No SA-CCR rule applies.
 | 222 | Financial Collateral Simple Method (out of scope, below) |
 | 223 | Financial Collateral Comprehensive Method: the core exposure and collateral adjustment |
 | 224, 226, 227 | Supervisory volatility adjustments, their scaling, and the conditions for a 0% adjustment |
-| 192 to 197, 205 to 207 | Definitions, collateral eligibility, and the requirements for master netting agreements and financial collateral that an implementation also needs |
+| 285(2) to (4) | Margin period of risk, with which Article 224(2) aligns the minimum holding period of a large or illiquid netting set and after margin-call disputes |
+| 192 to 198, 205 to 207 | Definitions, among them the capital market-driven transaction of Article 192(3) on which the 10 BD of margin lending rests; collateral eligibility (Articles 196 and 197, and Article 198 for the comprehensive method); and the requirements for master netting agreements and financial collateral that an implementation also needs |
 
 Article 225 (own-estimate volatility adjustments) is deleted by Regulation
 (EU) 2024/1623.
@@ -113,7 +119,9 @@ later version is registered yet.
 (111) to (133) of its Article 1) is among those applying from 9 July 2024.
 In the registered consolidated text, the only amendment markers within
 Articles 192 to 228 are M5, M8, M9, M17 (Regulation (EU) 2024/1623) and the
-corrigendum C2: none of the later acts M18 to M21 changes them. Calculation
+corrigendum C2: none of the later acts M18 to M21 changes them. In Article 285,
+paragraphs (2) to (4), to which Article 224(2) refers, carry only C2; M17 marks
+paragraphs 7 and 7a. Calculation
 dates before 1 January 2025 need the pre-CRR3 text, which is not registered,
 and are not supported.
 
@@ -129,7 +137,7 @@ reuse terms are in [sources/README.md](sources/README.md).
 
 | ID | Role | Source | Version | Status |
 | --- | --- | --- | --- | --- |
-| `CRR` | Controlling | Regulation (EU) No 575/2013, consolidated text | 26.06.2026, version 021.001 | **Relied on.** Copy in `sources/`: page 1 and pages 281 to 323 (Chapter 4, Articles 192 to 227, and the start of Article 228). Read on 2026-10-24: Article 220(1)–(5) in full; Articles 221, 223(1) and 224(1) in part; the headings of Articles 222 to 228. Read on 2026-10-29 to check the workbook text ([#197](https://github.com/danielep71/K-SFTs/issues/197)): Articles 220(3), 223(6)–(7), 224 (Tables 1, 3 and 4, paragraphs 2 and 4 to 6), 226 and 227; the prototype's haircut table equals Tables 1, 3 and 4 (10-day column). Read on 2026-12-01 for #173: Articles 192(1)–(3), 196, 197, 198(1), 220, 221(7), 223, 224, 226 and 227 in full; the formulas of Articles 220(3), 223(2), (3), (5) and (7) and 226 and Tables 1, 3 and 4 of Article 224(1) are transcribed with their pages in [RULES.md](RULES.md) and checked against the rendered pages, and every parameter of the template is compared with them in [PARAMETER_CHECK.md](PARAMETER_CHECK.md). Article 285, to which Article 224(2) refers, is not in the copy |
+| `CRR` | Controlling | Regulation (EU) No 575/2013, consolidated text | 26.06.2026, version 021.001 | **Relied on.** Copy in `sources/`: page 1 and pages 281 to 323 (Chapter 4, Articles 192 to 227, and the start of Article 228). Read on 2026-10-24: Article 220(1)–(5) in full; Articles 221, 223(1) and 224(1) in part; the headings of Articles 222 to 228. Read on 2026-10-29 to check the workbook text ([#197](https://github.com/danielep71/K-SFTs/issues/197)): Articles 220(3), 223(6)–(7), 224 (Tables 1, 3 and 4, paragraphs 2 and 4 to 6), 226 and 227; the prototype's haircut table equals Tables 1, 3 and 4 (10-day column). Read on 2026-12-01 for #173: Articles 192(1)–(3), 196, 197, 198(1), 220, 221(7), 223, 224, 226 and 227 in full; the formulas of Articles 220(3), 223(2), (3), (5) and (7) and 226 and Tables 1, 3 and 4 of Article 224(1) are transcribed with their pages in [RULES.md](RULES.md) and checked against the rendered pages, and every parameter of the template is compared with them in [PARAMETER_CHECK.md](PARAMETER_CHECK.md). Article 285, to which Article 224(2) refers, was not in that copy. Second extract, also in `sources/`: page 1 and pages 421 to 423 of the same file (Article 285 and the start of Article 286). Article 285 (pages 421–423) read and transcribed on 2026-12-01 for #173: paragraphs (2) to (4) in [RULES.md](RULES.md#margin-period-of-risk), and the 20 BD and the doubling checked in [PARAMETER_CHECK.md](PARAMETER_CHECK.md) |
 | `CRR3` | Controlling (amending act) | Regulation (EU) 2024/1623 | OJ L, 19.6.2024 | Read on 2026-10-24 for its date of application only (Article 2) and the list of its points amending Articles 194 to 227 |
 | `CRE22` | Methodological reference | Basel Framework, CRE22 *Standardised approach: credit risk mitigation* | In force 1 January 2023, published 26 November 2020 | **Relied on.** Copy in `sources/` (the chapter PDF of this version). CRE22.40 to CRE22.65 read on 2026-10-24; on 2026-10-29 the prototype's haircut table was found equal to CRE22.49 (#197). CRE22.34 to CRE22.39 read on 2026-12-01, and the paragraphs that RULES.md cites read again, as explanations only (#173). Formulas are not yet transcribed |
 | `CRE22-2028` | Methodological reference | CRE22, future version | In force 1 November 2028, published 28 October 2025 | Registered, not relied on |
@@ -197,10 +205,14 @@ the tables ([DIFF-03](RULES.md#diff-03)); it groups securities by
 liquidation period and writes its sums up to N
 ([DIFF-02](RULES.md#diff-02), [DIFF-14](RULES.md#diff-14)); its 0%
 adjustment conditions differ from CRE22.36 and CRE22.37
-([DIFF-04](RULES.md#diff-04)); and the 10 BD for mixed netting sets, the
-20 BD for large or illiquid netting sets and the doubling after disputes of
-CRE22.58 have no counterpart in the registered CRR extract
-([DIFF-01](RULES.md#diff-01), [DIFF-02](RULES.md#diff-02)).
+([DIFF-04](RULES.md#diff-04)); and the 10 BD of CRE22.58 for mixed netting
+sets has no counterpart in the CRR ([DIFF-02](RULES.md#diff-02)). The 20 BD
+for large or illiquid netting sets and the doubling after disputes of
+CRE22.58 are in CRR Article 285(3) and (4), registered on 2026-12-01
+([DIFF-01](RULES.md#diff-01)); the CRR measures the disputes against the
+applicable margin period of risk where CRE22.58 takes the bank's estimate.
+On 2026-12-01 I kept DIFF-02, DIFF-03, DIFF-04 and DIFF-14 as assumptions
+of [PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points).
 
 <a id="traceability"></a>
 
@@ -225,12 +237,14 @@ table when code first implements it.
 | `CRR.223.5` | `CRR`; CRE22.46 | Art. 223(5); p. 317–318 | 2025-01-01 | [`E*_t = max(0, E·(1 + He) − C·(1 − Hc − Hfx))`, summed over the netting set](RULES.md#crr-223-5) | `SFT_Formulas.SFT_ExposureSingle`, `CORE_Engine.FinishSingles` | None yet (illustrative: FormulaTest F-12 to F-15; demo `CRR-NO-MNA`) | Implemented, not validated |
 | `CRR.223.7` | `CRR`; CRE22.55 | Art. 223(7); p. 318 | 2025-01-01 | [`H = Σ a_i·H_i`, value weights](RULES.md#crr-223-7) | `CORE_Engine.FinishSingles`, `CORE_Engine.ApplyHaircut` | None yet (illustrative: demo `CRR-NO-MNA`) | Implemented, not validated |
 | `CRR.224.1` | `CRR`; CRE22.49, CRE22.51, CRE22.52 | Art. 224(1), Tables 1, 3 and 4, with Art. 223(6); p. 318–320 | 2025-01-01 | [`H10` from the 10-day column; `Hfx` 8 %](RULES.md#crr-224-1) | `CORE_Engine.LoadHaircutTable`, `CORE_Engine.FindHaircut`, `CORE_Engine.MaturityBand`, `CORE_Engine.LoadParams` | None yet (illustrative: every demo netting set) | Implemented, not validated |
-| `CRR.224.2` | `CRR` (Art. 285 not registered); CRE22.56 to CRE22.58 | Art. 224(2), with Art. 192(3); p. 320, p. 281 | 2025-01-01 | [`T_M` 5 BD repo-style, 10 BD margin lending; 20 BD and doubling not in the extract](RULES.md#crr-224-2) | `SFT_Formulas.SFT_HoldingPeriod`, `CORE_Engine.MinimumHolding`, `CORE_Engine.HoldingFor`, `CORE_Engine.CheckHoldingOverride`, `CORE_Engine.ComputeNettingSets` | None yet (illustrative: FormulaTest F-01 to F-07; demo `CRR-LARGE`, `CRR-NO-MNA`) | Implemented, not validated; the 20 BD and the doubling not traceable to the registered CRR |
+| `CRR.224.2` | `CRR`; CRE22.56 to CRE22.58 | Art. 224(2), with Art. 192(3); p. 320, p. 281 | 2025-01-01 | [`T_M` 5 BD repo-style, 10 BD margin lending; 20 BD and doubling through Art. 285](RULES.md#crr-224-2) | `SFT_Formulas.SFT_HoldingPeriod`, `CORE_Engine.MinimumHolding`, `CORE_Engine.HoldingFor`, `CORE_Engine.CheckHoldingOverride`, `CORE_Engine.ComputeNettingSets` | None yet (illustrative: FormulaTest F-01 to F-07; demo `CRR-LARGE`, `CRR-NO-MNA`) | Implemented, not validated |
 | `CRR.224.4` | `CRR`; CRE22.54 | Art. 224(4); p. 321 | 2025-01-01 | [Non-eligible securities lent: `H10` = 0.30](RULES.md#crr-224-4) | `CORE_Engine.FindHaircut` | None yet (illustrative: demo `CRR-NONELIG`) | Implemented, not validated |
 | `CRR.224.5` | `CRR`; CRE22.49 | Art. 224(5); p. 321 | 2025-01-01 | [Fund `H10` as entered](RULES.md#crr-224-5) | `CORE_Engine.FindHaircut`, `CORE_Engine.ReadLegAsset` | None yet (illustrative: demo `CRR-NONELIG`) | Implemented, not validated |
 | `CRR.224.6` | `CRR`; CRE22.49 | Art. 224(6); p. 321 | 2025-01-01 | [Unrated `INST` debt as CQS 2 to 3](RULES.md#crr-224-6) | `CORE_Engine.FindHaircut` | None yet | Implemented, not validated |
 | `CRR.226` | `CRR`; CRE22.59 | Art. 226; p. 321 | 2025-01-01 | [`H = H10·sqrt((N_R + T_M − 1)/10)`](RULES.md#crr-226) | `SFT_Formulas.SFT_ScaledHaircut`, `CORE_Engine.ApplyHaircut`, `CORE_Engine.FinishOneNetted` | None yet (illustrative: FormulaTest F-08 to F-11; demo `CRR-LARGE`) | Implemented, not validated |
 | `CRR.227` | `CRR`; CRE22.60, CRE22.36, CRE22.37 | Art. 227(1) to (3); p. 322–323 | 2025-01-01 | [`H = Hfx = 0` when declared; visible conditions checked](RULES.md#crr-227) | `CORE_Engine.CheckZeroHaircut`, `CORE_Engine.ApplyHaircut`, `CORE_Engine.FinishOneNetted` | None yet (illustrative: demo `CRR-ZERO-HC`) | Implemented, not validated |
+| `CRR.285.3` | `CRR`; CRE22.58 | Art. 285(3), through Art. 224(2); p. 421–422 | 2025-01-01 | [`T_M = max(minimum, 20 BD, override)` for more than 5,000 trades during the preceding quarter or illiquid collateral, entered by the user](RULES.md#crr-285-3) | `SFT_Formulas.SFT_HoldingPeriod`, `CORE_Engine.HoldingFor`, `CORE_Engine.ReadNettingSet`, `CORE_Engine.CheckHoldingOverride`, `CORE_Engine.LoadParams` | None yet (illustrative: FormulaTest F-02, F-03; demo `CRR-LARGE`) | Implemented, not validated |
+| `CRR.285.4` | `CRR`; CRE22.58 | Art. 285(4), through Art. 224(2); p. 422 | 2025-01-01 | [`T_M` doubled after more than two long margin-call disputes in the two preceding quarters, entered by the user](RULES.md#crr-285-4) | `SFT_Formulas.SFT_HoldingPeriod`, `CORE_Engine.HoldingFor`, `CORE_Engine.ReadNettingSet` | None yet (illustrative: FormulaTest F-03, F-07; demo `CRR-LARGE`) | Implemented, not validated |
 
 - **Formula** is transcribed in `docs/methodology/` from the registered
   copy, naming the page and the formula or table it comes from, and checked

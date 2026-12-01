@@ -18,7 +18,7 @@ for valid inputs:
 | Prototype | Recorded position | Needed |
 | --- | --- | --- |
 | Two calculation regimes, `CRR` and `BCBS`, per netting set | One regime, `CRR`; Basel is a reference only (D1) | Drop the BCBS regime, or my decision |
-| QCCP counterparty class (2%, CRE54.7 / Art. 306(1)(a)) | CCP-cleared SFTs out of scope | Remove, or a scope issue |
+| QCCP counterparty class (2%, CRE54.7 / Art. 306(1)(a), not registered) | CCP-cleared SFTs out of scope | Remove, or a scope issue |
 | Outputs E\*, RW, RWA, own funds | Outputs open (D7) | Decision D7 |
 | Products REPO, REVREPO, SECLEND, SECBORROW, MARGINLEND | Products open (D4) | Decision D4 |
 | Haircut-table eligibility rules | Collateral eligibility open (D6) | Decision D6 |
@@ -62,11 +62,11 @@ K-SFTs calculates, per netting set of securities financing transactions
 3. the **risk-weighted exposure amount** (RWA = E\* × RW) and the **own funds
    requirement** (8% × RWA).
 
-SA-CCR does not apply to SFTs (CRR Art. 271(1), 273; Basel CRE51.8): the
-derivatives of the same counterparty are out of scope.
+SA-CCR does not apply to SFTs (Basel CRE51.8; CRR Art. 271(1) and 273, not
+registered): the derivatives of the same counterparty are out of scope.
 The only regime is **CRR** (Regulation (EU) No 575/2013, consolidated text of
 26.06.2026, i.e. with CRR3), with the Basel Framework (CRE22 effective 1 January
-2023, CRE20) as reference. Since #248 the workbook refuses what the
+2023; CRE20, not registered) as reference. Since #248 the workbook refuses what the
 [support matrix](SUPPORT_MATRIX.md) rejects: a `BCBS` regime on Params or a
 table row, and a reporting date before 2025-01-01, stop the run; a `BCBS`
 netting set and the `QCCP` counterparty class make the netting set INVALID.
@@ -112,40 +112,45 @@ every value on Run.
 ### Haircuts
 
 ```text
-H   = H10 × sqrt((N_R + T_M − 1) / 10)                         [CRE22.59; CRR Art. 226]
-Hfx = 8%  × sqrt((N_R + T_M − 1) / 10)                         [CRE22.52; Art. 224 Table 4]
+H   = H10 × sqrt((N_R + T_M − 1) / 10)              [CRE22.59; CRR Art. 226; assumption 9]
+Hfx = 8%  × sqrt((N_R + T_M − 1) / 10)              [CRE22.52; Art. 224 Table 4]
 ```
 
 - `H10`: supervisory haircut for 10 business days with daily remargining, from
   the haircut table (debt by issuer category, CQS band and residual maturity;
   equities; gold; cash 0) [CRE22.49; Art. 224 Tables 1 and 3]. A fund takes the
-  look-through or highest haircut entered on its leg [Art. 224(5)].
+  look-through or highest haircut entered on its leg [Art. 198(1)(b), 224(5)].
 - `T_M`, holding period: 5 BD for repo-style transactions, 10 BD for margin
   lending, 10 BD when a netting set under an eligible master netting agreement
   holds both (without one, each transaction takes its own); at least 20 BD for
   a netting set with more than 5,000 transactions or illiquid collateral; an
   override can only lengthen it, and one that lengthens nothing is a WARNING;
-  doubled after margin-call disputes [CRE22.57-22.58; Art. 224(2),
-  285(3)-(4)].
+  doubled after margin-call disputes [CRE22.57-22.58; Art. 224(2)(b) and,
+  for margin lending, 224(2)(c) with 192(3); Art. 285(3)-(4) through the last
+  subparagraph of 224(2); assumptions 1 and 10]. The large-or-illiquid and
+  disputes flags are entered: the engine counts no trades or disputes and
+  keeps no quarters ([RULES.md](RULES.md#margin-period-of-risk)).
 - `N_R`: business days between remargining; 1 when blank.
 - **Eligibility.** A leg whose key is not in the table for its regime is not
-  eligible. Lent, it takes `NonEligibleHaircut` (30%, scaled) [CRE22.54;
-  Art. 224(4)]; received, it is **not recognised**: excluded from C and from the
-  positions. Unrated debt of an institution is treated as CQS 2-3
+  eligible [Art. 196, 197, 198(1)]. Lent, it takes `NonEligibleHaircut` (30%,
+  scaled) [CRE22.54; Art. 224(4); assumption 7]; received, it is **not
+  recognised**: excluded from C and from the positions. Unrated debt of an institution is treated as CQS 2-3
   [CRE22.34(3)(b), 22.49 (unrated bank securities); Art. 197(4), 224(6)].
 - **0% haircut** (declared per netting set): H = Hfx = 0. The engine checks the
   conditions visible in the inputs — repo-style only, cash and eligible central
   government debt, one currency, daily remargining — and takes the others
   (the 0% risk weight of the securities, core market participant,
-  documentation, settlement) as declared [CRE22.60, 22.36-22.37; Art. 227].
+  documentation, settlement) as declared [CRE22.60, 22.36-22.37; Art. 227;
+  assumption 6].
   The 0% risk weight under Chapter 2 [Art. 227(2)(a)] is not derived from the
   CQS: debt of a Member State's central government denominated and funded in
-  its domestic currency takes 0% at any CQS [Art. 114(4)], and the inputs do
-  not show that (my decision, #141).
+  its domestic currency takes 0% at any CQS [Art. 114(4), not registered],
+  and the inputs do not show that (my decision, #141).
 
 ### Exposure value
 
-With an eligible master netting agreement [CRE22.64-22.65; CRR Art. 220(3)]:
+With an eligible master netting agreement [CRE22.64-22.65; CRR Art. 220(3);
+assumptions 10 and 12]:
 
 ```text
 E* = max(0, ΣE_i − ΣC_j + 0.4 · net + 0.6 · gross / √N + Σ_k |E_k^fx| · Hfx)
@@ -155,7 +160,8 @@ N     = issues with E_s ≠ 0 and |E_s| ≥ 0.1 × max_s |E_s|
 E_k^fx = net position (cash and securities) in currency k ≠ settlement currency
 ```
 
-Without one, per transaction [CRE22.46, 22.55; CRR Art. 223]:
+Without one, per transaction [CRE22.46, 22.55; CRR Art. 223(2), (3), (5), (7);
+assumptions 8 and 11]:
 
 ```text
 E*_t = max(0, E · (1 + He) − C · (1 − Hc − Hfx))
@@ -172,11 +178,12 @@ and `SFT_ExposureNetted(100,102,2.04,2.04,1)` check this.
 ### Risk weight and capital
 
 ```text
-RWA = E* × RW          own funds requirement = 8% × RWA        [CRE22.48, RBC20.1; Art. 92(1)(c)]
+RWA = E* × RW          own funds requirement = 8% × RWA        [CRE22.48; RBC20.1, Art. 92(1)(c): not registered]
 ```
 
 Illustrative outputs (D7): the risk-weight table is not checked against a
-registered source.
+registered source. CRE20 and CRR Articles 114 to 122 are not registered: the
+locators below are the prototype's and are not checked.
 
 | Counterparty class | Key | Rule |
 | --- | --- | --- |
@@ -218,16 +225,16 @@ whose parameters, haircut table, risk-weight table and overrides equal it is
 | Code | Value | Source |
 | --- | ---: | --- |
 | `HaircutBaseBD` | 10 | CRE22.49; Art. 224 Table 1 |
-| `HoldingRepoBD` | 5 | CRE22.57; Art. 224(2) |
-| `HoldingCapitalMarketBD` | 10 | CRE22.57; Art. 224(2) |
+| `HoldingRepoBD` | 5 | CRE22.57; Art. 224(2)(b) |
+| `HoldingCapitalMarketBD` | 10 | CRE22.57; Art. 224(2)(c), 192(3) |
 | `HoldingLargeBD` | 20 | CRE22.58; Art. 224(2), 285(3) |
 | `FXHaircut` | 8% | CRE22.52; Art. 224 Table 4 |
 | `NonEligibleHaircut` | 30% | CRE22.54; Art. 224(4) |
 | `NetWeight` / `GrossWeight` | 0.4 / 0.6 | CRE22.64-22.65; Art. 220(3) |
 | `IssueCountThreshold` | 0.1 | CRE22.65; Art. 220(3) |
-| `CapitalRatio` | 8% | RBC20.1; Art. 92(1)(c) |
+| `CapitalRatio` | 8% | RBC20.1; Art. 92(1)(c) (neither registered) |
 | Haircut table | 35 rows | CRE22.49; Art. 224 Tables 1, 3 (10-day column) |
-| Risk-weight table | 34 rows, illustrative | CRE20; Art. 114, 120-122 |
+| Risk-weight table | 34 rows, illustrative | CRE20; Art. 114, 120-122 (not registered) |
 
 The 10-day haircuts of the consolidated CRR (Table 1: 0.5/2/2/4/4 for CQS 1
 sovereign debt, …, 15 for CQS 4 sovereign debt; Table 3: 20/30/0/20) equal
@@ -255,13 +262,13 @@ is refused (#248).
 | --- | --- | --- | --- |
 | Netted exposure value | `SFT_ExposureNetted`, `CORE_Engine.FinishOneNetted` | Art. 220(3) | CRE22.64-22.65 |
 | Net and gross exposure, N | `SFT_NetExposure`, `SFT_GrossExposure`, `SFT_IssueCount` | Art. 220(3) | CRE22.65 |
-| Single-transaction exposure value | `SFT_ExposureSingle`, `CORE_Engine.FinishSingles` | Art. 223(2), (3), (5) | CRE22.46, 22.55 |
+| Single-transaction exposure value | `SFT_ExposureSingle`, `CORE_Engine.FinishSingles` | Art. 223(2), (3), (5), (7) | CRE22.46, 22.55 |
 | Haircut scaling | `SFT_ScaledHaircut`, `CORE_Engine.ApplyHaircut` | Art. 226 | CRE22.59 |
-| Holding period | `SFT_HoldingPeriod`, `CORE_Engine.HoldingFor` | Art. 224(2), 285(3)-(4) | CRE22.57-22.58 |
-| Haircut key and eligibility | `CORE_Engine.FindHaircut` | Art. 197, 224(1), (4)-(6) | CRE22.49, 22.54 |
+| Holding period | `SFT_HoldingPeriod`, `CORE_Engine.HoldingFor` | Art. 192(3), 224(2), 285(3)-(4) | CRE22.57-22.58 |
+| Haircut key and eligibility | `CORE_Engine.FindHaircut` | Art. 196, 197, 198(1), 224(1), (4)-(6) | CRE22.45, 22.49, 22.54 |
 | 0% haircut | `CORE_Engine.CheckZeroHaircut` | Art. 227 | CRE22.60, 22.36-22.37 |
-| Risk weight (illustrative) | `CORE_Engine.FindRiskWeight` | Art. 114, 120-122 | CRE20.7, 20.18-20.21 |
-| Own funds requirement | `SFT_CapitalRequirement` | Art. 92(1)(c) | CRE22.48, RBC20.1 |
+| Risk weight (illustrative) | `CORE_Engine.FindRiskWeight` | Art. 114, 120-122 (not registered) | CRE20.7, 20.18-20.21 (not registered) |
+| Own funds requirement | `SFT_CapitalRequirement` | Art. 92(1)(c) (not registered) | CRE22.48; RBC20.1 (not registered) |
 | Run class | `CORE_Engine.ClassifyRun` | — | — |
 
 <a id="assumptions-and-open-points"></a>
@@ -282,6 +289,66 @@ is refused (#248).
    independent Python implementation of this document
    (`tests/derivations/sft_reference.py`), not by published worked examples —
    the Basel Committee publishes none for CRE22 netting.
+
+Assumptions 6 to 12 were decided by me on 2026-12-01 (#173), when the rules
+were compared with the registered CRR ([RULES.md](RULES.md#differences-found),
+DIFF-02 to DIFF-07 and DIFF-14). None changes a calculation; page numbers are
+those printed on the consolidated CRR.
+
+6. **0% adjustment, stricter than the CRR** (DIFF-04). The engine requires
+   daily remargining (`N_R` = 1) and one currency across the whole netting
+   set. Art. 227(2)(b) and (c), p. 322, apply per transaction, and (c) also
+   accepts a maturity of no more than one day instead of daily
+   marking-to-market or re-margining. A netting set the CRR would allow at
+   0% can be INVALID; none takes 0% where the CRR refuses it. Conservative.
+7. **Non-eligible securities lent under margin lending** (DIFF-05).
+   Art. 224(4), p. 321, gives non-eligible securities lent or sold under
+   repurchase transactions or securities lending or borrowing transactions
+   the adjustment of non-main-index listed equities (30% at 10 days); it
+   names none for other transactions. The engine applies the same 30% to a
+   non-eligible leg lent under `MARGINLEND`, rather than none. Conservative.
+8. **Value weighting on the lent side** (DIFF-06). Art. 223(7), p. 318,
+   defines `H = Σ a_i H_i` for collateral of several eligible items. The
+   engine also weights the legs lent of a transaction (`He`) and the
+   currency adjustment `Hfx` by value, so that `E(1 + He) = Σ V_i (1 + H_i)`
+   and `C(1 − Hc − Hfx) = Σ V_j (1 − H_j − Hfx_j)`: each leg takes its own
+   adjustment in full, as CRE22.55 does for collateral.
+9. **Scaling from the 10-day column** (DIFF-03). The code scales the 10-day
+   adjustment, `H = H10 × sqrt((N_R + T_M − 1) / 10)` (CRE22.59). Art. 226,
+   p. 321, scales the adjustment of the table column for `T_M` by
+   `sqrt((N_R + T_M − 1) / T_M)`. The two are equal up to the rounding of
+   the printed 5- and 20-day columns of Tables 1, 3 and 4, p. 318 to p. 320:
+   at most 0.000447 percentage points
+   ([PARAMETER_CHECK.md](PARAMETER_CHECK.md#derived-columns)). For a `T_M`
+   with no column (40 after doubling, an override such as 15) the code
+   extends the formula. The test fixtures compare with the computed value
+   and state that tolerance where a reference value is read from the printed
+   columns ([#174](https://github.com/danielep71/K-SFTs/issues/174)).
+10. **One holding period and one position per issue** (DIFF-02). Art. 220(5),
+    p. 312, defines a group of securities as also subject to the same
+    liquidation periods: under the CRR, an issue held under repo-style (5 BD)
+    and margin lending (10 BD) transactions forms two groups, each with its
+    own adjustment and each counted in N. The engine keeps one holding period
+    per netting set with an eligible master netting agreement (assumption 1)
+    and one position per Issue ID; the issue date and the terms and
+    conditions of Art. 220(5) are not inputs, and the Issue ID is taken as
+    entered. The effect is not one-sided: the longer period raises the
+    adjustment of the repo-style legs, while one position per issue can
+    offset legs that the CRR puts in two groups.
+11. **No maturity mismatch: a scope limit** (DIFF-07). Art. 223(5), p. 317 to
+    p. 318, subtracts `C_VAM`, `C_VA` adjusted for maturity mismatch under
+    Section 5 of Chapter 4, which is not registered; the engine subtracts
+    `C_VA`. The supported E\* equals the CRR's only where no collateral has a
+    residual maturity shorter than that of the exposure. The workbook does
+    not detect a mismatch: a netting set with one is outside the supported
+    scope ([SUPPORT_MATRIX.md](SUPPORT_MATRIX.md#outputs)).
+12. **Sums over every issue** (DIFF-14). Art. 220(3), p. 311 to p. 312,
+    writes the sums of E_net and E_gross from `l = 1` to N, where N leaves
+    out the groups below one tenth of the largest, while `l` *"denotes all
+    distinct groups"*. The engine sums over every issue, as CRE22.65 does
+    (`Σ_s`), and applies the one-tenth threshold to the count N only. An
+    issue left out of N, always below one tenth of the largest position,
+    still counts in net and gross.
 
 <a id="sources"></a>
 
