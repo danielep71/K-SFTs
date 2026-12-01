@@ -4,7 +4,9 @@ name: CodeQL
 # GitHub Actions workflows, in a configuration that can be read from the
 # commit (replacing GitHub's default setup, which is switched off in the
 # settings so that no scan runs twice). The VBA is not analysed; the static
-# gates and Excel runs check it. Not a required check.
+# gates and Excel runs check it. Not a required check. Pull requests are
+# analysed read-only, without upload; only pushes, the weekly run and manual
+# runs upload results to code scanning.
 
 on:
   pull_request:
@@ -30,8 +32,57 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A pull request is analysed read-only: nothing is uploaded to code
+  # scanning, and the SARIF is kept as an artifact for 30 days.
+  analyze-pr:
+    name: Analyze pull request (${{ matrix.language }})
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language:
+          - actions
+          - javascript-typescript
+          - python
+
+    steps:
+      - name: Check out the commit under analysis
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+
+      - name: Analyze without upload
+        uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          category: /language:${{ matrix.language }}
+          upload: never
+          output: sarif-results
+
+      - name: Retain the SARIF
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: codeql-sarif-${{ matrix.language }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: sarif-results/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # Pushes to the integration branches, the weekly run and manual runs upload
+  # their results to code scanning.
   analyze:
     name: Analyze (${{ matrix.language }})
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

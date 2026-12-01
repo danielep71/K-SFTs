@@ -51,7 +51,20 @@ jobs:
           from pathlib import Path
           from urllib.request import Request, urlopen
 
+          def cell(text):
+              # A title is data: keep it inside one Markdown table cell.
+              text = str(text).replace("\\", "\\\\").replace("|", "\\|")
+              return " ".join(text.splitlines())
+
+          def summary(removed):
+              if not removed:
+                  return "No pull request had a milestone.\n"
+              rows = [f"| #{number} | {cell(title)} |" for number, title in removed]
+              return "\n".join(["| Pull request | Removed milestone |", "| --- | --- |", *rows]) + "\n"
+
           def reconcile(request, repository, event):
+              removed = []
+
               def clear(number):
                   # Verify the live object before mutating the issues endpoint.
                   item = request("GET", f"/repos/{repository}/issues/{number}")
@@ -61,11 +74,16 @@ jobs:
                       result = request("PATCH", f"/repos/{repository}/issues/{number}", {"milestone": None})
                       if result.get("milestone") is not None:
                           raise ValueError(f"PR #{number} still has a milestone")
+                      # Read the pull request back: the PATCH response alone is not the state.
+                      after = request("GET", f"/repos/{repository}/issues/{number}")
+                      if after.get("milestone") is not None:
+                          raise ValueError(f"PR #{number} still has a milestone after the read-back")
+                      removed.append((number, item["milestone"].get("title", "")))
                       print(f"Removed milestone from PR #{number}")
 
               if "pull_request" in event:
                   clear(int(event["number"]))
-                  return
+                  return removed
               # Traverse the full unfiltered PR collection so mutations cannot
               # shift pagination. This includes closed and merged PRs and bots.
               for page in range(1, 101):
@@ -77,7 +95,7 @@ jobs:
                           clear(int(item["number"]))
                   if len(items) < 100:
                       print("PR milestone reconciliation complete")
-                      return
+                      return removed
               raise ValueError("PR pagination exceeded 100 pages")
 
           def main():
@@ -96,7 +114,10 @@ jobs:
                   with urlopen(req, timeout=30) as response:
                       return json.load(response)
 
-              reconcile(request, repository, event)
+              removed = reconcile(request, repository, event)
+              if os.environ.get("GITHUB_STEP_SUMMARY"):
+                  with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
+                      handle.write(summary(removed))
 
           if __name__ == "__main__":
               main()

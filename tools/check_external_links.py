@@ -126,7 +126,11 @@ def follow(url: str, fetch: Fetcher, clock: Callable[[], float]) -> tuple[Reply,
         reply = fetch(current, remaining)
         if reply.status is None or not 300 <= reply.status < 400 or not reply.location:
             return reply, current
-        current = urldefrag(urljoin(current, reply.location)).url
+        target = urldefrag(urljoin(current, reply.location)).url
+        if urlsplit(target).scheme.lower() != "https":
+            # Never follow a redirect away from HTTPS: it is a broken link.
+            return Reply(reply.status, reason=f"redirect to a non-HTTPS URL: {target}"), current
+        current = target
     return Reply(None, reason=f"more than {MAX_REDIRECTS} redirects"), current
 
 
