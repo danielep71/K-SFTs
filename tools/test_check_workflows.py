@@ -299,6 +299,12 @@ class WorkflowInvariantTests(unittest.TestCase):
         self.repo.dependabot["updates"][0]["milestone"] = 4
         self.assertFinding("`github-actions` sets a milestone")
 
+    def test_dependabot_cooldown(self) -> None:
+        del self.repo.dependabot["updates"][0]["cooldown"]
+        self.assertFinding("`github-actions` must set cooldown.default-days to 14")
+        self.repo.dependabot["updates"][1]["cooldown"] = {"default-days": 7}
+        self.assertFinding("`pip` must set cooldown.default-days to 14")
+
     def test_dependabot_priorities(self) -> None:
         self.repo.dependabot["updates"][1]["labels"].append("P2")
         self.assertFinding("`pip` has priorities ['P2', 'P3']")

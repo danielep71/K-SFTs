@@ -179,6 +179,9 @@ to v1.0.0.
 - `.gitignore` also excludes keystores (`*.jks`, `*.keystore`, `*.kdbx`)
   and private SSH keys by their default names (`id_rsa*`, `id_ed25519*`);
   public halves (`*.pub`) stay trackable (#320).
+- GitHub Actions version updates wait the same 14-day cooldown as the
+  Python tools, and `workflow-invariants` requires
+  `cooldown.default-days: 14` on every Dependabot update (#318).
 
 ### Fixed
 
