@@ -58,6 +58,8 @@ LINK_CHECK_FILE = "link-check.yml"
 LINK_CHECK_EVENTS = {"schedule", "workflow_dispatch"}
 READ_ONLY: tuple[dict[str, str], ...] = ({}, {"contents": "read"})
 
+# Days a version must be public before Dependabot proposes it, for every update.
+COOLDOWN_DAYS = 14
 # Ecosystems whose versions are pinned here, and where Dependabot must look.
 PINNED_ECOSYSTEMS = {"github-actions": "/", "pip": "/tools"}
 PRIORITY = re.compile(r"^P\d$")
@@ -316,6 +318,10 @@ def dependabot_findings(config: Any) -> list[str]:
         ecosystem = update.get("package-ecosystem")
         if "milestone" in update:
             findings.append(f"{DEPENDABOT}: `{ecosystem}` sets a milestone")
+        cooldown = update.get("cooldown")
+        if not isinstance(cooldown, Mapping) or cooldown.get("default-days") != COOLDOWN_DAYS:
+            findings.append(f"{DEPENDABOT}: `{ecosystem}` must set cooldown.default-days "
+                            f"to {COOLDOWN_DAYS}")
         priorities = sorted(str(label) for label in update.get("labels") or []
                             if PRIORITY.match(str(label)))
         if priorities != ["P3"]:
