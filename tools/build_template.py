@@ -240,7 +240,7 @@ README = [
      "(WHAT-IF). TestCatalogue compares Results with independently derived values; FormulaTest unit-tests "
      "the SFT_* functions."),
     ("7. Regime", "CRR is the only supported regime: a BCBS value on Params, on a netting set or in a table "
-     "row is refused. Basel_vs_CRR lists the differences between CRE22 / CRE20 and the CRR and how the "
+     "row is refused. Basel_vs_CRR lists the differences between CRE22 / CRE20 (CRE20 not registered) and the CRR and how the "
      "workbook treats them."),
     ("Sign and input conventions", None),
     ("Side", "LENT: cash or securities lent, sold under repo or posted as collateral (E). RECEIVED: cash or "
@@ -248,7 +248,7 @@ README = [
      "cash LENT and securities RECEIVED; a repo is securities LENT and cash RECEIVED."),
     ("Transaction type", "REPO, REVREPO, SECLEND, SECBORROW: repo-style transactions, minimum holding period "
      "5 business days; MARGINLEND: other capital-market-driven transaction, 10 [CRE22.56-22.57; CRR Art. "
-     "224(2)]. A netting set with an eligible MNA holding both uses 10 [CRE22.58]; without "
+     "224(2)(b)-(c), 192(3)]. A netting set with an eligible MNA holding both uses 10 [CRE22.58]; without "
      "one, each transaction takes its own."),
     ("Asset type", "CASH; DEBT with issuer SOV / INST / CORP / SEC, issue CQS (blank = unrated) and security "
      "maturity date; EQUITY with listing MAIN (main index), LISTED (recognised exchange) or OTHER; GOLD; "
@@ -259,7 +259,7 @@ README = [
      "form yyyy-mm-dd, for example pasted or imported. Cell rules check typed entries only; the engine checks "
      "every value on Run."),
     ("Eligibility", "A leg other than a fund whose haircut key is not in the haircut table is "
-     "not eligible: lent, it takes NonEligibleHaircut (30%) [CRE22.54; CRR Art. 224(4)]; received, it is not "
+     "not eligible [CRR Art. 196, 197, 198(1)]: lent, it takes NonEligibleHaircut (30%) [CRE22.54; CRR Art. 224(4)]; received, it is not "
      "recognised as collateral. A fund takes the H10 entered on its leg. "
      "Unrated debt of an institution is treated as CQS 2-3 [CRE22.34(3)(b), 22.49; Art. 197(4), 224(6)]."),
     ("Protection", "Every sheet is protected against accidental changes, without a password: only the yellow "
@@ -277,15 +277,15 @@ README = [
      "Art. 224 Table 4]."),
     ("Holding period", "5 BD repo-style, 10 BD margin lending; 20 BD for a netting set with more than 5,000 "
      "transactions at any point in the previous quarter or with illiquid collateral; doubled after more than "
-     "two margin-call disputes; an override can only lengthen it [CRE22.57-22.58; CRR Art. 224(2), "
+     "two margin-call disputes; an override can only lengthen it [CRE22.57-22.58; CRR Art. 192(3), 224(2), "
      "285(3)-(4)]."),
     ("0% haircut", "Declared per netting set; the engine checks the conditions it can see (repo-style only, "
      "cash and eligible central government or central bank debt, one currency, daily remargining) and takes the "
      "rest, including the 0% risk weight of the securities, as declared [CRE22.60, 22.36-22.37; CRR Art. 227]."),
     ("Capital (illustrative)", "RWA = E* x RW of the counterparty; own funds requirement = 8% x RWA "
-     "[CRE22.48, RBC20.1; CRR Art. 92(1)(c)]. Institutions: ECRA by CQS, SCRA grade A / A_ENH / B / C when "
+     "[CRE22.48; RBC20.1 and CRR Art. 92(1)(c), not registered]. Institutions: ECRA by CQS, SCRA grade A / A_ENH / B / C when "
      "unrated, short-term weights when every transaction has an original maturity of 3 months or less "
-     "[CRE20.18-20.21; Art. 120-121]. Illustrative only: the risk-weight table is not checked."),
+     "[CRE20.18-20.21; Art. 120-121, not registered]. Illustrative only: the risk-weight table is not checked."),
     ("Sheets", None),
     ("Params", "Inputs - parameters, haircut table, risk-weight table, FX rates"),
     ("NettingSets", "Inputs - netting sets, counterparties and holding-period drivers"),
@@ -320,7 +320,8 @@ README = [
     ("Refused", "Exposures to CCPs (class QCCP) and the Basel regime (BCBS) make a netting set INVALID; a BCBS "
      "regime on Params or a table row, or a reporting date before 2025-01-01, stops the run."),
     ("Status", "Prototype. Parameter set CRE22-CRR-2026-10-30, from CRE22 (effective 1 January 2023), CRE20 "
-     "and the consolidated CRR of 26.06.2026; only its haircut table is checked (#197). Only E* is supported "
+     "(not registered) and the consolidated CRR of 26.06.2026; its parameters are checked in "
+     "docs/methodology/PARAMETER_CHECK.md (#173). Only E* is supported "
      "(docs/methodology/SUPPORT_MATRIX.md). Expected values come from an independent Python derivation, not "
      "from published worked examples."),
     ("Sample data", "Illustrative counterparties, securities and FX rates. BCBS-MNA and CRR-QCCP show the "
@@ -384,7 +385,7 @@ PARAMS = [
     ("HoldingRepoBD", "Minimum holding period, repo-style transactions (BD)", P["HoldingRepoBD"], "in_int",
      "CRE22.57 / CRR Art. 224(2)"),
     ("HoldingCapitalMarketBD", "Minimum holding period, other capital-market-driven transactions (BD)",
-     P["HoldingCapitalMarketBD"], "in_int", "CRE22.57 / CRR Art. 224(2)"),
+     P["HoldingCapitalMarketBD"], "in_int", "CRE22.57 / CRR Art. 224(2)(c), 192(3)"),
     ("HoldingLargeBD", "Holding period, >5,000 transactions or illiquid collateral (BD)", P["HoldingLargeBD"],
      "in_int", "CRE22.58 / CRR Art. 224(2), 285(3)"),
     ("FXHaircut", "Currency-mismatch haircut Hfx, 10 BD", P["FXHaircut"], "in_pct", "CRE22.52 / CRR Art. 224 Table 4"),
@@ -397,7 +398,7 @@ PARAMS = [
     ("IssueCountThreshold", "Issues below this share of the largest |E_s| are not counted in N",
      P["IssueCountThreshold"], "in_num_c", "CRE22.65 / CRR Art. 220(3)"),
     ("CapitalRatio", "Own funds requirement per unit of RWA", P["CapitalRatio"], "in_pct",
-     "RBC20.1 / CRR Art. 92(1)(c)"),
+     "RBC20.1 / CRR Art. 92(1)(c) (not registered; illustrative)"),
 ]
 PARAM_RULES: dict[str, tuple[str, str, dict[str, Any], tuple[str, str]]] = {
     "AsOfDate": ("Reporting date", "Date the exposures are calculated for. Residual maturities of debt "
@@ -422,7 +423,7 @@ PARAM_RULES: dict[str, tuple[str, str, dict[str, Any], tuple[str, str]]] = {
                        "value: 5.")),
     "HoldingCapitalMarketBD": ("Minimum holding, capital market", "Minimum holding period of other "
                                "capital-market-driven transactions, in business days. Regulatory value 10 "
-                               "(CRE22.57; CRR Art. 224(2)).", DAYS,
+                               "(CRE22.57; CRR Art. 224(2)(c), 192(3)).", DAYS,
                                ("Invalid holding period", "Enter a whole number of business days from 1 to 250. "
                                 "Regulatory value: 10.")),
     "HoldingLargeBD": ("Holding period, large set", "Holding period of a netting set with more than 5,000 "
@@ -446,7 +447,7 @@ PARAM_RULES: dict[str, tuple[str, str, dict[str, Any], tuple[str, str]]] = {
                             "|E_s| are not counted in N. Regulatory value 0.1 (CRE22.65; CRR Art. 220(3)).",
                             SHARE, ("Invalid threshold", "Enter a number from 0 to 1. Regulatory value: 0.1.")),
     "CapitalRatio": ("Capital ratio", "Own funds requirement per unit of risk-weighted exposure amount. "
-                     "Regulatory value 8% (RBC20.1; CRR Art. 92(1)(c)).", SHARE,
+                     "Regulatory value 8% (RBC20.1; CRR Art. 92(1)(c); not registered, illustrative).", SHARE,
                      ("Invalid capital ratio", "Enter a percentage from 0% to 100%. Regulatory value: 8%.")),
 }
 prm = wb.add_worksheet("Params")
@@ -519,7 +520,7 @@ prm.write(r, 3, "Keys not in this table are not eligible. To add a key, right-cl
 
 r += 2
 prm.set_row(r, 26.1)
-prm.write(r, 2, "Risk weights (illustrative) - CRE20 / CRR Art. 114, 120-122", F["section"])
+prm.write(r, 2, "Risk weights (illustrative) - CRE20 / CRR Art. 114, 120-122 (not registered)", F["section"])
 r += 1
 prm.set_row(r, 30)
 for c, h in enumerate(["RW_Key", "Exposure class", "Grade", "Risk weight", "Regimes", "Reference"]):
@@ -540,7 +541,7 @@ validate(prm, keys, "Risk-weight key", "Key the engine builds from the counterpa
          "grade or short-term status, e.g. INST_CQS2. Listed once.", unique(keys),
          ("Duplicate key", "This key is already in the table. Enter it once."))
 validate(prm, f"F{first + 1}:F{r}", "Risk weight", "Illustrative risk weight of the counterparty, from 0% to "
-         "1250% (CRE20; CRR Art. 114, 120-122).",
+         "1250% (CRE20; CRR Art. 114, 120-122; not registered).",
          {"validate": "decimal", "criteria": "between", "minimum": 0, "maximum": 12.5},
          ("Invalid risk weight", "Enter a percentage from 0% to 1250%."))
 validate(prm, f"G{first + 1}:G{r}", "Regimes", "Regimes in which the row applies: BOTH or CRR. A row limited "
@@ -647,13 +648,13 @@ validate(ns, rng(5), "Settlement currency", "Currency the netting set settles in
          "the Params FX table.", ccy3(f"F{top}"),
          ("Invalid currency", "Enter a three-letter code from the FX table, or leave blank."))
 validate(ns, rng(6), "Counterparty class", "SOV = sovereign, INST = institution, CORP = corporate. Selects "
-         "the illustrative risk weight (CRE20; CRR Art. 114, 120-122). QCCP is refused: CCPs are out of scope.",
+         "the illustrative risk weight (CRE20; CRR Art. 114, 120-122; not registered). QCCP is refused: CCPs are out of scope.",
          {"validate": "list", "source": ["SOV", "INST", "CORP"]},
          ("Invalid class", "Choose SOV, INST or CORP."))
 validate(ns, rng(7), "Counterparty CQS", "Credit quality step 1 to 6 of the counterparty; blank = unrated.",
          CQS, ("Invalid CQS", "Choose a whole number from 1 to 6, or leave blank."))
 validate(ns, rng(8), "SCRA grade", "Unrated institutions only: A, A_ENH (grade A with CET1 >= 14% and leverage "
-         "ratio >= 5%), B or C (CRE20.18-20.21; CRR Art. 120-121).",
+         "ratio >= 5%), B or C (CRE20.18-20.21; CRR Art. 120-121; not registered).",
          {"validate": "list", "source": ["A", "A_ENH", "B", "C"]},
          ("Invalid grade", "Choose A, A_ENH, B or C, or leave blank."))
 validate(ns, rng(9), "Remargin frequency N_R", "Business days between remargining; blank = 1, daily. Scales "
@@ -1015,11 +1016,12 @@ ft.freeze_panes(6, 0)
 bc = wb.add_worksheet("Basel_vs_CRR")
 bc.set_tab_color(TAB_DOC)
 banner(bc, "Basel vs CRR", 7)
-for c, w in enumerate([22, 46, 46, 14, 46, 26]):
+BVC_WIDTHS = [22, 46, 46, 30, 46, 26]
+for c, w in enumerate(BVC_WIDTHS):
     bc.set_column(2 + c, 2 + c, w)
-bc.write(2, 2, "Basel CRE22 (effective 1 January 2023), CRE20 and CRE54 against the consolidated CRR of "
-         "26.06.2026. Checked against the registered copies (#197): CRE22, CRE54, CRE56 and CRR Art. 192-227 "
-         "only.", F["note"])
+bc.merge_range(2, 2, 2, 7, "Basel CRE22 (effective 1 January 2023), CRE20 and CRE54 against the consolidated CRR of "
+         "26.06.2026. Checked against the registered copies (#197, #173): CRE22, CRE54, CRE56 and CRR Art. 192-227 "
+         "and 285 only; CRE20 and CRR Art. 92, 114-122, 271 and 306 are not registered.", F["note_wrap"])
 bc.set_row(2, 30)
 bc.set_row(4, 33.95)
 for c, h in enumerate(["Topic", "BCBS (Basel framework)", "EU CRR", "Same in both?", "Workbook treatment",
@@ -1029,53 +1031,62 @@ BVC = [
     ("Exposure method", "Comprehensive approach with supervisory haircuts; VaR models and IMM as alternatives; "
      "SA-CCR does not apply to SFTs.", "Financial collateral comprehensive method with supervisory volatility "
      "adjustments (Art. 223(6); Art. 225, own estimates, is deleted); VaR and IMM as alternatives.", "Yes",
-     "Supervisory haircuts only.", "CRE22.40-22.65, CRE51.8; CRR Art. 220-227, 271(1)"),
+     "Supervisory haircuts only.", "CRE22.40-22.65, CRE51.8; CRR Art. 220-227 (Art. 271(1) not registered)"),
     ("Haircut table", "10-day haircuts by rating, residual maturity and issuer (sovereign, other, "
      "securitisation).", "Art. 224 Table 1 with 20-, 10- and 5-day columns; the 10-day column equals CRE22.49 "
-     "since CRR3.", "Yes", "One H10 table on Params, scaled by the holding period.", "CRE22.49; Art. 224 Table 1"),
+     "since CRR3. The 20- and 5-day columns are the 10-day values times sqrt(2) and sqrt(1/2), rounded to "
+     "three decimals.", "Yes", "One H10 table on Params, scaled by the holding period.", "CRE22.49; Art. 224 Table 1"),
     ("Equities and gold", "Main index 20%, other listed 30%, gold 20%.", "Table 3: main index 20%, other "
      "listed 30%, gold 20% (10-day).", "Yes", "Rows EQUITY_MAIN, EQUITY_LISTED, GOLD.",
-     "CRE22.49; Art. 224 Table 3"),
+     "CRE22.45, 22.49; Art. 197(1)(f)-(g), 198(1)(a), 224 Table 3"),
     ("Currency mismatch", "Hfx 8% at 10 days.", "Table 4: 8% at 10 days.", "Yes", "FXHaircut, scaled; "
      "netting uses the settlement currency of the agreement.", "CRE22.52, 22.65; Art. 220(3), 224 Table 4"),
     ("Holding periods", "5 BD repo-style, 10 BD other capital market, 20 BD secured lending; 10 BD when a "
      "netting set mixes repo-style and other capital market transactions.", "5, 10 and 20 BD; aligned with "
      "the margin period of risk of Art. 285(2)-(4) for large or illiquid netting sets.", "Yes, except the "
      "mixed rule", "The longer minimum (10) for a mixed netting set with an eligible MNA; "
-     "without one, each transaction takes its own. Secured lending out of scope.", "CRE22.57-22.58; Art. 224(2)"),
+     "without one, each transaction takes its own. Secured lending out of scope.", "CRE22.57-22.58; Art. 192(3), 224(2)"),
     ("20-day holding period and disputes", "More than 5,000 trades, illiquid collateral; doubled after more "
-     "than two disputes.", "Through Art. 285(3)-(4).", "Yes", "Flags on NettingSets.",
+     "than two disputes.", "Through Art. 224(2) and 285(3)-(4): 20 BD after more than 5,000 trades during a quarter (for the "
+     "following quarter) or with illiquid collateral; at least double after more than two disputes over the "
+     "two preceding quarters lasting longer than the applicable margin period of risk.", "Yes, except the "
+     "period against which disputes are measured", "Flags on NettingSets.",
      "CRE22.58; Art. 224(2), 285(3)-(4)"),
     ("Scaling", "H = H10 x sqrt((N_R + T_M - 1) / 10).", "H = H_M x sqrt((N_R + T_M - 1) / T_M), with H_M "
-     "the T_M column.", "Yes (same figure)", "SFT_ScaledHaircut.", "CRE22.59; Art. 226"),
+     "the T_M column.", "Yes, to the rounding of the printed 5- and 20-day columns (at most 0.000447 percentage points)", "SFT_ScaledHaircut.", "CRE22.59; Art. 226"),
     ("Netting formula", "E* = max(0, sum E - sum C + 0.4 net + 0.6 gross / sqrt(N) + FX), N excluding issues "
-     "below one tenth of the largest.", "Same formula since CRR3; counts groups of the same securities and "
-     "commodity types.", "Yes", "SFT_ExposureNetted; commodities out of scope.", "CRE22.64-22.65; Art. 220(3)"),
+     "below one tenth of the largest.", "Same formula since CRR3; a group of securities also shares its liquidation period, and the sums run "
+     "to N.", "Yes, except the groups by liquidation period and the range of the sums (assumptions 10 and 12 of "
+     "PROTOTYPE.md)", "SFT_ExposureNetted; commodities out of scope.", "CRE22.64-22.65; Art. 220(3), (5)"),
     ("Non-eligible securities lent", "Haircut 30%.", "Haircut of non-main-index listed equities (30%).", "Yes",
      "NonEligibleHaircut; non-eligible collateral received is not recognised.", "CRE22.54; Art. 224(4)"),
     ("Funds", "Highest haircut of any security the fund can invest in, or look-through.", "Weighted average "
-     "of the underlying, or the highest when unknown.", "Yes", "Entered as Fund haircut H10.",
-     "CRE22.49; Art. 224(5)"),
+     "of the underlying, or the highest when unknown.", "Yes", "Entered as Fund haircut H10; the conditions of Art. 198(1)(b) are taken as met.",
+     "CRE22.45, 22.49; Art. 198(1)(b), 224(5)"),
     ("0% haircut", "Repo-style transactions with core market participants meeting the conditions.",
-     "Art. 227 conditions.", "Yes", "Declared per netting set; observable conditions checked.",
+     "Art. 227 conditions.", "No: CRE22.36(8) has no counterpart in Art. 227(2), and Art. 227(3) lists the core "
+     "market participants that CRE22.37 leaves to the national supervisor", "Declared per netting set; "
+     "observable conditions checked, with daily remargining and one currency over the netting set, stricter "
+     "than Art. 227(2)(b)-(c) (assumption 6 of PROTOTYPE.md).",
      "CRE22.60, 22.36-22.37; Art. 227"),
     ("Haircut floors", "Minimum haircut floors for non-centrally cleared SFTs with some counterparties.",
      "Not in the consolidated text.", "No", "Not implemented.", "CRE56"),
     ("Institution risk weights", "ECRA 20/30/50/100/150; short-term 20/20/20/50/150; SCRA 40 (30) / 75 / "
-     "150, short-term 20/50/150; original maturity of 3 months or less.", "Art. 120-121: the same weights "
-     "and original-maturity test.", "Yes", "Illustrative RW_Table; short-term only when every transaction "
-     "qualifies; the SCRA sovereign floor is not applied.", "CRE20.18-20.21; Art. 120-121"),
+     "150, short-term 20/50/150; original maturity of 3 months or less.", "Art. 120-121, not registered.", "Not checked", "Illustrative RW_Table; short-term only when every transaction "
+     "qualifies; the SCRA sovereign floor is not applied.", "CRE20.18-20.21; Art. 120-121 (not registered)"),
     ("Corporate and sovereign risk weights", "Sovereigns 0/20/50/100/150; corporates 20/50/75/100/150, "
-     "unrated 100%.", "Art. 114, 122: the same weights.", "Yes", "Illustrative RW_Table; transitional and "
-     "output-floor treatments not modelled.", "CRE20.7, CRE20 corporates; Art. 114, 122"),
-    ("QCCP", "2% on trade exposures of a clearing member.", "2% under Art. 306(1)(a).", "Yes", "Refused: "
-     "exposures to CCPs are out of scope.", "CRE54.7; Art. 306(1)(a)"),
-    ("Capital requirement", "Total capital at least 8% of RWA.", "Art. 92(1)(c).", "Yes", "CapitalRatio, "
-     "illustrative; buffers and Pillar 2 not included.", "RBC20.1; Art. 92(1)(c)"),
+     "unrated 100%.", "Art. 114, 122, not registered.", "Not checked", "Illustrative RW_Table; transitional and "
+     "output-floor treatments not modelled.", "CRE20.7, CRE20 corporates; Art. 114, 122 (not registered)"),
+    ("QCCP", "2% on trade exposures of a clearing member.", "Art. 306(1)(a), not registered.", "Not checked", "Refused: "
+     "exposures to CCPs are out of scope.", "CRE54.7; Art. 306(1)(a) (not registered)"),
+    ("Capital requirement", "Total capital at least 8% of RWA.", "Art. 92(1)(c), not registered.", "Not checked", "CapitalRatio, "
+     "illustrative; buffers and Pillar 2 not included.", "RBC20.1; Art. 92(1)(c) (not registered)"),
 ]
 r = 5
 for row in BVC:
-    bc.set_row(r, 39.95)
+    # Three lines of 9 points as before; more where a cell needs them (about 1.2 characters per width unit).
+    lines = max(-(-len(v) // int(w * 1.2)) for v, w in zip(row, BVC_WIDTHS, strict=True))
+    bc.set_row(r, max(39.95, 12.5 * lines + 2.45))
     for c, v in enumerate(row):
         bc.write(r, 2 + c, v, F["rd_k"] if c == 0 else F["rd_v_c"] if c == 3 else F["rd_v"])
     r += 1

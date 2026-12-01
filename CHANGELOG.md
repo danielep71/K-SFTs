@@ -233,9 +233,13 @@ to v1.0.0.
   matrix states the conditions the user enters, and the methodology
   documents cite Articles 192(3), 196 and 198 and mark unregistered
   sources. The same
-  citation corrections in the VBA `REFERENCE` sections and the template are
-  listed in `docs/methodology/RULES.md` for a separate issue. The code and
-  the template are unchanged.
+  citations are corrected in the `REFERENCE` comments of `CORE_Engine`,
+  `CORE_Config` and `SFT_Formulas` and in the template (its README,
+  Params and Basel_vs_CRR sheets and the input messages of the cells
+  concerned, from `tools/build_template.py` and
+  `tests/derivations/prototype/regulatory-tables.json`); the list is in
+  `docs/methodology/RULES.md`. No calculation changed: the VBA differs by
+  comments only and the template's formulas and values are unchanged.
 
 ### Fixed
 

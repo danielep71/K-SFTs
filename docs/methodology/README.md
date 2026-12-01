@@ -27,9 +27,9 @@ SA-CCR content applies here.
 > decided the others without changing a calculation: each is kept as an
 > assumption or a scope limit of [PROTOTYPE.md](PROTOTYPE.md) and
 > [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md), and the citations of these
-> documents are corrected. Only the same citation corrections in the VBA
-> `REFERENCE` sections and the template remain open, listed in
-> [RULES.md](RULES.md#citation-corrections-left) for a separate issue.
+> documents are corrected, and the same corrections were made the same day
+> in the VBA `REFERENCE` comments and in the template, listed in
+> [RULES.md](RULES.md#citation-corrections); none remains open.
 
 <a id="regulatory-basis"></a>
 

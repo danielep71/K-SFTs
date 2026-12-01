@@ -358,7 +358,7 @@
    "CQS1",
    0,
    "BOTH",
-   "CRE20.7 / CRR Art. 114(2)"
+   "CRE20.7 / CRR Art. 114(2) (not registered)"
   ],
   [
    "SOV_CQS2",
@@ -366,7 +366,7 @@
    "CQS2",
    0.2,
    "BOTH",
-   "CRE20.7 / CRR Art. 114(2)"
+   "CRE20.7 / CRR Art. 114(2) (not registered)"
   ],
   [
    "SOV_CQS3",
@@ -374,7 +374,7 @@
    "CQS3",
    0.5,
    "BOTH",
-   "CRE20.7 / CRR Art. 114(2)"
+   "CRE20.7 / CRR Art. 114(2) (not registered)"
   ],
   [
    "SOV_CQS4",
@@ -382,7 +382,7 @@
    "CQS4",
    1,
    "BOTH",
-   "CRE20.7 / CRR Art. 114(2)"
+   "CRE20.7 / CRR Art. 114(2) (not registered)"
   ],
   [
    "SOV_CQS5",
@@ -390,7 +390,7 @@
    "CQS5",
    1,
    "BOTH",
-   "CRE20.7 / CRR Art. 114(2)"
+   "CRE20.7 / CRR Art. 114(2) (not registered)"
   ],
   [
    "SOV_CQS6",
@@ -398,7 +398,7 @@
    "CQS6",
    1.5,
    "BOTH",
-   "CRE20.7 / CRR Art. 114(2)"
+   "CRE20.7 / CRR Art. 114(2) (not registered)"
   ],
   [
    "SOV_UNRATED",
@@ -406,7 +406,7 @@
    "UNRATED",
    1.0,
    "BOTH",
-   "CRE20.7 / CRR Art. 114(2)"
+   "CRE20.7 / CRR Art. 114(2) (not registered)"
   ],
   [
    "INST_CQS1",
@@ -414,7 +414,7 @@
    "CQS1",
    0.2,
    "BOTH",
-   "CRE20.18 / CRR Art. 120(1)"
+   "CRE20.18 / CRR Art. 120(1) (not registered)"
   ],
   [
    "INST_CQS2",
@@ -422,7 +422,7 @@
    "CQS2",
    0.3,
    "BOTH",
-   "CRE20.18 / CRR Art. 120(1)"
+   "CRE20.18 / CRR Art. 120(1) (not registered)"
   ],
   [
    "INST_CQS3",
@@ -430,7 +430,7 @@
    "CQS3",
    0.5,
    "BOTH",
-   "CRE20.18 / CRR Art. 120(1)"
+   "CRE20.18 / CRR Art. 120(1) (not registered)"
   ],
   [
    "INST_CQS4",
@@ -438,7 +438,7 @@
    "CQS4",
    1,
    "BOTH",
-   "CRE20.18 / CRR Art. 120(1)"
+   "CRE20.18 / CRR Art. 120(1) (not registered)"
   ],
   [
    "INST_CQS5",
@@ -446,7 +446,7 @@
    "CQS5",
    1,
    "BOTH",
-   "CRE20.18 / CRR Art. 120(1)"
+   "CRE20.18 / CRR Art. 120(1) (not registered)"
   ],
   [
    "INST_CQS6",
@@ -454,7 +454,7 @@
    "CQS6",
    1.5,
    "BOTH",
-   "CRE20.18 / CRR Art. 120(1)"
+   "CRE20.18 / CRR Art. 120(1) (not registered)"
   ],
   [
    "INST_ST_CQS1",
@@ -462,7 +462,7 @@
    "ST_CQS1",
    0.2,
    "BOTH",
-   "CRE20.18-20.19 / CRR Art. 120(2)"
+   "CRE20.18-20.19 / CRR Art. 120(2) (not registered)"
   ],
   [
    "INST_ST_CQS2",
@@ -470,7 +470,7 @@
    "ST_CQS2",
    0.2,
    "BOTH",
-   "CRE20.18-20.19 / CRR Art. 120(2)"
+   "CRE20.18-20.19 / CRR Art. 120(2) (not registered)"
   ],
   [
    "INST_ST_CQS3",
@@ -478,7 +478,7 @@
    "ST_CQS3",
    0.2,
    "BOTH",
-   "CRE20.18-20.19 / CRR Art. 120(2)"
+   "CRE20.18-20.19 / CRR Art. 120(2) (not registered)"
   ],
   [
    "INST_ST_CQS4",
@@ -486,7 +486,7 @@
    "ST_CQS4",
    0.5,
    "BOTH",
-   "CRE20.18-20.19 / CRR Art. 120(2)"
+   "CRE20.18-20.19 / CRR Art. 120(2) (not registered)"
   ],
   [
    "INST_ST_CQS5",
@@ -494,7 +494,7 @@
    "ST_CQS5",
    0.5,
    "BOTH",
-   "CRE20.18-20.19 / CRR Art. 120(2)"
+   "CRE20.18-20.19 / CRR Art. 120(2) (not registered)"
   ],
   [
    "INST_ST_CQS6",
@@ -502,7 +502,7 @@
    "ST_CQS6",
    1.5,
    "BOTH",
-   "CRE20.18-20.19 / CRR Art. 120(2)"
+   "CRE20.18-20.19 / CRR Art. 120(2) (not registered)"
   ],
   [
    "INST_SCRA_A",
@@ -510,7 +510,7 @@
    "SCRA_A",
    0.4,
    "BOTH",
-   "CRE20.21 / CRR Art. 121(3)"
+   "CRE20.21 / CRR Art. 121(3) (not registered)"
   ],
   [
    "INST_SCRA_A_ENH",
@@ -518,7 +518,7 @@
    "SCRA_A_ENH",
    0.3,
    "BOTH",
-   "CRE20.21 / CRR Art. 121(3)"
+   "CRE20.21 / CRR Art. 121(3) (not registered)"
   ],
   [
    "INST_SCRA_B",
@@ -526,7 +526,7 @@
    "SCRA_B",
    0.75,
    "BOTH",
-   "CRE20.21 / CRR Art. 121(3)"
+   "CRE20.21 / CRR Art. 121(3) (not registered)"
   ],
   [
    "INST_SCRA_C",
@@ -534,7 +534,7 @@
    "SCRA_C",
    1.5,
    "BOTH",
-   "CRE20.21 / CRR Art. 121(3)"
+   "CRE20.21 / CRR Art. 121(3) (not registered)"
   ],
   [
    "INST_ST_SCRA_A",
@@ -542,7 +542,7 @@
    "ST_SCRA_A",
    0.2,
    "BOTH",
-   "CRE20.21 / CRR Art. 121(3)"
+   "CRE20.21 / CRR Art. 121(3) (not registered)"
   ],
   [
    "INST_ST_SCRA_A_ENH",
@@ -550,7 +550,7 @@
    "ST_SCRA_A_ENH",
    0.2,
    "BOTH",
-   "CRE20.21 / CRR Art. 121(3)"
+   "CRE20.21 / CRR Art. 121(3) (not registered)"
   ],
   [
    "INST_ST_SCRA_B",
@@ -558,7 +558,7 @@
    "ST_SCRA_B",
    0.5,
    "BOTH",
-   "CRE20.21 / CRR Art. 121(3)"
+   "CRE20.21 / CRR Art. 121(3) (not registered)"
   ],
   [
    "INST_ST_SCRA_C",
@@ -566,7 +566,7 @@
    "ST_SCRA_C",
    1.5,
    "BOTH",
-   "CRE20.21 / CRR Art. 121(3)"
+   "CRE20.21 / CRR Art. 121(3) (not registered)"
   ],
   [
    "CORP_CQS1",
@@ -574,7 +574,7 @@
    "CQS1",
    0.2,
    "BOTH",
-   "CRE20 corporates / CRR Art. 122(1)"
+   "CRE20 corporates / CRR Art. 122(1) (not registered)"
   ],
   [
    "CORP_CQS2",
@@ -582,7 +582,7 @@
    "CQS2",
    0.5,
    "BOTH",
-   "CRE20 corporates / CRR Art. 122(1)"
+   "CRE20 corporates / CRR Art. 122(1) (not registered)"
   ],
   [
    "CORP_CQS3",
@@ -590,7 +590,7 @@
    "CQS3",
    0.75,
    "BOTH",
-   "CRE20 corporates / CRR Art. 122(1)"
+   "CRE20 corporates / CRR Art. 122(1) (not registered)"
   ],
   [
    "CORP_CQS4",
@@ -598,7 +598,7 @@
    "CQS4",
    1,
    "BOTH",
-   "CRE20 corporates / CRR Art. 122(1)"
+   "CRE20 corporates / CRR Art. 122(1) (not registered)"
   ],
   [
    "CORP_CQS5",
@@ -606,7 +606,7 @@
    "CQS5",
    1.5,
    "BOTH",
-   "CRE20 corporates / CRR Art. 122(1)"
+   "CRE20 corporates / CRR Art. 122(1) (not registered)"
   ],
   [
    "CORP_CQS6",
@@ -614,7 +614,7 @@
    "CQS6",
    1.5,
    "BOTH",
-   "CRE20 corporates / CRR Art. 122(1)"
+   "CRE20 corporates / CRR Art. 122(1) (not registered)"
   ],
   [
    "CORP_UNRATED",
@@ -622,7 +622,7 @@
    "UNRATED",
    1.0,
    "BOTH",
-   "CRE20 corporates / CRR Art. 122(2)"
+   "CRE20 corporates / CRR Art. 122(2) (not registered)"
   ]
  ]
 }
