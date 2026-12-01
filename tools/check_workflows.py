@@ -53,6 +53,12 @@ MILESTONES_IF = ("github.event_name == 'pull_request_target' || "
                  "github.event_name == 'schedule' || " + DEFAULT_BRANCH_REF)
 SCRIPT = re.compile(r"<<'PY'\n(.*)\nPY\s*$", re.S)
 
+# CodeQL: pull requests are analysed read-only without upload; only the other
+# events upload to code scanning.
+CODEQL_FILE = "codeql.yml"
+CODEQL_JOBS = {"analyze-pr": "github.event_name == 'pull_request'",
+               "analyze": "github.event_name != 'pull_request'"}
+
 # The external link check depends on other sites: never on pull requests, read-only.
 LINK_CHECK_FILE = "link-check.yml"
 LINK_CHECK_EVENTS = {"schedule", "workflow_dispatch"}
@@ -277,6 +283,29 @@ def milestone_findings(workflows: Mapping[str, Workflow]) -> list[str]:
     return findings
 
 
+def codeql_findings(workflows: Mapping[str, Workflow]) -> list[str]:
+    workflow = workflows.get(CODEQL_FILE)
+    if workflow is None:
+        return [f"{CODEQL_FILE}: not found"]
+    findings = []
+    all_jobs = dict(jobs(workflow))
+    if sorted(all_jobs) != sorted(CODEQL_JOBS):
+        findings.append(f"{CODEQL_FILE}: jobs must be exactly {sorted(CODEQL_JOBS)}, "
+                        f"not {sorted(all_jobs)}")
+    for job_id, condition in CODEQL_JOBS.items():
+        job = all_jobs.get(job_id)
+        if job is not None and squash(job.get("if", "")) != condition:
+            findings.append(f"{CODEQL_FILE}: {job_id}'s condition must be: {condition}")
+    pr_job = all_jobs.get("analyze-pr") or {}
+    if writes(pr_job.get("permissions")):
+        findings.append(f"{CODEQL_FILE}: analyze-pr must not hold a write permission")
+    analyze = [step for step in pr_job.get("steps") or []
+               if isinstance(step, Mapping) and "codeql-action/analyze@" in str(step.get("uses", ""))]
+    if len(analyze) != 1 or (analyze[0].get("with") or {}).get("upload") != "never":
+        findings.append(f"{CODEQL_FILE}: analyze-pr must analyse once with `upload: never`")
+    return findings
+
+
 def link_check_findings(workflows: Mapping[str, Workflow]) -> list[str]:
     workflow = workflows.get(LINK_CHECK_FILE)
     if workflow is None:
@@ -328,7 +357,7 @@ def findings_for(workflows: Mapping[str, Workflow], dependabot: Any, governance:
         findings += action_findings(name, workflow) + permission_findings(name, workflow)
     findings += integrity_findings(workflows, governance, settings)
     findings += labels_sync_findings(workflows) + milestone_findings(workflows)
-    findings += link_check_findings(workflows)
+    findings += link_check_findings(workflows) + codeql_findings(workflows)
     findings += dependabot_findings(dependabot)
     return findings
 

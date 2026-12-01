@@ -283,6 +283,22 @@ class WorkflowInvariantTests(unittest.TestCase):
         self.repo.job("link-check.yml", "external-links")["permissions"]["issues"] = "read"
         self.assertFinding("link-check.yml: job external-links's permissions must be")
 
+    def test_codeql_pr_job_writes(self) -> None:
+        self.repo.job("codeql.yml", "analyze-pr")["permissions"]["security-events"] = "write"
+        self.assertFinding("analyze-pr must not hold a write permission")
+
+    def test_codeql_pr_job_uploads(self) -> None:
+        steps = self.repo.job("codeql.yml", "analyze-pr")["steps"]
+        analyze = next(s for s in steps if "codeql-action/analyze@" in s.get("uses", ""))
+        del analyze["with"]["upload"]
+        self.assertFinding("analyze-pr must analyse once with `upload: never`")
+
+    def test_codeql_conditions(self) -> None:
+        self.repo.job("codeql.yml", "analyze")["if"] = "always()"
+        self.assertFinding("analyze's condition must be: github.event_name != 'pull_request'")
+        del self.repo.workflows["codeql.yml"]["jobs"]["analyze-pr"]
+        self.assertFinding("codeql.yml: jobs must be exactly")
+
     def test_link_check_missing(self) -> None:
         del self.repo.workflows["link-check.yml"]
         self.assertFinding("link-check.yml: not found")

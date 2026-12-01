@@ -176,6 +176,10 @@ to v1.0.0.
   regression gives the same 118 figures, and `tools/lo_regression.py`
   removes the `VBA.` qualifier, which LibreOffice Basic does not know, from
   its in-memory copy.
+- CodeQL analyses a pull request read-only: the job `analyze-pr` has no
+  write permission, uploads nothing to code scanning and keeps the SARIF as
+  an artifact for 30 days; pushes, the weekly run and manual runs upload as
+  before. `workflow-invariants` checks the split (#317).
 
 ### Fixed
 
