@@ -160,6 +160,9 @@ deletion and force pushes blocked, no pull request or status check required,
 no bypass ([docs/TRAFFIC.md](TRAFFIC.md), *Branch protection*).
 
 A required check must report on every pull request into a protected branch.
+`Repository integrity` reports on every pull request, whatever its base, so a
+stacked pull request based on a task branch is checked before it is
+retargeted.
 Path-filtered workflows, such as the label workflows, must not be the only
 required checks, or unrelated pull requests cannot merge.
 
@@ -193,8 +196,8 @@ GitHub refused, or a rule shown to hold, on a real pull request.
   merge. The *Verify candidate identity* step fails the job if the checked-out
   commit differs from it.
 - **The whole change.** Each gate reads every file in its scope in that
-  commit, not only the changed files, and the workflow has no path filter,
-  so every pull request is checked. Files outside every gate's scope, such as
+  commit, not only the changed files, and the workflow has no path or
+  branch filter on pull requests, so every pull request is checked. Files outside every gate's scope, such as
   most Markdown documents, are checked by review only. The up-to-date rule
   makes the checked tree the tree that merges.
 - **Not each commit.** Intermediate commits are not checked one by one. A

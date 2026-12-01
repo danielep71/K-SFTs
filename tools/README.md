@@ -370,8 +370,9 @@ its last value and could hide, say, a second `issues:` entry.
   the required check of [docs/GOVERNANCE.md](../docs/GOVERNANCE.md#-protection-policy)
   and of the rulesets in
   [docs/REPOSITORY_SETTINGS.md](../docs/REPOSITORY_SETTINGS.md), have no
-  `if` and no `strategy`, and filter `pull_request` and `push` only by the
-  protected branches, `main` and `release/**`, with no path filter. It
+  `if` and no `strategy`, run on `pull_request` with no filter at all and
+  filter `push` only by the protected branches, `main` and `release/**`,
+  with no path filter. It
   pins Python and Node.js to exact `X.Y.Z` versions, and its concurrency
   groups a pull request's runs by number, cancelling only an older run of the
   same pull request, while every push or manual run has a group of its own.
@@ -453,8 +454,8 @@ series is a decision of its own.
 ## ☁️ Continuous integration
 
 `.github/workflows/repository-integrity.yml` runs `python tools/check.py --ci`
-on every pull request into `main` or `release/**`, on every push to them and
-on manual dispatch. It has no path filter, so its `Repository integrity` job
+on every pull request, whatever its base, on every push to `main` or
+`release/**` and on manual dispatch. It has no path filter, so its `Repository integrity` job
 reports on every pull request and can be made a required check.
 
 - A newer run of the same pull request cancels the older one; a push or a
