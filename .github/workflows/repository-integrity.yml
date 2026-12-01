@@ -2,17 +2,16 @@ name: Repository integrity
 run-name: Repository integrity — ${{ github.ref_name }} @ ${{ github.sha }}
 
 # Runs tools/check.py, the single entry point for the repository's checks,
-# on every pull request and push to the integration branches. No path filter:
-# the job reports on every pull request, so it can be a required check.
+# on every pull request, whatever its base (a stacked pull request on a task
+# branch included), and on every push to the integration branches. No path or
+# branch filter on pull requests: the job reports on every pull request, so it
+# can be a required check.
 # Static checks only: tooling, labels and issue forms, test-case and changelog
 # format, documentation links, VBA source and workflows; no VBA compilation,
 # Excel or request to an external link.
 
 on:
   pull_request:
-    branches:
-      - main
-      - "release/**"
   push:
     branches:
       - main

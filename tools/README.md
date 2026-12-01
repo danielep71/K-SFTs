@@ -370,8 +370,9 @@ its last value and could hide, say, a second `issues:` entry.
   the required check of [docs/GOVERNANCE.md](../docs/GOVERNANCE.md#-protection-policy)
   and of the rulesets in
   [docs/REPOSITORY_SETTINGS.md](../docs/REPOSITORY_SETTINGS.md), have no
-  `if` and no `strategy`, and filter `pull_request` and `push` only by the
-  protected branches, `main` and `release/**`, with no path filter. It
+  `if` and no `strategy`, run on `pull_request` with no filter at all and
+  filter `push` only by the protected branches, `main` and `release/**`,
+  with no path filter. It
   pins Python and Node.js to exact `X.Y.Z` versions, and its concurrency
   groups a pull request's runs by number, cancelling only an older run of the
   same pull request, while every push or manual run has a group of its own.
@@ -387,7 +388,8 @@ its last value and could hide, say, a second `issues:` entry.
   and job permissions are `{}` or `contents: read`.
 - **Dependabot:** `github-actions` (`/`) and `pip` (`/tools`), the pinned
   ecosystems, are each covered exactly once; no update sets a milestone;
-  each update's only priority label is `P3`.
+  each update sets `cooldown.default-days: 14`; each update's only priority
+  label is `P3`.
 
 `test_check_workflows.py`, in `tool-tests`, breaks each rule on a copy of the
 files and expects its finding. It also runs the inline script of
@@ -454,8 +456,8 @@ series is a decision of its own.
 ## ☁️ Continuous integration
 
 `.github/workflows/repository-integrity.yml` runs `python tools/check.py --ci`
-on every pull request into `main` or `release/**`, on every push to them and
-on manual dispatch. It has no path filter, so its `Repository integrity` job
+on every pull request, whatever its base, on every push to `main` or
+`release/**` and on manual dispatch. It has no path filter, so its `Repository integrity` job
 reports on every pull request and can be made a required check.
 
 - A newer run of the same pull request cancels the older one; a push or a
@@ -511,8 +513,9 @@ Nothing merges automatically. Before merging an update:
 4. Review the final diff and head SHA yourself: the code-review bot does not
    review bot-authored pull requests (`docs/GOVERNANCE.md`, Review).
 
-Python version updates to `tools/requirements-quality-ci.txt` use a 14-day
-`cooldown.default-days` for all packages. Eligible versions are considered at
+GitHub Actions and Python version updates use a 14-day
+`cooldown.default-days` for all packages, and `workflow-invariants` requires
+it on every update. Eligible versions are considered at
 the next weekly check; this is not a promise of a PR exactly on day 14.
 Cooldown applies to version updates, not Dependabot security updates. See the
 [GitHub options reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown).

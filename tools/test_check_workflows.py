@@ -131,16 +131,24 @@ class WorkflowInvariantTests(unittest.TestCase):
         self.assertFinding("required job repository-integrity has `strategy`")
 
     def test_path_filter_on_pull_request(self) -> None:
-        self.repo.on("repository-integrity.yml")["pull_request"]["paths"] = ["src/**"]
+        self.repo.on("repository-integrity.yml")["pull_request"] = {"paths": ["src/**"]}
         self.assertFinding("`pull_request` filters are")
+
+    def test_pull_request_trigger_missing(self) -> None:
+        del self.repo.on("repository-integrity.yml")["pull_request"]
+        self.assertFinding("`pull_request` filters are 'absent'")
 
     def test_paths_ignore_on_push(self) -> None:
         self.repo.on("repository-integrity.yml")["push"]["paths-ignore"] = ["docs/**"]
         self.assertFinding("`push` filters are")
 
-    def test_branch_filter_changed(self) -> None:
-        self.repo.on("repository-integrity.yml")["pull_request"]["branches"] = ["main"]
+    def test_branch_filter_on_pull_request(self) -> None:
+        self.repo.on("repository-integrity.yml")["pull_request"] = {"branches": ["main", "release/**"]}
         self.assertFinding("`pull_request` filters are")
+
+    def test_branch_filter_changed_on_push(self) -> None:
+        self.repo.on("repository-integrity.yml")["push"]["branches"] = ["main"]
+        self.assertFinding("`push` filters are")
 
     def test_required_check_renamed(self) -> None:
         self.repo.job("repository-integrity.yml", "repository-integrity")["name"] = "Integrity"
@@ -298,6 +306,12 @@ class WorkflowInvariantTests(unittest.TestCase):
     def test_dependabot_milestone(self) -> None:
         self.repo.dependabot["updates"][0]["milestone"] = 4
         self.assertFinding("`github-actions` sets a milestone")
+
+    def test_dependabot_cooldown(self) -> None:
+        del self.repo.dependabot["updates"][0]["cooldown"]
+        self.assertFinding("`github-actions` must set cooldown.default-days to 14")
+        self.repo.dependabot["updates"][1]["cooldown"] = {"default-days": 7}
+        self.assertFinding("`pip` must set cooldown.default-days to 14")
 
     def test_dependabot_priorities(self) -> None:
         self.repo.dependabot["updates"][1]["labels"].append("P2")
