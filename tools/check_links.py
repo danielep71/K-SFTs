@@ -13,8 +13,9 @@ from the working tree or is an empty file. A fragment on a Markdown target,
 or a same-file ``#fragment``, must equal a GitHub heading slug of that file
 (lowercase; letters, marks, digits, ``_``, ``-`` and spaces kept, spaces
 turned into ``-``; a repeated slug suffixed ``-1``, ``-2``) or an explicit
-``<a id>`` or ``<a name>`` anchor. Links with a scheme (``https:``,
-``mailto:``) or starting with ``//`` are left to check_external_links.py.
+``<a id>`` or ``<a name>`` anchor. A plain ``http:`` link fails: links use
+HTTPS. Other links with a scheme (``https:``, ``mailto:``) or starting with
+``//`` are left to check_external_links.py.
 
 Exit code 0 means no findings, 1 findings; each is printed as
 ``path:line: message``.
@@ -385,6 +386,9 @@ def check(root: Path, tracked: Iterable[str]) -> list[str]:
             continue
         for link in extract_links(repo.text(source)):
             if is_external(link.target):
+                if link.target.lower().startswith("http:"):
+                    findings.append(f"{source}:{link.line}: `{link.target}`: "
+                                    "use an https: link, not http:")
                 continue
             problem = link_problem(repo, source, link.target)
             if problem:

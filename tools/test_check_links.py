@@ -53,6 +53,12 @@ class TargetTests(Fixture):
         self.write("src/a.py")
         self.assertEqual(self.findings(), [])
 
+    def test_http_link_fails(self) -> None:
+        self.write("README.md", "[a](http://example.com/) <http://example.com/x>\n"
+                   "[b](https://example.com/) `http://in-code.example/`\n")
+        self.assertFindings("README.md:1: `http://example.com/`: use an https: link",
+                            "README.md:1: `http://example.com/x`: use an https: link")
+
     def test_missing_file(self) -> None:
         self.write("README.md", "Intro.\n\nSee [the guide](docs/missing.md).\n")
         self.assertFindings("README.md:3: `docs/missing.md`: docs/missing.md does not exist")
