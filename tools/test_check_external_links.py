@@ -110,6 +110,13 @@ class RedirectTests(unittest.TestCase):
                                "https://a.test/")
         self.assertEqual((result.verdict, result.detail), (cel.BROKEN, "404 Not Found"))
 
+    def test_redirect_away_from_https_is_broken(self) -> None:
+        result, fetch, _ = outcome({"https://a.test/": [Reply(301, "http://a.test/")],
+                                    "http://a.test/": [Reply(200)]}, "https://a.test/")
+        self.assertEqual(result.verdict, cel.BROKEN)
+        self.assertIn("non-HTTPS", result.detail)
+        self.assertEqual(fetch.calls, ["https://a.test/"])
+
     def test_redirect_loop_is_not_verifiable(self) -> None:
         result, fetch, _ = outcome({"https://a.test/": [Reply(302, "https://a.test/")]},
                                    "https://a.test/")

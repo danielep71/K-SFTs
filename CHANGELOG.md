@@ -194,6 +194,9 @@ to v1.0.0.
   write permission, uploads nothing to code scanning and keeps the SARIF as
   an artifact for 30 days; pushes, the weekly run and manual runs upload as
   before. `workflow-invariants` checks the split (#317).
+- Documentation links use HTTPS (#319): the `links` gate reports a plain
+  `http:` link, and the weekly external check treats a redirect away from
+  HTTPS as a broken link instead of following it.
 
 ### Fixed
 
