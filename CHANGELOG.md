@@ -197,6 +197,12 @@ to v1.0.0.
 - Documentation links use HTTPS (#319): the `links` gate reports a plain
   `http:` link, and the weekly external check treats a redirect away from
   HTTPS as a broken link instead of following it.
+- Issue triage (#322): the bug, documentation and enhancement forms ask a
+  required *Planned start date*, and the audit reports a missing, invalid or
+  late start date (after the target), an empty or `_No response_`
+  dependency section, open issues in a dependency cycle, two different
+  `Planned start` or `Target completion` lines, and a milestone without a
+  due date. A target on the milestone's due date still passes.
 
 ### Fixed
 
