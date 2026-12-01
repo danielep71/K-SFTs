@@ -78,6 +78,15 @@ body:
       required: true
 
   - type: input
+    id: start_date
+    attributes:
+      label: "🛫 Planned start date"
+      description: ISO date YYYY-MM-DD (Europe/Rome), not after the target end date; triage checks it.
+      placeholder: YYYY-MM-DD
+    validations:
+      required: true
+
+  - type: input
     id: target_end_date
     attributes:
       label: "📅 Target end date"
