@@ -371,6 +371,7 @@ class FakeGitHub:
             self.items[number] = {"number": number, "milestone": milestone}
         self.patched: list[int] = []
         self.pages: list[int] = []
+        self.stale: set[int] = set()  # PATCH answers success but the state keeps the milestone
 
     def __call__(self, method: str, path: str, data: Any = None) -> Any:
         item = re.fullmatch(rf"/repos/{REPOSITORY}/issues/(\d+)", path)
@@ -378,6 +379,8 @@ class FakeGitHub:
             number = int(item.group(1))
             if method == "PATCH":
                 self.patched.append(number)
+                if number in self.stale:
+                    return {**copy.deepcopy(self.items[number]), **data}
                 self.items[number].update(data)
             return copy.deepcopy(self.items[number])
         if method == "GET" and path.startswith(f"/repos/{REPOSITORY}/pulls?"):
@@ -402,11 +405,28 @@ class MilestoneScriptTests(unittest.TestCase):
         assert source is not None
         namespace: dict[str, Any] = {"__name__": "pr_milestones"}
         exec(compile(source, cw.MILESTONES_FILE, "exec"), namespace)
-        self.script: Callable[[Any, str, Any], None] = namespace["reconcile"]
+        self.script: Callable[[Any, str, Any], Any] = namespace["reconcile"]
+        self.summary: Callable[[Any], str] = namespace["summary"]
 
-    def reconcile(self, api: FakeGitHub, repository: str, event: Any) -> None:
+    def reconcile(self, api: FakeGitHub, repository: str, event: Any) -> Any:
         with contextlib.redirect_stdout(io.StringIO()):
-            self.script(api, repository, event)
+            return self.script(api, repository, event)
+
+    def test_removal_is_read_back(self) -> None:
+        api = FakeGitHub({5: {"number": 2, "title": "v0.3.0"}}, {})
+        api.stale.add(5)
+        with self.assertRaisesRegex(ValueError, "still has a milestone after the read-back"):
+            self.reconcile(api, REPOSITORY, {"number": 5, "pull_request": {}})
+
+    def test_removed_milestones_are_summarized(self) -> None:
+        api = FakeGitHub({5: {"number": 2, "title": "v0.3.0"}, 6: None,
+                          7: {"number": 3, "title": "a|b\\c\nd"}}, {})
+        removed = self.reconcile(api, REPOSITORY, {"schedule": "17 3 * * *"})
+        self.assertEqual(removed, [(5, "v0.3.0"), (7, "a|b\\c\nd")])
+        self.assertEqual(self.summary(removed).splitlines(), [
+            "| Pull request | Removed milestone |", "| --- | --- |",
+            "| #5 | v0.3.0 |", "| #7 | a\\|b\\\\c d |"])
+        self.assertEqual(self.summary([]), "No pull request had a milestone.\n")
 
     def test_pull_request_event_clears_its_milestone(self) -> None:
         api = FakeGitHub({5: {"number": 2}, 6: {"number": 2}}, {})

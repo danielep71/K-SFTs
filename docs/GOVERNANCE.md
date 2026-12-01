@@ -279,7 +279,9 @@ request, closed and merged ones included. It runs only its own inline code,
 as committed on the pull request's base branch for pull request events and
 on the default branch for the schedule, a push and a manual run, never a pull
 request's contents. Its only permission is `pull-requests: write`, and it
-refuses to change an issue. `tools/check.py` (gate `workflow-invariants`)
+refuses to change an issue. After each removal it reads the pull request back
+and fails if the milestone is still set, and its job summary lists each pull
+request and the title of the milestone removed. `tools/check.py` (gate `workflow-invariants`)
 fails if its events, permissions or code change shape.
 
 ### Priorities
