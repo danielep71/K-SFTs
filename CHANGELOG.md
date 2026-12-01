@@ -166,16 +166,50 @@ to v1.0.0.
   integration's merge commit, its diff against the release branch is empty,
   and the integration's final-head review covered the same tree; its record
   names that review (#300). `Repository integrity` still runs on it.
-- Every VBA module follows one house layout (#307), described in
+- Every VBA module follows one house layout (#307, #311), described in
   `docs/VBA_HOUSE_STYLE.md`: a nine-field header on every module and
-  procedure, section banners, intent comments, `VBA.`-qualified library
-  calls, `vbNullString`, explicit compare modes, `Case Else` in every
+  procedure, section banners, intent comments, aligned block layout,
+  `VBA.`-qualified library calls (optional in new code), `vbNullString`, explicit compare modes, `Case Else` in every
   `Select Case` and spelled-out names instead of single-letter locals. New
   procedures take their module's role prefix; new constants, enums and
   types take `SFT_`. The calculation is unchanged: the LibreOffice
   regression gives the same 118 figures, and `tools/lo_regression.py`
   removes the `VBA.` qualifier, which LibreOffice Basic does not know, from
   its in-memory copy.
+- `.gitignore` also excludes keystores (`*.jks`, `*.keystore`, `*.kdbx`)
+  and private SSH keys by their default names (`id_rsa*`, `id_ed25519*`);
+  public halves (`*.pub`) stay trackable (#320).
+- GitHub Actions version updates wait the same 14-day cooldown as the
+  Python tools, and `workflow-invariants` requires
+  `cooldown.default-days: 14` on every Dependabot update (#318).
+- `Repository integrity` runs on every pull request, whatever its base, so
+  a stacked pull request based on a task branch is checked before it is
+  retargeted; pushes still run only on `main` and `release/**`.
+  `workflow-invariants` requires the unfiltered `pull_request` trigger
+  (#321).
+- *Keep milestones issue-only* reads each pull request back after removing
+  its milestone and fails if the milestone is still set, and its job
+  summary lists each pull request and the removed milestone's title (#316).
+- CodeQL analyses a pull request read-only: the job `analyze-pr` has no
+  write permission, uploads nothing to code scanning and keeps the SARIF as
+  an artifact for 30 days; pushes, the weekly run and manual runs upload as
+  before. `workflow-invariants` checks the split (#317).
+- Documentation links use HTTPS (#319): the `links` gate reports a plain
+  `http:` link, and the weekly external check treats a redirect away from
+  HTTPS as a broken link instead of following it.
+- Issue triage (#322): the bug, documentation and enhancement forms ask a
+  required *Planned start date*, and the audit reports a missing, invalid or
+  late start date (after the target), an empty or `_No response_`
+  dependency section, open issues in a dependency cycle, two different
+  `Planned start` or `Target completion` lines, and a milestone without a
+  due date. A target on the milestone's due date still passes.
+- Label reconciliation (#315): a `--dry-run` reconcile now prints the whole
+  plan, marks each deletion that a reconcile would refuse with its users or
+  the reason its use cannot be determined, and succeeds. A label whose name
+  contains a comma is checked by reading every issue and pull request
+  instead of being refused outright, and is still refused when that read is
+  malformed or reaches its page limit. A refusal names up to ten users per
+  label, with "and others" beyond.
 
 ### Fixed
 

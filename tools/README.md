@@ -38,13 +38,13 @@ versions; each gate also writes `<gate>.log`.
 | Gate | Checks |
 | --- | --- |
 | `tool-tests` | Unit tests of the tooling (`tools/test_*.py`), including this runner's status, report and missing-tool rules. |
-| `labels-sync-self-test` | The label synchronizer's validation and reconciliation fixtures, including the pruning guard against a fake GitHub (a label on an open issue or only on a closed pull request is never deleted, a name with a comma is refused, nothing is changed when the guard fails, an unused extra label is deleted) and the summary's code spans for values with backticks, pipes and line breaks. |
+| `labels-sync-self-test` | The label synchronizer's validation and reconciliation fixtures, including the pruning guard against a fake GitHub (a label on an open issue, only on a closed pull request or, with a comma in its name, found by a literal scan of every issue and pull request is never deleted, and up to ten of its users are named; a malformed or truncated scan refuses; nothing is changed when the guard fails; an unused extra label, with or without a comma, is deleted; a dry run prints the full plan with each blocked deletion marked, changes nothing and succeeds) and the summary's code spans for values with backticks, pipes and line breaks. |
 | `labels-manifest` | `.github/labels.json` is valid. |
 | `labels-drift-self-test` | The read-only drift detector's fixtures, including summary values with backticks, pipes and line breaks. |
-| `issue-config` | The issue forms set the assignee and exactly their default priority (bug `P2`, enhancement and documentation `P3`), use only catalogue labels and have a dependencies field; blank issues are disabled; `blocked` is the catalogue's only dependency status label (`check_issues.py --check-config`). |
+| `issue-config` | The issue forms set the assignee and exactly their default priority (bug `P2`, enhancement and documentation `P3`), use only catalogue labels and have a dependencies field and required planned start and target end date fields; blank issues are disabled; `blocked` is the catalogue's only dependency status label (`check_issues.py --check-config`). |
 | `test-cases` | The numerical test-case files under `tests/fixtures/` and `tests/expected/` follow [docs/methodology/TEST_CASES.md](../docs/methodology/TEST_CASES.md): envelopes, identifiers and references, unit suffixes, output forms, rule IDs, the regime and calculation date against the version applicability table, reference classes, register sources and tolerances (`check_test_cases.py`). Format only: no value is computed or compared. |
 | `changelog` | `CHANGELOG.md` follows its [date and version rules](../CHANGELOG.md#date-and-version-rules): `## [Unreleased]` first, release headings `## [X.Y.Z] - YYYY-MM-DD` with real dates, newest first by version and date, a link reference for each, a release's pointing to its tag; `VERSION` absent before the first dated release, then equal to the newest one (`check_changelog.py`). Nothing is tagged or published. |
-| `links` | Every relative link and image of the Markdown files that Git tracks, outside code, points to a tracked, non-empty file or a tracked directory inside the repository, and every fragment on a Markdown target matches a GitHub heading slug or an `<a id>` or `<a name>` anchor of that file (`check_links.py`); see [Documentation links](#documentation-links). Offline: external URLs are left to the [weekly check](#external-links). |
+| `links` | Every relative link and image of the Markdown files that Git tracks, outside code, points to a tracked, non-empty file or a tracked directory inside the repository, and every fragment on a Markdown target matches a GitHub heading slug or an `<a id>` or `<a name>` anchor of that file, and no link uses plain `http:` (`check_links.py`); see [Documentation links](#documentation-links). Offline: external URLs are left to the [weekly check](#external-links). |
 | `vba-source` | VBA components only in their homes, named with their role's prefix, `VB_Name` equal to the file name; ASCII only; `Option Explicit`, and `Option Private Module` in `src/core/` and `tests/modules/`; no `Option Base 1`, tab, trailing white space or unclosed string literal; each form beside its `.frx`; stored with LF and checked out with CRLF; no committed workbook (`check_vba_source.py`). |
 | `vba-conditionals` | Every `#If` block evaluates in each modeled host; a project `#Const`, an unknown symbol or an unbalanced block fails; a `Declare` reachable under VBA7 is `PtrSafe` (`check_vba_conditionals.py`). |
 | `vba-jumps` | Every `GoTo`, `GoSub` and `Resume` target is a label of the same procedure, labels are unique per procedure and every procedure is closed, in each modeled host (`check_vba_jumps.py`). |
@@ -149,14 +149,15 @@ python tools/check_external_links.py --summary test-results/external-links.md
 It collects every `http` and `https` URL, skips those of this repository,
 its raw files and its website, drops fragments and duplicates, and requests
 each with GET, following up to 10 redirects within a 25-second budget per
-attempt, at most three at a time. A timeout, a network failure, 429 or a
+attempt, at most three at a time; a redirect to a URL that is not HTTPS is
+not followed and makes the link broken. A timeout, a network failure, 429 or a
 5xx answer is retried twice, after 5 and 10 seconds. Each URL is then:
 
 | Class | Answer | Effect |
 | --- | --- | --- |
 | Verified | 2xx | none |
 | Not verifiable | 403, 429, 5xx, a timeout, a network failure or too many redirects | a warning, never a pass |
-| Broken | any other answer, such as 404 or 410 | an error: exit code 1 |
+| Broken | any other answer, such as 404 or 410, or a redirect away from HTTPS | an error: exit code 1 |
 
 The Markdown report, on standard output, in the file given with `--summary`
 and in the workflow's job summary, lists each class with its count. Its
@@ -314,20 +315,31 @@ python tools/check_issues.py --input issues.json --repo-name danielep71/K-SFTs  
 python tools/check_issues.py --check-config        # configuration only: forms, catalogue, label guide, Dependabot
 ```
 
-Each open issue's milestone must be open (`milestone-closed`), and its target
+Each open issue's milestone must be open (`milestone-closed`) and have a due
+date (`milestone-due-missing`). Its planned start date must be present
+(`start-date-missing`), a real calendar date (`start-date-invalid`) and not
+after the target completion date (`start-date-after-target`); its target
 completion date present (`target-date-missing`), a real calendar date
 (`target-date-invalid`) and not after the date part of the milestone's
-`due_on` (`target-date-after-due`, skipped when the milestone has no due
-date). The date is the bold value of the line
+`due_on` (`target-date-after-due`; equal is allowed). The dates are the bold
+values of the lines `Planned start: **YYYY-MM-DD**` and
 `Target completion: **YYYY-MM-DD**` in the body's *Schedule* section (the
 first level-2 or level-3 heading whose first word is *Schedule*, such as
-`## Schedule — baseline 2026-10-29`); without
-it, the first line under the issue form's `### 📅 Target end date` heading,
-where `_No response_` counts as missing. A value is valid only if it matches
-`^\d{4}-\d{2}-\d{2}$` and `date.fromisoformat` accepts it, so `2026-02-30`
-fails. The milestone's state and due date come from the REST issue object, so
-an export read with `--input` must keep the `milestone` objects whole; a
-malformed `due_on` stops the audit (exit code 2).
+`## Schedule — baseline 2026-10-29`); without such a line, the first line
+under the issue form's `### 🛫 Planned start date` or
+`### 📅 Target end date` heading, where `_No response_` counts as missing.
+The section may repeat a line only with the same value (`start-date-conflict`,
+`target-date-conflict`); the first one counts. A value is valid only if it
+matches `^\d{4}-\d{2}-\d{2}$` and `date.fromisoformat` accepts it, so
+`2026-02-30` fails. The milestone's state and due date come from the REST
+issue object, so an export read with `--input` must keep the `milestone`
+objects whole; a malformed `due_on` stops the audit (exit code 2).
+
+A dependency section that is empty or only `_No response_` is reported
+(`dependencies-empty`). After the per-issue findings, each open issue in a
+cycle of two or more open issues whose dependency sections name each other,
+directly or through others, is reported (`dependency-cycle`); closed issues
+and pull requests never close a cycle.
 
 Exit code 0 means no findings, 1 means findings, 2 means the audit could not
 run. Offline exports require `--repo-name owner/name`; the required assignee
@@ -338,8 +350,9 @@ checks that the label tables of `docs/GOVERNANCE.md` (Issues) explain every
 catalogue label exactly once and no other, and that the labels and assignees
 of `.github/dependabot.yml` are in the catalogue and equal to the forms'
 assignee; it reads that file line by line, without a YAML library. It also
-requires each of the three forms to have a required `input` with
-`id: target_end_date` and the label *Target end date*, the heading that the
+requires each of the three forms to have required `input` fields with
+`id: start_date` and the label *Planned start date*, and, just after it,
+`id: target_end_date` and the label *Target end date*, the headings that the
 audit reads, reading the forms line by line as well. Its rules
 are tested by `test_check_issues.py` in `tool-tests`.
 
@@ -364,14 +377,15 @@ its last value and could hide, say, a second `issues:` entry.
   | `traffic-history.yml` / `collect` | `contents` |
   | `traffic-history.yml` / `alert` | `issues` |
   | `pr-milestones.yml` / `reconcile` | `pull-requests` |
-  | `codeql.yml` / `analyze` | `security-events` |
+  | `codeql.yml` / `analyze` (not on pull requests) | `security-events` |
 
 - **Required check:** the job of `repository-integrity.yml` must be named as
   the required check of [docs/GOVERNANCE.md](../docs/GOVERNANCE.md#-protection-policy)
   and of the rulesets in
   [docs/REPOSITORY_SETTINGS.md](../docs/REPOSITORY_SETTINGS.md), have no
-  `if` and no `strategy`, and filter `pull_request` and `push` only by the
-  protected branches, `main` and `release/**`, with no path filter. It
+  `if` and no `strategy`, run on `pull_request` with no filter at all and
+  filter `push` only by the protected branches, `main` and `release/**`,
+  with no path filter. It
   pins Python and Node.js to exact `X.Y.Z` versions, and its concurrency
   groups a pull request's runs by number, cancelling only an older run of the
   same pull request, while every push or manual run has a group of its own.
@@ -385,15 +399,21 @@ its last value and could hide, say, a second `issues:` entry.
 - **`link-check.yml`:** its only events are `schedule` and
   `workflow_dispatch`, so it never runs on a pull request, and its workflow
   and job permissions are `{}` or `contents: read`.
+- **CodeQL:** `codeql.yml` has exactly the jobs `analyze-pr`, run only on
+  pull requests, with no write permission and one analysis with
+  `upload: never`, and `analyze`, run on every other event.
 - **Dependabot:** `github-actions` (`/`) and `pip` (`/tools`), the pinned
   ecosystems, are each covered exactly once; no update sets a milestone;
-  each update's only priority label is `P3`.
+  each update sets `cooldown.default-days: 14`; each update's only priority
+  label is `P3`.
 
 `test_check_workflows.py`, in `tool-tests`, breaks each rule on a copy of the
 files and expects its finding. It also runs the inline script of
 `pr-milestones.yml` against a fake GitHub API: a pull request with a milestone
 is cleared, a scan over three pages clears every pull request with a
-milestone and no issue, and a number that belongs to an issue is refused.
+milestone and no issue, a number that belongs to an issue is refused, a
+removal that the read-back does not confirm fails, and the job summary lists
+each removal with the milestone title escaped for its table cell.
 
 PyYAML is hash-locked in `tools/requirements-quality-ci.txt`. Without it the
 gate is **NOT RUN** locally; when `GITHUB_ACTIONS` is set it runs and fails,
@@ -427,7 +447,7 @@ badge, alert and data rules are in [docs/TRAFFIC.md](../docs/TRAFFIC.md);
 | --- | --- | --- |
 | Python | 3.13.17 in CI; 3.12 or later locally | `actions/setup-python`, exact version in `repository-integrity.yml` |
 | Node.js | 22.23.4 in CI; 22 locally | `actions/setup-node`, exact version in `repository-integrity.yml` |
-| Ruff, mypy, PyYAML | 0.17.2, 2.4.0, 6.0.3 | `tools/requirements-quality-ci.txt`, hash-locked for CPython 3.13 on Linux x86_64 |
+| Ruff, mypy, PyYAML | 0.17.5, 2.4.1, 6.0.3 | `tools/requirements-quality-ci.txt`, hash-locked for CPython 3.13 on Linux x86_64 |
 | actionlint | 1.7.12 | Release archive verified by SHA-256 in the workflow |
 
 Install the same quality tools locally, on CPython 3.13 and Linux x86_64:
@@ -437,7 +457,7 @@ python -m pip install --only-binary=:all: --require-hashes -r tools/requirements
 ```
 
 On another platform, install the same versions without the lock
-(`pip install ruff==0.17.2 mypy==2.4.0 pyyaml==6.0.3`); CI remains the
+(`pip install ruff==0.17.5 mypy==2.4.1 pyyaml==6.0.3`); CI remains the
 reference run.
 actionlint is available from its
 [1.7.12 release](https://github.com/rhysd/actionlint/releases/tag/v1.7.12).
@@ -452,8 +472,8 @@ series is a decision of its own.
 ## ☁️ Continuous integration
 
 `.github/workflows/repository-integrity.yml` runs `python tools/check.py --ci`
-on every pull request into `main` or `release/**`, on every push to them and
-on manual dispatch. It has no path filter, so its `Repository integrity` job
+on every pull request, whatever its base, on every push to `main` or
+`release/**` and on manual dispatch. It has no path filter, so its `Repository integrity` job
 reports on every pull request and can be made a required check.
 
 - A newer run of the same pull request cancels the older one; a push or a
@@ -476,8 +496,11 @@ reports on every pull request and can be made a required check.
 can be read from any commit: the `actions`, `javascript-typescript` and
 `python` languages, `build-mode: none`, the `security-extended` query suite,
 on pull requests into and pushes to `main` and `release/**`, weekly and on
-manual dispatch. Its only write permission is `security-events: write`, to
-upload the results; the VBA is not analysed. It replaces GitHub's default
+manual dispatch. A pull request is analysed by the job `analyze-pr`, with no
+write permission and `upload: never`; its SARIF is kept as an artifact for 30
+days. The other events run the job `analyze`, whose only write permission is
+`security-events: write`, to upload the results; `workflow-invariants`
+checks this split. The VBA is not analysed. It replaces GitHub's default
 setup, which must stay switched off in **Settings → Code security**: both
 together would run every scan twice, and GitHub refuses results from this
 workflow while the default setup is on. It is not a required check.
@@ -509,8 +532,9 @@ Nothing merges automatically. Before merging an update:
 4. Review the final diff and head SHA yourself: the code-review bot does not
    review bot-authored pull requests (`docs/GOVERNANCE.md`, Review).
 
-Python version updates to `tools/requirements-quality-ci.txt` use a 14-day
-`cooldown.default-days` for all packages. Eligible versions are considered at
+GitHub Actions and Python version updates use a 14-day
+`cooldown.default-days` for all packages, and `workflow-invariants` requires
+it on every update. Eligible versions are considered at
 the next weekly check; this is not a promise of a PR exactly on day 14.
 Cooldown applies to version updates, not Dependabot security updates. See the
 [GitHub options reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown).

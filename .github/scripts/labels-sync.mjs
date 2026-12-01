@@ -13,6 +13,13 @@ const MAX_RATE_LIMIT_RETRIES = 2;
 const MAX_RETRY_DELAY_MS = 5000;
 // The issues list filter takes a comma-separated list of label names.
 const LABEL_FILTER_SEPARATOR = ",";
+// Issues and pull requests named per label in use; one more is requested from
+// the filter to learn whether others exist.
+const USAGE_SAMPLE_SIZE = 10;
+const ISSUES_PER_PAGE = 100;
+// A literal scan of every issue and pull request stops after this many pages
+// (10,000 items); a scan cut short proves nothing, so the label is refused.
+const MAX_ISSUE_SCAN_PAGES = 100;
 
 function compareNames(left, right) {
   const leftKey = left.toLowerCase();
@@ -268,59 +275,131 @@ async function listLiveLabels(repository, token) {
   throw new Error(`GitHub label pagination exceeded ${MAX_LABEL_PAGES} pages`);
 }
 
-// A name the issues list filter cannot match as exactly one label, or null.
-function unqueryableReason(name) {
-  if (name.length === 0) return "empty name";
-  if (name.includes(LABEL_FILTER_SEPARATOR)) return "contains a comma, which the issues filter reads as a separator";
-  if (name !== name.trim()) return "has surrounding whitespace";
-  return null;
+// Whether the issues list filter cannot match the name as exactly one label.
+function filterCannotExpress(name) {
+  return name.length === 0 || name.includes(LABEL_FILTER_SEPARATOR) || name !== name.trim();
 }
 
-// Read-only: for every planned deletion, ask whether any issue or pull
-// request, open or closed, carries the label. The issues list includes pull
-// requests, so one result is enough to prove use; no pagination is needed.
+// An issues list item as { number, pull }, or null when it is malformed.
+function issueRef(item) {
+  if (!item || typeof item !== "object" || !Number.isInteger(item.number) || item.number < 1) return null;
+  return { number: item.number, pull: Boolean(item.pull_request) };
+}
+
+// The label names of an issues list item, or null when they are malformed.
+// GitHub sends label objects; plain strings are accepted as well.
+function issueLabelNames(item) {
+  if (!Array.isArray(item?.labels)) return null;
+  const names = item.labels.map(label => (typeof label === "string" ? label : label?.name));
+  return names.every(name => typeof name === "string") ? names : null;
+}
+
+// The lowest numbers first, at most USAGE_SAMPLE_SIZE, and whether more exist.
+function usageSample(refs) {
+  const sorted = [...refs].sort((left, right) => left.number - right.number);
+  return {
+    users: sorted.slice(0, USAGE_SAMPLE_SIZE).map(ref => `${ref.pull ? "pull request" : "issue"} #${ref.number}`),
+    more: sorted.length > USAGE_SAMPLE_SIZE
+  };
+}
+
+function renderUsers({ users, more }) {
+  return `${users.join(", ")}${more ? ", and others" : ""}`;
+}
+
+// Read-only: every issue and pull request, open or closed, page by page, with
+// each item's label names compared whole with every name (case-insensitively,
+// as the filter does), so a comma is just a character. Returns a Map from
+// lower-cased name to the refs that carry it, or { reason } when the scan
+// cannot prove the answer.
+async function scanLabelUse(repository, token, names) {
+  const found = new Map(names.map(name => [name.toLowerCase(), []]));
+  for (let page = 1; page <= MAX_ISSUE_SCAN_PAGES; page += 1) {
+    const batch = await githubRequest(
+      repository,
+      token,
+      "GET",
+      `/issues?state=all&per_page=${ISSUES_PER_PAGE}&page=${page}`
+    );
+    if (!Array.isArray(batch)) return { reason: "the issues scan response is not an array" };
+    for (const item of batch) {
+      const ref = issueRef(item);
+      const labels = issueLabelNames(item);
+      if (!ref || !labels) return { reason: `the issues scan returned a malformed item on page ${page}` };
+      for (const label of labels) found.get(label.toLowerCase())?.push(ref);
+    }
+    if (batch.length < ISSUES_PER_PAGE) return found;
+  }
+  return { reason: `the issues scan reached its ${MAX_ISSUE_SCAN_PAGES}-page limit before the last page` };
+}
+
+// Read-only: for every planned deletion, find the issues and pull requests,
+// open or closed, that carry the label (the issues list includes pull
+// requests). The filter answers one name with one request, oldest first so
+// that its sample is the lowest numbers, as a scan's is; a name it cannot
+// express is decided by a literal scan instead. Only collects: whether a
+// blocked deletion refuses the run or only marks the preview is the caller's.
 async function findBlockedDeletions(repository, token, changes) {
   const inUse = [];
   const refused = [];
-  for (const change of changes.filter(item => item.action === "delete")) {
-    const name = change.currentName;
-    const reason = unqueryableReason(name);
-    if (reason) {
-      refused.push({ name, reason });
+  const names = changes.filter(item => item.action === "delete").map(item => item.currentName);
+  const scanned = names.filter(filterCannotExpress);
+  const scan = scanned.length > 0 ? await scanLabelUse(repository, token, scanned) : null;
+  for (const name of names) {
+    if (filterCannotExpress(name)) {
+      if (!(scan instanceof Map)) {
+        refused.push({ name, reason: scan.reason });
+      } else if (scan.get(name.toLowerCase()).length > 0) {
+        inUse.push({ name, ...usageSample(scan.get(name.toLowerCase())) });
+      }
       continue;
     }
     const batch = await githubRequest(
       repository,
       token,
       "GET",
-      `/issues?labels=${encodeURIComponent(name)}&state=all&per_page=1`
+      `/issues?labels=${encodeURIComponent(name)}&state=all&sort=created&direction=asc&per_page=${USAGE_SAMPLE_SIZE + 1}`
     );
-    if (!Array.isArray(batch)) throw new Error("GitHub issues response is not an array");
-    if (batch.length > 0) {
-      const item = batch[0];
-      inUse.push({ name, example: `${item.pull_request ? "pull request" : "issue"} #${item.number}` });
+    const refs = Array.isArray(batch) ? batch.map(issueRef) : null;
+    if (!refs || refs.includes(null)) {
+      refused.push({ name, reason: "the issues filter response is malformed" });
+    } else if (refs.length > 0) {
+      inUse.push({ name, ...usageSample(refs) });
     }
   }
   return { inUse, refused };
 }
 
-// Runs before the first create, update or delete: a label still in use, or
-// one whose use cannot be checked, is never deleted, and nothing is changed.
-async function assertDeletionsAllowed(repository, token, changes) {
-  const { inUse, refused } = await findBlockedDeletions(repository, token, changes);
-  if (inUse.length === 0 && refused.length === 0) return;
+// The refusal for blocked deletions, or null when every deletion is allowed.
+function blockedDeletionsError({ inUse, refused }) {
+  if (inUse.length === 0 && refused.length === 0) return null;
   const parts = [];
   if (inUse.length > 0) {
-    parts.push(`still in use by an issue or pull request: ${inUse.map(item => `${JSON.stringify(item.name)} (${item.example})`).join(", ")}`);
+    parts.push(`still in use by an issue or pull request: ${inUse.map(item => `${JSON.stringify(item.name)} (${renderUsers(item)})`).join(", ")}`);
   }
   if (refused.length > 0) {
     parts.push(`use cannot be queried reliably: ${refused.map(item => `${JSON.stringify(item.name)} (${item.reason})`).join(", ")}`);
   }
-  throw new Error(
+  return new Error(
     `Refusing to delete labels outside the manifest; ${parts.join("; ")}. `
     + "No label was created, updated or deleted. Add each label to the manifest, "
     + "or remove it from every issue and pull request (or rename it) first."
   );
+}
+
+// Runs before the first create, update or delete: a label still in use, or
+// one whose use cannot be checked, is never deleted, and nothing is changed.
+async function assertDeletionsAllowed(repository, token, changes) {
+  const error = blockedDeletionsError(await findBlockedDeletions(repository, token, changes));
+  if (error) throw error;
+}
+
+// A reconcile dry run: the full plan, each blocked deletion marked with its
+// users or the reason its use cannot be determined. Reads only; blocked
+// deletions do not fail the preview.
+async function dryRunSummary(repository, token, summaryBase, changes) {
+  const blocked = await findBlockedDeletions(repository, token, changes);
+  return renderSummary({ mode: "reconcile", ...summaryBase, changes, dryRun: true, blocked });
 }
 
 // The guard runs to completion before the state records that applying began.
@@ -372,9 +451,15 @@ function renderSummary({
   verified = null,
   dryRun = false,
   error = null,
-  partial = false
+  partial = false,
+  blocked = null
 }) {
   const resolvedLabels = desiredLabels ?? [];
+  // Fixed text without pipes per blocked deletion, keyed by lower-cased name.
+  const blockedDetail = new Map([
+    ...(blocked?.inUse ?? []).map(item => [item.name.toLowerCase(), `blocked: in use by ${renderUsers(item)}`]),
+    ...(blocked?.refused ?? []).map(item => [item.name.toLowerCase(), `blocked: use cannot be queried reliably (${item.reason})`])
+  ]);
   const planned = changes !== null;
   const counts = Object.fromEntries(["create", "update", "delete"].map(action => [
     action,
@@ -391,6 +476,7 @@ function renderSummary({
     `- Planned changes: **${planned ? changes.length : "not computed (live labels not read)"}**`,
     `- Create / update / delete: **${counts.create} / ${counts.update} / ${counts.delete}**`
   ];
+  if (blocked !== null) lines.push(`- Blocked deletions: **${blockedDetail.size}**`);
   if (verified !== null) lines.push(`- Post-run exact match: **${verified ? "yes" : "no"}**`);
   lines.push(
     "",
@@ -410,8 +496,13 @@ function renderSummary({
   } else {
     lines.push("", "| Action | Label | Detail |", "|---|---|---|");
     for (const change of changes) {
-      const detail = change.action === "update" ? change.fields.join(", ") : change.action === "delete" ? "outside the manifest" : "missing live label";
+      let detail = change.action === "update" ? change.fields.join(", ") : change.action === "delete" ? "outside the manifest" : "missing live label";
+      const marker = change.action === "delete" ? blockedDetail.get(change.currentName.toLowerCase()) : undefined;
+      if (marker) detail = `${detail}; ${marker}`;
       lines.push(`| ${change.action} | ${markdownCode(change.name)} | ${detail} |`);
+    }
+    if (blockedDetail.size > 0) {
+      lines.push("", "A reconcile would refuse the blocked deletions and change nothing: add each label to the manifest, or remove it from every issue and pull request (or rename it) first.");
     }
   }
   return `${lines.join("\n")}\n`;
@@ -431,10 +522,13 @@ function tableCells(row) {
   return row.replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map(cell => cell.trim());
 }
 
-// Replaces fetch with a fake GitHub that answers the issues list filter (as
-// GitHub does: exact label names, case-insensitive, open only unless state is
-// given) and accepts every mutation; records every request it receives.
-async function withFakeGitHub(issues, operation) {
+// Replaces fetch with a fake GitHub that answers the issues list, with or
+// without its label filter (as GitHub does: exact label names split at commas,
+// case-insensitive, open only unless state is given, newest first unless
+// direction is asc, paginated),
+// and accepts every mutation; records every request it receives. scanPage, if
+// given, replaces the answer to an unfiltered page with its return value.
+async function withFakeGitHub(issues, operation, { scanPage = null } = {}) {
   const original = globalThis.fetch;
   const requests = [];
   globalThis.fetch = async (url, init = {}) => {
@@ -442,14 +536,20 @@ async function withFakeGitHub(issues, operation) {
     const method = init.method ?? "GET";
     requests.push({ method, path: parsed.pathname, query: parsed.searchParams });
     if (method === "GET" && parsed.pathname.endsWith("/issues")) {
-      const wanted = String(parsed.searchParams.get("labels") ?? "").split(",").map(name => name.toLowerCase());
+      const filter = parsed.searchParams.get("labels");
+      const wanted = filter === null ? [] : filter.split(",").map(name => name.toLowerCase());
       const state = parsed.searchParams.get("state") ?? "open";
       const perPage = Number(parsed.searchParams.get("per_page") ?? 30);
+      const page = Number(parsed.searchParams.get("page") ?? 1);
+      if (filter === null && scanPage) return new Response(JSON.stringify(scanPage(page, perPage)), { status: 200 });
       const matching = issues.filter(issue => (
         (state === "all" || issue.state === state)
         && wanted.every(name => issue.labels.some(label => label.toLowerCase() === name))
+      )).sort((left, right) => (parsed.searchParams.get("direction") === "asc" ? 1 : -1) * (left.number - right.number));
+      const body = matching.slice((page - 1) * perPage, page * perPage).map(issue => (
+        { ...issue, labels: issue.labels.map(name => ({ name })) }
       ));
-      return new Response(JSON.stringify(matching.slice(0, perPage)), { status: 200 });
+      return new Response(JSON.stringify(body), { status: 200 });
     }
     if (method === "DELETE") return new Response(null, { status: 204 });
     if (method === "GET") return new Response("unexpected request", { status: 404 });
@@ -596,19 +696,32 @@ async function runSelfTest(manifestPath) {
   const fakeIssues = [
     { number: 3, state: "open", labels: ["stale"] },
     { number: 9, state: "closed", pull_request: {}, labels: ["Old-PR"] },
-    { number: 10, state: "closed", labels: ["bug"] }
+    { number: 10, state: "closed", labels: ["bug"] },
+    { number: 12, state: "closed", labels: ["x,y"] },
+    // Twelve users: more than the sample, through the filter and the scan.
+    ...Array.from({ length: 12 }, (_, index) => ({
+      number: 20 + index,
+      state: index % 2 === 0 ? "open" : "closed",
+      ...(index === 5 ? { pull_request: {} } : {}),
+      labels: ["busy", "busy,too"]
+    })),
+    // Exactly as many users as the sample.
+    ...Array.from({ length: 10 }, (_, index) => ({ number: 40 + index, state: "open", labels: ["ten"] }))
   ];
   const mixedLive = structuredClone(desired).slice(1);
   mixedLive[0].color = mixedLive[0].color === "000000" ? "FFFFFF" : "000000";
   const guardPlan = extras => planChanges(desired, [...mixedLive, ...extras.map(name => (
     { name, color: "ABCDEF", description: "extra" }
   ))]);
-  const guarded = async extras => {
+  const guarded = async (extras, fakeOptions) => {
     const state = { applying: false };
     const changes = guardPlan(extras);
-    const outcome = await withFakeGitHub(fakeIssues, () => guardAndApplyChanges("fixture/repo", "token", changes, state));
+    const outcome = await withFakeGitHub(fakeIssues, () => guardAndApplyChanges("fixture/repo", "token", changes, state), fakeOptions);
     return { ...outcome, changes, state };
   };
+  const scanRequests = outcome => outcome.requests.filter(request => (
+    request.path.endsWith("/issues") && !request.query.has("labels")
+  ));
 
   const openUse = await guarded(["stale"]);
   assert.ok(openUse.error, "a label on an open issue must not be deleted");
@@ -619,7 +732,9 @@ async function runSelfTest(manifestPath) {
   const openQuery = openUse.requests.find(request => request.path.endsWith("/issues"));
   assert.equal(openQuery.query.get("labels"), "stale");
   assert.equal(openQuery.query.get("state"), "all");
-  assert.equal(openQuery.query.get("per_page"), "1");
+  assert.equal(openQuery.query.get("per_page"), String(USAGE_SAMPLE_SIZE + 1));
+  assert.equal(openQuery.query.get("direction"), "asc");
+  assert.deepEqual(scanRequests(openUse), [], "a name the filter expresses needs no scan");
   process.stdout.write(`SELF-TEST GUARD (in use, open issue): ${openUse.error.message}\n`);
 
   const closedPull = await guarded(["old-pr"]);
@@ -627,15 +742,59 @@ async function runSelfTest(manifestPath) {
   assert.match(closedPull.error.message, /"old-pr" \(pull request #9\)/);
   assert.deepEqual(closedPull.mutations, []);
 
-  const comma = await guarded(["a,b", "unused"]);
-  assert.ok(comma.error, "a name the issues filter cannot express must be refused");
-  assert.match(comma.error.message, /use cannot be queried reliably: "a,b" \(contains a comma/);
-  assert.doesNotMatch(comma.error.message, /"unused"/);
-  assert.deepEqual(comma.mutations, [], "a refused name blocks every mutation");
-  assert.ok(!comma.requests.some(request => request.query.get("labels") === "a,b"));
+  const busyUsers = "issue #20, issue #21, issue #22, issue #23, issue #24, pull request #25, issue #26, issue #27, issue #28, issue #29, and others";
+  const busy = await guarded(["busy"]);
+  assert.ok(busy.error.message.includes(`"busy" (${busyUsers})`), "ten users, lowest first, and others");
+  assert.deepEqual(busy.mutations, []);
+  const ten = await guarded(["ten"]);
+  assert.ok(ten.error.message.includes('"ten" (issue #40, issue #41, issue #42, issue #43, issue #44, issue #45, issue #46, issue #47, issue #48, issue #49).'), "exactly ten users, no others");
+  process.stdout.write(`SELF-TEST GUARD (usage sample): ${busy.error.message}\n`);
+
+  const commaUnused = await guarded(["a,b"]);
+  assert.equal(commaUnused.error, null, "an unused label with a comma is deleted after a complete scan");
+  assert.deepEqual(commaUnused.mutations.map(request => request.method), ["PATCH", "POST", "DELETE"]);
+  assert.equal(decodeURIComponent(commaUnused.mutations[2].path.split("/labels/")[1]), "a,b");
+  assert.ok(!commaUnused.requests.some(request => request.query.get("labels") === "a,b"), "the filter is never asked for a comma");
+  const scanPages = scanRequests(commaUnused);
+  assert.equal(scanPages.length, 1);
+  assert.equal(scanPages[0].query.get("state"), "all");
+  assert.equal(scanPages[0].query.get("per_page"), String(ISSUES_PER_PAGE));
+  assert.ok(commaUnused.requests.indexOf(scanPages[0]) < commaUnused.requests.indexOf(commaUnused.mutations[0]), "the scan precedes every mutation");
+
+  const commaUsed = await guarded(["x,y"]);
+  assert.match(commaUsed.error.message, /still in use by an issue or pull request: "x,y" \(issue #12\)/);
+  assert.deepEqual(commaUsed.mutations, []);
+  const commaBusy = await guarded(["busy,too"]);
+  assert.ok(commaBusy.error.message.includes(`"busy,too" (${busyUsers})`), "the scan samples like the filter");
+
+  // A two-page scan: every page but the last is full.
+  const twoPages = await guarded(["x,y"], {
+    scanPage: (page, perPage) => (page === 1
+      ? Array.from({ length: perPage }, (_, index) => ({ number: 100 + index, labels: [] }))
+      : [{ number: 7, pull_request: {}, labels: [{ name: "X,Y" }] }])
+  });
+  assert.match(twoPages.error.message, /"x,y" \(pull request #7\)/);
+  assert.equal(scanRequests(twoPages).length, 2);
+
+  const notArray = await guarded(["a,b", "unused"], { scanPage: () => ({ message: "Server Error" }) });
+  assert.match(notArray.error.message, /use cannot be queried reliably: "a,b" \(the issues scan response is not an array\)/);
+  assert.doesNotMatch(notArray.error.message, /"unused"/);
+  assert.deepEqual(notArray.mutations, [], "a refused name blocks every mutation");
+  const badItem = await guarded(["a,b"], { scanPage: () => [{ number: 5, labels: "a,b" }] });
+  assert.match(badItem.error.message, /"a,b" \(the issues scan returned a malformed item on page 1\)/);
+  assert.deepEqual(badItem.mutations, []);
+  const truncated = await guarded(["a,b"], {
+    scanPage: (page, perPage) => Array.from({ length: perPage }, (_, index) => (
+      { number: (page - 1) * perPage + index + 1, labels: [{ name: "other" }] }
+    ))
+  });
+  assert.match(truncated.error.message, new RegExp(`"a,b" \\(the issues scan reached its ${MAX_ISSUE_SCAN_PAGES}-page limit before the last page\\)`));
+  assert.equal(scanRequests(truncated).length, MAX_ISSUE_SCAN_PAGES);
+  assert.deepEqual(truncated.mutations, []);
+  process.stdout.write(`SELF-TEST GUARD (truncated scan): ${truncated.error.message}\n`);
 
   const both = await guarded(["stale", "old-pr", "x,y"]);
-  assert.match(both.error.message, /"old-pr" \(pull request #9\), "stale" \(issue #3\); use cannot be queried reliably: "x,y"/);
+  assert.match(both.error.message, /"old-pr" \(pull request #9\), "stale" \(issue #3\), "x,y" \(issue #12\)\./);
   assert.deepEqual(both.mutations, []);
 
   const unused = await guarded(["unused: a/b é"]);
@@ -649,7 +808,44 @@ async function runSelfTest(manifestPath) {
   const noDeletion = await withFakeGitHub(fakeIssues, () => guardAndApplyChanges("fixture/repo", "token", guardPlan([]), { applying: false }));
   assert.equal(noDeletion.error, null);
   assert.equal(noDeletion.requests.filter(request => request.method === "GET").length, 0, "no deletion, no query");
-  process.stdout.write("SELF-TEST PASS: deletion guard refuses labels in use (open issue, closed pull request) and unqueryable names before any mutation; an unused extra label is deleted\n");
+  process.stdout.write("SELF-TEST PASS: deletion guard refuses labels in use (open issue, closed pull request, a name with a comma) with up to ten users, and names whose use cannot be determined (malformed or truncated scan), before any mutation; unused extra labels, with or without a comma, are deleted\n");
+
+  // Dry run: the full plan, blocked deletions marked, nothing changed.
+  const summaryBase = { manifest, manifestPath: "fixture-labels.json", desiredLabels: desired };
+  const previewChanges = guardPlan(["stale", "unused", "x,y"]);
+  let preview = null;
+  const dryRun = await withFakeGitHub(fakeIssues, async () => {
+    preview = await dryRunSummary("fixture/repo", "token", summaryBase, previewChanges);
+  });
+  assert.equal(dryRun.error, null, "a dry run with a label in use succeeds");
+  assert.deepEqual(dryRun.mutations, [], "a dry run changes nothing");
+  assert.match(preview, /Mode: `reconcile` \(dry run\)/);
+  assert.match(preview, new RegExp(`Planned changes: \\*\\*${previewChanges.length}\\*\\*`));
+  assert.match(preview, /Create \/ update \/ delete: \*\*1 \/ 1 \/ 3\*\*/);
+  assert.match(preview, /Blocked deletions: \*\*2\*\*/);
+  const previewRows = preview.split("\n").filter(line => /^\| (update|create|delete) \|/.test(line)).map(tableCells);
+  assert.deepEqual(previewRows.map(cells => cells[0]), previewChanges.map(change => change.action), "every planned change is listed");
+  assert.deepEqual(previewRows.filter(cells => cells[0] === "delete"), [
+    ["delete", "`stale`", "outside the manifest; blocked: in use by issue #3"],
+    ["delete", "`unused`", "outside the manifest"],
+    ["delete", "`x,y`", "outside the manifest; blocked: in use by issue #12"]
+  ]);
+  assert.match(preview, /A reconcile would refuse the blocked deletions and change nothing/);
+  let unknownPreview = null;
+  const unknown = await withFakeGitHub(fakeIssues, async () => {
+    unknownPreview = await dryRunSummary("fixture/repo", "token", summaryBase, guardPlan(["a,b"]));
+  }, { scanPage: () => null });
+  assert.equal(unknown.error, null);
+  assert.deepEqual(unknown.mutations, []);
+  assert.ok(unknownPreview.includes("| delete | `a,b` | outside the manifest; blocked: use cannot be queried reliably (the issues scan response is not an array) |"));
+  let cleanPreview = null;
+  await withFakeGitHub(fakeIssues, async () => {
+    cleanPreview = await dryRunSummary("fixture/repo", "token", summaryBase, guardPlan(["unused"]));
+  });
+  assert.match(cleanPreview, /Blocked deletions: \*\*0\*\*/);
+  assert.doesNotMatch(cleanPreview, /A reconcile would refuse/);
+  process.stdout.write(`SELF-TEST DRY RUN: ${previewRows.find(cells => cells[1] === "`stale`").join(" | ")}\n`);
+  process.stdout.write("SELF-TEST PASS: a reconcile dry run prints the full plan, marks each blocked deletion with its users or the reason its use cannot be determined, and changes nothing\n");
 
   // Summary values: one code span per value, longer than its backtick runs.
   assert.equal(markdownCode("plain"), "`plain`");
@@ -717,7 +913,8 @@ async function main() {
   const changes = planChanges(desired, live, { prune: manifest.prune });
   runState.changes = changes;
   if (options.mode === "reconcile" && options.dryRun) {
-    await assertDeletionsAllowed(options.repository, process.env.GITHUB_TOKEN, changes);
+    await publishSummary(await dryRunSummary(options.repository, process.env.GITHUB_TOKEN, summaryBase, changes));
+    return;
   }
   if (options.mode === "plan" || options.dryRun) {
     await publishSummary(renderSummary({ mode: options.mode, ...summaryBase, changes, dryRun: options.dryRun }));
