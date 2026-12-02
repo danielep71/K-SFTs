@@ -138,7 +138,7 @@ resolved here or assigned to the issue that resolves it.
 | Products | D4 closed: all five supported |
 | Haircut-table eligibility | D6 closed: as the prototype |
 | Formulas and tables not checked against the registered copies | #173 traces and checks every supported rule; the risk-weight table stays unchecked while it is illustrative |
-| Demo expected values outside the test-case format | #174 converts them, after #248 |
+| Demo expected values outside the test-case format | Converted by #174: each of the 11 netting sets of the demo portfolio is a fixture `illustrative-*` with an expected file in the test-case format (the three refusals above included); the demo file stays for the TestCatalogue |
 | `src/core/` reads and writes sheets; the formulas live in `src/modules/` | [Architecture waiver](#architecture-waiver) until v1.0.0; #249 |
 | Assumption 1, mixed netting sets at 10 BD | Kept, supported |
 | Assumption 2, one haircut per issue | Kept: differing descriptions make the netting set INVALID |

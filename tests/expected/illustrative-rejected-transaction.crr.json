@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "kind": "sft-expected",
+  "fixture": "illustrative-rejected-transaction",
+  "regime": "CRR",
+  "outputs": [
+    {
+      "quantity": "netting_set_status",
+      "netting_set": "DEMO-REJECTED",
+      "transaction": null,
+      "rule": null,
+      "text": "INCOMPLETE: 1 of 2 transaction(s) rejected",
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Status of the netting set under SUPPORT_MATRIX.md: a transaction with an asset or transaction code outside the support matrix is rejected and the exposure of the netting set is withheld (D4, D6). Computed by tests/derivations/sft_reference.py from the fixture illustrative-rejected-transaction with the parameters of tests/derivations/prototype/demo-portfolio.json; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    }
+  ]
+}

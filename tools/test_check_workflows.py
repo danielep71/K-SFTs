@@ -171,6 +171,31 @@ class WorkflowInvariantTests(unittest.TestCase):
         node["with"]["node-version"] = "22"
         self.assertFinding("actions/setup-node `node-version` is '22'")
 
+    def fixture_step(self) -> dict[str, Any]:
+        steps = self.repo.job("repository-integrity.yml", "repository-integrity")["steps"]
+        return next(step for step in steps if cw.FIXTURE_RUNNER in str(step.get("run", "")))
+
+    def test_required_job_runs_the_numerical_fixtures(self) -> None:
+        self.assertIn("test-results/fixture-run", self.fixture_step()["run"])
+        steps = self.repo.job("repository-integrity.yml", "repository-integrity")["steps"]
+        steps.remove(self.fixture_step())
+        self.assertFinding("must run tools/run_fixtures.py in exactly one step, not 0")
+
+    def test_numerical_fixtures_run_once(self) -> None:
+        steps = self.repo.job("repository-integrity.yml", "repository-integrity")["steps"]
+        steps.append(dict(self.fixture_step()))
+        self.assertFinding("must run tools/run_fixtures.py in exactly one step, not 2")
+
+    def test_numerical_fixture_step_cannot_be_skipped_or_ignored(self) -> None:
+        self.fixture_step()["continue-on-error"] = True
+        self.assertFinding("the tools/run_fixtures.py step has `continue-on-error`")
+        del self.fixture_step()["continue-on-error"]
+        self.fixture_step()["if"] = "github.event_name == 'push'"
+        self.assertFinding("the tools/run_fixtures.py step has `if`")
+        del self.fixture_step()["if"]
+        self.repo.job("repository-integrity.yml", "repository-integrity")["continue-on-error"] = True
+        self.assertFinding("required job repository-integrity has `continue-on-error`")
+
     def test_required_concurrency_per_ref(self) -> None:
         self.repo.workflows["repository-integrity.yml"]["concurrency"] = {
             "group": "repository-integrity-${{ github.ref }}", "cancel-in-progress": True}

@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-large-netting-set-disputes",
+  "synthetic": true,
+  "description": "A large or illiquid netting set with margin disputes remargined every 3 days: the 20 BD floor doubled to 40 BD; ported from CRR-LARGE",
+  "category": "boundary",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "CRR-LARGE",
+      "counterparty_id": "BANK-D",
+      "inputs": {
+        "master_netting_agreement_flag": true,
+        "settlement_currency_code": "EUR",
+        "counterparty_class_code": "INST",
+        "counterparty_credit_quality_step_count": 3,
+        "remargin_frequency_business_days": 3,
+        "large_or_illiquid_flag": true,
+        "margin_disputes_flag": true,
+        "zero_haircut_conditions_flag": false
+      },
+      "transactions": [
+        {
+          "id": "LG-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-10",
+            "maturity_date": "2026-12-10",
+            "asset_code": "CASH",
+            "market_value_amount": 25000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "LG-T2",
+          "product": "securities_borrowing",
+          "inputs": {
+            "start_date": "2026-09-20",
+            "asset_code": "CASH",
+            "market_value_amount": 16000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "LG1-L2",
+          "transaction_id": "LG-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "XS-CORP-2028",
+            "issuer_code": "CORP",
+            "credit_quality_step_count": 2,
+            "security_maturity_date": "2028-06-30",
+            "market_value_amount": 26000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "LG2-L1",
+          "transaction_id": "LG-T2",
+          "inputs": {
+            "asset_code": "EQUITY",
+            "issue_id": "EQ-GAMMA",
+            "listing_code": "MAIN",
+            "market_value_amount": 15000000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -240,6 +240,30 @@ to v1.0.0.
   `tests/derivations/prototype/regulatory-tables.json`); the list is in
   `docs/methodology/RULES.md`. No calculation changed: the VBA differs by
   comments only and the template's formulas and values are unchanged.
+- The numerical cases exist (#174): 19 `illustrative-*` fixtures in
+  `tests/fixtures/`, each with expected results in `tests/expected/` in the
+  `TEST_CASES.md` format. They are the 11 netting sets of the prototype's
+  demo portfolio, one fixture each (the BCBS, QCCP and rejected-transaction
+  refusals included), and eight more: an over-collateralised netting set
+  (E\* floored at 0), single transactions without a master netting
+  agreement, the 20 BD holding period and its doubling (Article 285), a
+  currency mismatch per currency, the 0% haircut not declared, and a
+  reporting date before 2025-01-01. The expected values come only from my
+  Python reference, `tests/derivations/sft_reference.py`, in a new fixture
+  mode (`--fixtures`, `--write-expected`, `--check`; the gate
+  `fixture-expected` fails if an expected file differs from it). Every value
+  is `illustrative`: no case validates a rule. The fixture keys of the
+  prototype are fixed once in a table of `TEST_CASES.md`, read by
+  `tools/fixture_keys.py`. `tools/run_fixtures.py` loads each fixture into
+  the template in a headless LibreOffice, runs the engine and compares every
+  output with its tolerance (all 204 pass, to the bit); it writes
+  `test-results/fixture-run.json`, and runs as a step of the required job
+  of `Repository integrity`, which `workflow-invariants` requires. It is
+  not Excel evidence. `check_test_cases.py` lets an `invalid` case, and only that
+  category, be dated before 2025-01-01, so that the refusal of such a date
+  has a case. The placeholder `illustrative-format-example` is removed. No
+  VBA or template change: `tools/lo_regression.py` is split into reusable
+  functions and still gives the same 118 figures.
 
 ### Fixed
 
