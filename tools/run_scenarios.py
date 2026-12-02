@@ -337,6 +337,8 @@ def evaluate_scenario(scenario: Scenario, run: ScenarioRun) -> Outcome:
 AMOUNT_TOLERANCE = {"absolute": 1e-6, "relative": 1e-9}
 FIGURES = ("E* (EAD)", "Risk weight (illustrative)", "RWA (illustrative)",
            "Own funds requirement (illustrative)")
+# What Results may show for a netting set that is not VALID: who it is and why, never a figure.
+IDENTITY_COLUMNS = frozenset({"NettingSetID", "Counterparty", "Regime", "MNA", "Exposure class", "Status"})
 TOTAL_STATUS = re.compile(r"^(\d+) of (\d+) netting set\(s\) VALID; (\d+) withheld$")
 
 
@@ -415,9 +417,8 @@ def valid_findings(ns: str, row: Mapping[str, Any], rows: Sequence[Mapping[str, 
 
 def withheld_findings(ns: str, row: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> list[str]:
     """A netting set that is not VALID shows no figure, which would read as 0, and no position."""
-    found = [f"{ns}: {row.get('Status')!r} but {key} shows {row.get(key)!r}"
-             for key in (*FIGURES, "Sum E (lent)", "Sum C (received)")
-             if row.get(key) not in ("", None)]
+    found = [f"{ns}: {row.get('Status')!r} but {key} shows {value!r}"
+             for key, value in row.items() if key not in IDENTITY_COLUMNS and value not in ("", None)]
     if rows:
         found.append(f"{ns}: {row.get('Status')!r} but Positions holds {len(rows)} row(s) for it")
     return found
@@ -450,6 +451,8 @@ def reconcile(run: ScenarioRun, capital_ratio: float) -> list[str]:
     sets = {key: row for key, row in run.results.items() if row.get("Status") is not None
             and not str(key).startswith("TOTAL")}
     found: list[str] = []
+    orphans = sorted({str(r.get("NettingSetID")) for r in run.positions if r.get("NettingSetID") not in sets})
+    found += [f"Positions holds rows for {name!r}, which has no netting-set row on Results" for name in orphans]
     for ns, row in sets.items():
         rows = [r for r in run.positions if r.get("NettingSetID") == ns]
         found += (valid_findings(ns, row, rows, capital_ratio) if row.get("Status") == "VALID"

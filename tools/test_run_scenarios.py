@@ -350,6 +350,27 @@ class ReconcileTests(unittest.TestCase):
         run_.positions = [{"NettingSetID": "W", "Kind": "TRANSACTION"}]
         self.assertTrue(any("Positions holds 1 row" in f for f in rs.reconcile(run_, RATIO)))
 
+    def test_no_calculation_column_of_a_withheld_netting_set_may_hold_a_value(self) -> None:
+        for key, value in (("Net exposure", 0.0), ("FX term", 123.0), ("Holding period T_M (BD)", 5.0),
+                           ("N (issues)", 0.0), ("Risk weight key", "INST_CQS1")):
+            run_ = withheld_run()
+            assert run_.results is not None
+            run_.results["W"][key] = value
+            self.assertTrue(any(key in f for f in rs.reconcile(run_, RATIO)), key)
+        run_ = withheld_run()
+        assert run_.results is not None
+        run_.results["W"].update({"Counterparty": "BANK", "Exposure class": "INST", "Regime": "CRR"})
+        self.assertEqual(rs.reconcile(run_, RATIO), [])
+
+    def test_a_positions_row_without_a_netting_set_on_results_is_found(self) -> None:
+        run_ = netted_run()
+        assert run_.positions is not None
+        run_.positions.append({"NettingSetID": "ORPHAN", "Kind": "TRANSACTION", "E* (transaction)": 12345.0})
+        self.assertTrue(any("'ORPHAN'" in f for f in rs.reconcile(run_, RATIO)))
+        run_ = withheld_run()
+        run_.positions = [{"NettingSetID": "OTHER", "Kind": "ISSUE"}]
+        self.assertTrue(any("'OTHER'" in f for f in rs.reconcile(run_, RATIO)))
+
     def test_the_total_is_the_sum_of_the_valid_netting_sets_and_counts_them(self) -> None:
         for key in ("E* (EAD)", "RWA (illustrative)", "Own funds requirement (illustrative)"):
             run_ = netted_run()
