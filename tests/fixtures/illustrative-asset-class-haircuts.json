@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-asset-class-haircuts",
+  "synthetic": true,
+  "description": "Seven transactions without netting, each secured by one asset class not yet exercised: gold, equity of a main index, other listed equity, equity of another listing (not eligible), securitisation of CQS 1 and 3 with 4 years to run, and an asset of another type",
+  "category": "boundary",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "NS-ASSET-CLASSES",
+      "counterparty_id": "CORP-A",
+      "inputs": {
+        "master_netting_agreement_flag": false,
+        "counterparty_class_code": "CORP",
+        "counterparty_credit_quality_step_count": 2,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false
+      },
+      "transactions": [
+        {
+          "id": "AC-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "AC-T2",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "AC-T3",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "AC-T4",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "AC-T5",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "AC-T6",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "AC-T7",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "AC-C1",
+          "transaction_id": "AC-T1",
+          "inputs": {
+            "asset_code": "GOLD",
+            "issue_id": "GOLD-BULLION",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "AC-C2",
+          "transaction_id": "AC-T2",
+          "inputs": {
+            "asset_code": "EQUITY",
+            "issue_id": "EQ-MAIN",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR",
+            "listing_code": "MAIN"
+          }
+        },
+        {
+          "id": "AC-C3",
+          "transaction_id": "AC-T3",
+          "inputs": {
+            "asset_code": "EQUITY",
+            "issue_id": "EQ-LISTED",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR",
+            "listing_code": "LISTED"
+          }
+        },
+        {
+          "id": "AC-C4",
+          "transaction_id": "AC-T4",
+          "inputs": {
+            "asset_code": "EQUITY",
+            "issue_id": "EQ-OTHER",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR",
+            "listing_code": "OTHER"
+          }
+        },
+        {
+          "id": "AC-C5",
+          "transaction_id": "AC-T5",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "SEC-CQS1",
+            "issuer_code": "SEC",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2030-09-30",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "AC-C6",
+          "transaction_id": "AC-T6",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "SEC-CQS3",
+            "issuer_code": "SEC",
+            "credit_quality_step_count": 3,
+            "security_maturity_date": "2030-09-30",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "AC-C7",
+          "transaction_id": "AC-T7",
+          "inputs": {
+            "asset_code": "OTHER",
+            "issue_id": "OTHER-ASSET",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}

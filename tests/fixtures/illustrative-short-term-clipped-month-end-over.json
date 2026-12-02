@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-short-term-clipped-month-end-over",
+  "synthetic": true,
+  "description": "A maturity on 1 March, one day after the clipped end of February, does not take the short-term risk weight (unrated institution, SCRA grade A)",
+  "category": "boundary",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "NS-ST-MONTH-END-OVER",
+      "counterparty_id": "BANK-S",
+      "inputs": {
+        "master_netting_agreement_flag": true,
+        "counterparty_class_code": "INST",
+        "counterparty_credit_quality_step_count": null,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false,
+        "scra_grade_code": "A"
+      },
+      "transactions": [
+        {
+          "id": "MONTHENDOVER-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-11-30",
+            "maturity_date": "2027-03-01",
+            "asset_code": "CASH",
+            "market_value_amount": 10000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "MONTHENDOVER-C1",
+          "transaction_id": "MONTHENDOVER-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "DE-BUND-2030",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2029-08-15",
+            "market_value_amount": 10000000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}
