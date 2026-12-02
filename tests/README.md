@@ -55,6 +55,16 @@ a fixture are in
 - Test modules call the facade or the core directly; they never enter the
   production import set.
 
+<a id="running-everything"></a>
+
+## ▶️ Running everything
+
+`python tools/run_tests.py` runs the static gates, the numerical fixtures and
+the function cases, workbook scenarios and reconciliations, and exits 0 only
+if all three passed (1: one failed; 2: one could not run, which is not a
+pass). It does not run the VBA suites below, which need Excel. Details and
+options: [tools/README.md](../tools/README.md#run-tests).
+
 <a id="vba-harness"></a>
 
 ## 🧰 VBA harness

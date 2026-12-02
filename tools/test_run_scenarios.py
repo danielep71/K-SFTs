@@ -64,7 +64,7 @@ class Workspace:
 
     def __init__(self, root: Path) -> None:
         self.root = root
-        for relative in (fixture_keys.DOCUMENT, rs.FUNCTIONS, rs.WORKBOOK):
+        for relative in (fixture_keys.DOCUMENT, rs.FUNCTIONS, rs.WORKBOOK, rs.PARAMETERS):
             (root / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / relative, root / relative)
         (root / rs.FIXTURES).mkdir(parents=True)
@@ -244,6 +244,138 @@ class EvaluateScenarioTests(unittest.TestCase):
         self.assertFalse(rs.evaluate_scenario(scenario(transaction_rows={"A": 0}), run(transactions=rows)).passed)
 
 
+RATIO = 0.08
+
+
+def netted_run() -> rs.ScenarioRun:
+    """One VALID netting set under a netting agreement, built so that every sum reconciles."""
+    row = {"NettingSetID": "A", "MNA": "Y", "Status": "VALID", "Sum E (lent)": 100.0,
+           "Sum C (received)": 90.0, "Net exposure": 2.0, "Gross exposure": 6.0, "N (issues)": 4.0,
+           "0.4 x net": 0.8, "0.6 x gross / sqrt(N)": 1.8, "FX term": 0.5,
+           "E* (EAD)": 100.0 - 90.0 + 0.8 + 1.8 + 0.5, "Risk weight (illustrative)": 0.5}
+    row["RWA (illustrative)"] = row["E* (EAD)"] * 0.5
+    row["Own funds requirement (illustrative)"] = row["RWA (illustrative)"] * RATIO
+    total = {"NettingSetID": "TOTAL CRR", "E* (EAD)": row["E* (EAD)"], "RWA (illustrative)": row["RWA (illustrative)"],
+             "Own funds requirement (illustrative)": row["Own funds requirement (illustrative)"],
+             "Status": "1 of 1 netting set(s) VALID; 0 withheld"}
+    positions = [
+        {"NettingSetID": "A", "Kind": "CURRENCY", "Lent / posted (E)": 100.0, "Received / held (C)": 60.0, "FX term": 0.5},
+        {"NettingSetID": "A", "Kind": "CURRENCY", "Lent / posted (E)": 0.0, "Received / held (C)": 30.0},
+        {"NettingSetID": "A", "Kind": "ISSUE", "E_s x H_s": 5.0, "|E_s| x H_s": 5.0, "Counted in N / currency role": "Y"},
+        {"NettingSetID": "A", "Kind": "ISSUE", "E_s x H_s": -3.0, "|E_s| x H_s": 1.0, "Counted in N / currency role": "Y"},
+        {"NettingSetID": "A", "Kind": "ISSUE", "E_s x H_s": 0.0, "|E_s| x H_s": 0.0, "Counted in N / currency role": "Y"},
+        {"NettingSetID": "A", "Kind": "ISSUE", "E_s x H_s": 0.0, "|E_s| x H_s": 0.0, "Counted in N / currency role": "Y"}]
+    return rs.ScenarioRun("OK", [], {"A": row, "TOTAL CRR": total}, [], positions)
+
+
+def single_run() -> rs.ScenarioRun:
+    row = {"NettingSetID": "B", "MNA": "N", "Status": "VALID", "Sum E (lent)": 30.0, "Sum C (received)": 36.0,
+           "FX term": 1.0, "E* (EAD)": 1.0, "Risk weight (illustrative)": 1.0, "RWA (illustrative)": 1.0,
+           "Own funds requirement (illustrative)": RATIO}
+    total = {"NettingSetID": "TOTAL CRR", "E* (EAD)": 1.0, "RWA (illustrative)": 1.0,
+             "Own funds requirement (illustrative)": RATIO, "Status": "1 of 1 netting set(s) VALID; 0 withheld"}
+    positions = [
+        {"NettingSetID": "B", "Kind": "TRANSACTION", "Position": "T1", "Lent / posted (E)": 10.0,
+         "Received / held (C)": 16.0, "FX term": 0.0, "E x (1 + H)": 10.0, "C x (1 - H - Hfx)": 11.0,
+         "E* (transaction)": 0.0},
+        {"NettingSetID": "B", "Kind": "TRANSACTION", "Position": "T2", "Lent / posted (E)": 20.0,
+         "Received / held (C)": 20.0, "FX term": 1.0, "E x (1 + H)": 20.0, "C x (1 - H - Hfx)": 19.0,
+         "E* (transaction)": 1.0}]
+    return rs.ScenarioRun("OK", [], {"B": row, "TOTAL CRR": total}, [], positions)
+
+
+def withheld_run() -> rs.ScenarioRun:
+    row = {"NettingSetID": "W", "MNA": "Y", "Status": "INCOMPLETE: 1 of 2 transaction(s) rejected"}
+    total = {"NettingSetID": "TOTAL CRR", "E* (EAD)": 0.0, "RWA (illustrative)": 0.0,
+             "Own funds requirement (illustrative)": 0.0, "Status": "0 of 1 netting set(s) VALID; 1 withheld"}
+    return rs.ScenarioRun("OK", [], {"W": row, "TOTAL CRR": total}, [], [])
+
+
+class ReconcileTests(unittest.TestCase):
+    def test_a_run_whose_outputs_agree_reconciles(self) -> None:
+        for run_ in (netted_run(), single_run(), withheld_run()):
+            self.assertEqual(rs.reconcile(run_, RATIO), [])
+
+    def test_a_stopped_run_with_nothing_written_reconciles_and_leftover_rows_do_not(self) -> None:
+        self.assertEqual(rs.reconcile(rs.ScenarioRun("STOPPED", [], {}, [], []), RATIO), [])
+        left = rs.ScenarioRun("STOPPED", [], {}, [], [{"NettingSetID": "X", "Kind": "ISSUE"}])
+        self.assertTrue(rs.reconcile(left, RATIO))
+
+    def test_an_unreadable_table_does_not_reconcile(self) -> None:
+        self.assertTrue(rs.reconcile(rs.ScenarioRun("OK"), RATIO))
+
+    def test_each_netted_figure_is_tied_to_its_positions(self) -> None:
+        for key in ("Sum E (lent)", "Sum C (received)", "Net exposure", "Gross exposure", "N (issues)",
+                    "0.4 x net", "0.6 x gross / sqrt(N)", "FX term", "E* (EAD)"):
+            run_ = netted_run()
+            assert run_.results is not None
+            run_.results["A"][key] = run_.results["A"][key] + 1.0
+            self.assertTrue(rs.reconcile(run_, RATIO), key)
+
+    def test_each_single_figure_is_tied_to_its_transactions(self) -> None:
+        for key in ("Sum E (lent)", "Sum C (received)", "FX term", "E* (EAD)"):
+            run_ = single_run()
+            assert run_.results is not None
+            run_.results["B"][key] = run_.results["B"][key] + 1.0
+            self.assertTrue(rs.reconcile(run_, RATIO), key)
+        run_ = single_run()
+        assert run_.positions is not None
+        run_.positions[1]["E* (transaction)"] = 2.0
+        self.assertTrue(any("its terms give" in f for f in rs.reconcile(run_, RATIO)))
+
+    def test_the_own_funds_chain_and_the_sign_are_checked(self) -> None:
+        run_ = netted_run()
+        assert run_.results is not None
+        run_.results["A"]["Own funds requirement (illustrative)"] += 1.0
+        self.assertTrue(any("own funds requirement" in f for f in rs.reconcile(run_, RATIO)))
+        run_ = netted_run()
+        assert run_.results is not None
+        run_.results["A"]["RWA (illustrative)"] += 1.0
+        self.assertTrue(any("RWA is not" in f for f in rs.reconcile(run_, RATIO)))
+        self.assertTrue(rs.reconcile(netted_run(), RATIO * 2))
+
+    def test_a_valid_netting_set_with_a_blank_figure_does_not_reconcile(self) -> None:
+        run_ = netted_run()
+        assert run_.results is not None
+        run_.results["A"]["RWA (illustrative)"] = ""
+        self.assertTrue(any("not a number" in f for f in rs.reconcile(run_, RATIO)))
+
+    def test_a_netting_set_that_is_not_valid_shows_no_figure_and_no_position(self) -> None:
+        for key in ("E* (EAD)", "RWA (illustrative)", "Sum E (lent)"):
+            run_ = withheld_run()
+            assert run_.results is not None
+            run_.results["W"][key] = 0.0          # a zero would read as an exposure of 0
+            self.assertTrue(any("shows 0.0" in f for f in rs.reconcile(run_, RATIO)), key)
+        run_ = withheld_run()
+        run_.positions = [{"NettingSetID": "W", "Kind": "TRANSACTION"}]
+        self.assertTrue(any("Positions holds 1 row" in f for f in rs.reconcile(run_, RATIO)))
+
+    def test_the_total_is_the_sum_of_the_valid_netting_sets_and_counts_them(self) -> None:
+        for key in ("E* (EAD)", "RWA (illustrative)", "Own funds requirement (illustrative)"):
+            run_ = netted_run()
+            assert run_.results is not None
+            run_.results["TOTAL CRR"][key] += 1.0
+            self.assertTrue(any("total" in f for f in rs.reconcile(run_, RATIO)), key)
+        run_ = netted_run()
+        assert run_.results is not None
+        run_.results["TOTAL CRR"]["Status"] = "0 of 1 netting set(s) VALID; 1 withheld"
+        self.assertTrue(any("says 0 of 1 VALID" in f for f in rs.reconcile(run_, RATIO)))
+        run_.results["TOTAL CRR"]["Status"] = "fine"
+        self.assertTrue(any("is not in the form" in f for f in rs.reconcile(run_, RATIO)))
+
+    def test_a_missing_or_doubled_total_row_is_found(self) -> None:
+        run_ = netted_run()
+        assert run_.results is not None
+        del run_.results["TOTAL CRR"]
+        self.assertTrue(any("0 total row" in f for f in rs.reconcile(run_, RATIO)))
+
+    def test_a_header_that_drops_the_word_illustrative_is_found(self) -> None:
+        run_ = netted_run()
+        assert run_.results is not None
+        run_.results["A"]["RWA"] = 1.0
+        self.assertTrue(any("illustrative" in f for f in rs.reconcile(run_, RATIO)))
+
+
 class FakeEngine:
     """Answers every case with what it expects, so that a change can break exactly one."""
 
@@ -272,6 +404,8 @@ class FakeEngine:
 
     def run_scenario(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
                      steps: Sequence[Mapping[str, Any]]) -> rs.ScenarioRun:
+        if not self.queue:  # the reconciliation of each fixture: nothing written, nothing to disagree
+            return rs.ScenarioRun("OK", [], {}, [], [])
         item = self.queue.pop(0)
         if self.raises and item.id == self.fail:
             raise RuntimeError("UNO went away")
@@ -319,6 +453,7 @@ class MainTests(unittest.TestCase):
         self.assertEqual(report["status"], "PASS")
         self.assertEqual(report["totals"]["failed"], 0)
         self.assertGreater(report["totals"]["cases"], 50)
+        self.assertGreater(report["totals"]["reconciliations"], 30)
         self.assertTrue(self.engines[0].closed)
         self.assertIn("SCENARIOS PASS", out)
 
