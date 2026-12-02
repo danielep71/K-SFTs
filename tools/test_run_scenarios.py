@@ -249,7 +249,7 @@ RATIO = 0.08
 
 def netted_run() -> rs.ScenarioRun:
     """One VALID netting set under a netting agreement, built so that every sum reconciles."""
-    row = {"NettingSetID": "A", "MNA": "Y", "Status": "VALID", "Sum E (lent)": 100.0,
+    row: dict[str, Any] = {"NettingSetID": "A", "MNA": "Y", "Status": "VALID", "Sum E (lent)": 100.0,
            "Sum C (received)": 90.0, "Net exposure": 2.0, "Gross exposure": 6.0, "N (issues)": 4.0,
            "0.4 x net": 0.8, "0.6 x gross / sqrt(N)": 1.8, "FX term": 0.5,
            "E* (EAD)": 100.0 - 90.0 + 0.8 + 1.8 + 0.5, "Risk weight (illustrative)": 0.5}

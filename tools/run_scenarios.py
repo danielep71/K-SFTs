@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import functools
 import json
 import math
 import platform
@@ -492,6 +493,10 @@ def render_summary(report: Mapping[str, Any], path: Path | None) -> str:
     return "\n".join(lines)
 
 
+def scenario_failures(scenario: Scenario, run: ScenarioRun) -> list[str]:
+    return evaluate_scenario(scenario, run).failures
+
+
 def run_item(root: Path, engine: Engine, mapping: fixture_keys.KeyTables, base: str,
              steps: Sequence[Mapping[str, Any]], outcome: Outcome,
              judge: Callable[[ScenarioRun], list[str]]) -> Outcome:
@@ -519,7 +524,7 @@ def run_all(root: Path, engine: Engine, mapping: fixture_keys.KeyTables,
     for scenario in scenarios:
         outcomes.append(run_item(root, engine, mapping, scenario.base, scenario.steps,
                                  Outcome(scenario.id, "scenario", detail=scenario.description),
-                                 lambda run, s=scenario: evaluate_scenario(s, run).failures))
+                                 functools.partial(scenario_failures, scenario)))
     ratio = capital_ratio(root)
     for path in sorted((root / FIXTURES).glob("*.json")):
         outcomes.append(run_item(root, engine, mapping, path.stem, (),
