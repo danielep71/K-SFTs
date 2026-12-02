@@ -449,6 +449,20 @@ def check_output(output: object, case_id: str, case: Case, regime: str,
     return problems
 
 
+def date_in_window(case: Case, windows: Sequence[tuple[str, str | None]]) -> bool:
+    """Whether the case's date falls in a registered version of the regime.
+
+    The one relaxation: an `invalid` case tests the refusal of a date that no registered version
+    covers, so it may be dated before the earliest version (SUPPORT_MATRIX.md: a reporting date
+    before 2025-01-01 is rejected). A date after a version's end, or in a gap between versions, is
+    still reported, and so is any such date in another category.
+    """
+    if any(start <= case.valuation_date and (end is None or case.valuation_date <= end)
+           for start, end in windows):
+        return True
+    return case.category == "invalid" and case.valuation_date < min(start for start, _ in windows)
+
+
 def check_expected(path: Path, root: Path, cases: Mapping[str, Case], method: Methodology,
                    report: Report) -> None:
     where = rel(path, root)
@@ -473,8 +487,7 @@ def check_expected(path: Path, root: Path, cases: Mapping[str, Case], method: Me
                           "fixture and regime as in the file name")
     case = cases[case_id]
     case.expected_files += 1
-    if not any(start <= case.valuation_date and (end is None or case.valuation_date <= end)
-               for start, end in method.windows[regime]):
+    if not date_in_window(case, method.windows[regime]):
         report.add(where, f"valuation_date {case.valuation_date} is outside every registered "
                           f"{regime} version (methodology README, Version applicability)")
     outputs = data["outputs"] if isinstance(data["outputs"], list) else []

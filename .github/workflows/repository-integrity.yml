@@ -6,9 +6,13 @@ run-name: Repository integrity — ${{ github.ref_name }} @ ${{ github.sha }}
 # branch included), and on every push to the integration branches. No path or
 # branch filter on pull requests: the job reports on every pull request, so it
 # can be a required check.
-# Static checks only: tooling, labels and issue forms, test-case and changelog
-# format, documentation links, VBA source and workflows; no VBA compilation,
-# Excel or request to an external link.
+# tools/check.py makes static checks only: tooling, labels and issue forms,
+# test-case and changelog format, documentation links, VBA source and
+# workflows; no VBA compilation, Excel or request to an external link.
+# The numerical fixtures then run through the exported VBA engine in a headless
+# LibreOffice (tools/run_fixtures.py): every expected output must pass, and
+# workflow-invariants requires that step. LibreOffice is not Excel, and the
+# fixtures are illustrative, so neither is Excel evidence or validation.
 
 on:
   pull_request:
@@ -39,7 +43,7 @@ jobs:
   repository-integrity:
     name: Repository integrity
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
     env:
@@ -105,6 +109,17 @@ jobs:
       - name: Run all checks
         run: python tools/check.py --ci
 
+      # LibreOffice and its UNO bridge come from the Ubuntu archive and run under the
+      # system Python, which the Python set up above does not replace.
+      - name: Install LibreOffice for the numerical fixtures
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            libreoffice-calc python3-uno python3-openpyxl
+
+      - name: Run the numerical fixtures
+        run: /usr/bin/python3 tools/run_fixtures.py | tee test-results/fixture-run.txt
+
       - name: Publish check summary
         if: always()
         run: |
@@ -112,6 +127,13 @@ jobs:
             cat test-results/repository-integrity.md >> "$GITHUB_STEP_SUMMARY"
           else
             echo "No report was produced; inspect the failed setup or execution step." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -f test-results/fixture-run.txt ]]; then
+            {
+              printf '\n## Numerical fixtures\n\n```\n'
+              cat test-results/fixture-run.txt
+              printf '```\n'
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Retain reports and logs

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-single-reverse-repo-bund",
+  "synthetic": true,
+  "description": "A single reverse repo against a Bund under a master netting agreement: one transaction and one security issue (N = 1); ported from netting set CRR-RR-SINGLE of the prototype's demo portfolio",
+  "category": "boundary",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "CRR-RR-SINGLE",
+      "counterparty_id": "BANK-A",
+      "inputs": {
+        "master_netting_agreement_flag": true,
+        "counterparty_class_code": "INST",
+        "counterparty_credit_quality_step_count": 2,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false
+      },
+      "transactions": [
+        {
+          "id": "RS1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 100000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "RS1-L2",
+          "transaction_id": "RS1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "DE-BUND-2030",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2030-08-15",
+            "market_value_amount": 101000000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}

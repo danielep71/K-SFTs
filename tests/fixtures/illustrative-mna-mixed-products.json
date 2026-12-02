@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-mna-mixed-products",
+  "synthetic": true,
+  "description": "Repo, reverse repo and securities lending under one master netting agreement: four issues, a currency mismatch and the 5-day holding period; ported from CRR-MNA",
+  "category": "nominal",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "CRR-MNA",
+      "counterparty_id": "BANK-B",
+      "inputs": {
+        "master_netting_agreement_flag": true,
+        "settlement_currency_code": "EUR",
+        "counterparty_class_code": "INST",
+        "counterparty_credit_quality_step_count": 1,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false
+      },
+      "transactions": [
+        {
+          "id": "MNA-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-01",
+            "maturity_date": "2027-03-01",
+            "asset_code": "CASH",
+            "market_value_amount": 50000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "MNA-T2",
+          "product": "repo",
+          "inputs": {
+            "start_date": "2026-09-15",
+            "maturity_date": "2026-12-15",
+            "asset_code": "DEBT",
+            "issue_id": "IT-BTP-2029",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 3,
+            "security_maturity_date": "2029-02-01",
+            "market_value_amount": 40000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "MNA-T3",
+          "product": "securities_lending",
+          "inputs": {
+            "start_date": "2026-08-03",
+            "asset_code": "EQUITY",
+            "issue_id": "EQ-ALPHA",
+            "listing_code": "MAIN",
+            "market_value_amount": 20000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "MNA-T4",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-22",
+            "maturity_date": "2026-10-22",
+            "asset_code": "CASH",
+            "market_value_amount": 30000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "MNA1-L2",
+          "transaction_id": "MNA-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "FR-OAT-2033",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 2,
+            "security_maturity_date": "2033-05-25",
+            "market_value_amount": 51000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "MNA2-L2",
+          "transaction_id": "MNA-T2",
+          "inputs": {
+            "asset_code": "CASH",
+            "market_value_amount": 38500000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "MNA3-L2",
+          "transaction_id": "MNA-T3",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "US-UST-2036",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2036-02-15",
+            "market_value_amount": 25000000,
+            "currency_code": "USD",
+            "fx_rate": 0.86
+          }
+        },
+        {
+          "id": "MNA4-L2",
+          "transaction_id": "MNA-T4",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "FR-OAT-2033",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 2,
+            "security_maturity_date": "2033-05-25",
+            "market_value_amount": 30600000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}

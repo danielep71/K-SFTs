@@ -19,8 +19,8 @@ from typing import Any
 SCOPE = (
     "Repository tooling, label and issue-form configuration, test-case and changelog format, "
     "documentation links within the repository, static VBA source and workflow checks only; "
-    "these checks compile and run no VBA in Excel, request no external link and check no SFT "
-    "calculation."
+    "these checks compile and run no VBA in Excel, request no external link and validate no SFT "
+    "calculation; the expected test-case files are compared only with the Python reference."
 )
 
 
@@ -109,6 +109,8 @@ def default_gates() -> list[Gate]:
         Gate("issue-config", "python",
              (python, "tools/check_issues.py", "--check-config")),
         Gate("test-cases", "python", (python, "tools/check_test_cases.py")),
+        Gate("fixture-expected", "python",
+             (python, "tests/derivations/sft_reference.py", "--check")),
         Gate("changelog", "python", (python, "tools/check_changelog.py")),
         Gate("links", "python", (python, "tools/check_links.py")),
         Gate("vba-source", "python", (python, "tools/check_vba_source.py")),

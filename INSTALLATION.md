@@ -93,7 +93,7 @@ and from a fresh clone; on Windows they are untested, so use WSL or CI there.
 | Ruff, mypy, PyYAML | 0.17.5, 2.4.1, 6.0.3 | the `ruff`, `mypy` and `workflow-invariants` gates |
 | actionlint | 1.7.12 | the `actionlint` gate |
 | shellcheck | optional | the shell scripts inside workflows, through actionlint; CI's runner has it |
-| LibreOffice, its Python UNO bridge, openpyxl | optional; run with 24.2.7.2 and openpyxl 3.1.5 | `tools/lo_regression.py`, the prototype's headless regression; not a gate and not Excel evidence |
+| LibreOffice, its Python UNO bridge, openpyxl | optional; run with 24.2.7.2 and openpyxl 3.1.5 | `tools/lo_regression.py`, the prototype's headless regression, and `tools/run_fixtures.py`, the numerical fixtures ([tests/README.md](tests/README.md#numerical-fixtures)); the second also runs in the `Repository integrity` workflow. Neither is Excel evidence |
 | xlsxwriter | optional; run with 3.2.9 | `tools/build_template.py`, which regenerates `src/workbook/SFT_Template.xlsx` |
 | Excel | a [supported host](#supported-hosts) | importing, compiling and running the VBA only |
 

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "kind": "sft-expected",
+  "fixture": "illustrative-refused-reporting-date-before-2025",
+  "regime": "CRR",
+  "outputs": [
+    {
+      "quantity": "netting_set_status",
+      "netting_set": "NS-REFUSED-DATE",
+      "transaction": null,
+      "rule": null,
+      "text": "STOPPED",
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Status of the netting set under SUPPORT_MATRIX.md: the run stops: a reporting date before 2025-01-01 is refused (D2). Computed by tests/derivations/sft_reference.py from the fixture illustrative-refused-reporting-date-before-2025 with the parameters of tests/derivations/prototype/demo-portfolio.json; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    }
+  ]
+}
