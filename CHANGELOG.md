@@ -297,6 +297,22 @@ to v1.0.0.
   4 does not, since `IsNumeric(True)` is False in LibreOffice, so that
   regression stays covered by FormulaTest in Excel. No VBA or template change;
   not Excel evidence.
+- The outputs of the engine are reconciled with one another (#175):
+  `tools/run_scenarios.py` runs every fixture unchanged and checks that
+  Positions sums to Results (the currency and issue rows of a netting set under
+  a master netting agreement, the transaction rows of one without), that E* follows
+  from its terms, that RWA is E\* times the risk weight and the own funds
+  requirement RWA times the capital ratio, that the total row is the sum of the
+  VALID netting sets and counts them, that the risk weight, RWA and own funds
+  headers say "(illustrative)", and that a netting set that is not VALID shows no figure
+  and no Positions row, so that nothing withheld reads as 0. All 38 fixtures reconcile;
+  adding 1% to the total of E\*, or to the capital ratio used for own funds, in a
+  copy of the engine makes them fail.
+- `python tools/run_tests.py` runs the gates, the numerical fixtures and the
+  scenarios from one command and reads their exit status the same way: 0 pass,
+  1 a failure, 2 a suite that could not run (for example without
+  LibreOffice), which is never a pass; it prints what was not run, the Excel
+  suites. No VBA or template change.
 
 ### Fixed
 

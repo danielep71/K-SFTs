@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the function cases and the workbook scenarios of tests/scenarios/ against the engine.
 
-Two files, one headless LibreOffice, the harness of tools/lo_regression.py:
+Two files and a third check, one headless LibreOffice, the harness of tools/lo_regression.py:
 
 - tests/scenarios/functions.json: calls of the eight SFT_* worksheet functions with VBA
   arguments (domain edges, Booleans, text, error values, empty arrays, overflow). Each case
@@ -11,6 +11,10 @@ Two files, one headless LibreOffice, the harness of tools/lo_regression.py:
   Checks are compared with what the design says: an input error is listed on Checks and
   withholds what it affects, a damaged layout stops the run, and only the cases that say so
   raise into the caller.
+
+- every fixture of tests/fixtures/ run unchanged: the outputs of the engine reconcile with one
+  another, whatever the expected values say (Positions with Results, E* and the own funds
+  chain, the totals, and a netting set that is not VALID showing no figure at all, never 0).
 
 A function case passes when the outcome and, for a number, the value within
 max(1e-9, 1e-9 x |expected|) are those expected. Every expected value is derived by hand
@@ -27,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import functools
 import json
 import math
 import platform
@@ -44,6 +49,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FUNCTIONS = Path("tests/scenarios/functions.json")
 WORKBOOK = Path("tests/scenarios/workbook.json")
 FIXTURES = Path("tests/fixtures")
+PARAMETERS = Path("tests/derivations/prototype/demo-portfolio.json")
 DEFAULT_REPORT = Path("test-results/scenario-run.json")
 ERROR_CODES = {"#NUM!": 2036, "#VALUE!": 2015, "#REF!": 2023, "#DIV/0!": 2007, "#N/A": 2042}
 TOLERANCE = {"absolute": 1e-9, "relative": 1e-9}
@@ -81,6 +87,7 @@ class ScenarioRun:
     checks: list[dict[str, Any]] | None = None
     results: dict[str, dict[str, Any]] | None = None
     transactions: list[dict[str, Any]] | None = None
+    positions: list[dict[str, Any]] | None = None
 
 
 @dataclass
@@ -323,6 +330,140 @@ def evaluate_scenario(scenario: Scenario, run: ScenarioRun) -> Outcome:
     return outcome
 
 
+# ---------------------------------------------------------------------------
+# Reconciliation: what the engine wrote on Results and Positions must agree with itself
+# ---------------------------------------------------------------------------
+
+AMOUNT_TOLERANCE = {"absolute": 1e-6, "relative": 1e-9}
+FIGURES = ("E* (EAD)", "Risk weight (illustrative)", "RWA (illustrative)",
+           "Own funds requirement (illustrative)")
+# What Results may show for a netting set that is not VALID: who it is and why, never a figure.
+IDENTITY_COLUMNS = frozenset({"NettingSetID", "Counterparty", "Regime", "MNA", "Exposure class", "Status"})
+TOTAL_STATUS = re.compile(r"^(\d+) of (\d+) netting set\(s\) VALID; (\d+) withheld$")
+
+
+def num(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return float(value)
+
+
+def agree(left: object, right: float) -> bool:
+    value = num(left)
+    bound = max(AMOUNT_TOLERANCE["absolute"], AMOUNT_TOLERANCE["relative"] * abs(right))
+    return value is not None and abs(value - right) <= bound
+
+
+def column_sum(rows: Sequence[Mapping[str, Any]], key: str) -> float:
+    return sum(num(row.get(key)) or 0.0 for row in rows)
+
+
+def netted_findings(ns: str, row: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> list[str]:
+    """A netting set under a master netting agreement: currency and issue rows give its sums."""
+    found: list[str] = []
+    currencies = [r for r in rows if r.get("Kind") == "CURRENCY"]
+    issues = [r for r in rows if r.get("Kind") == "ISSUE"]
+    sum_e, sum_c = column_sum(currencies, "Lent / posted (E)"), column_sum(currencies, "Received / held (C)")
+    net = abs(column_sum(issues, "E_s x H_s"))
+    gross = column_sum(issues, "|E_s| x H_s")
+    count = sum(1 for r in issues if r.get("Counted in N / currency role") == "Y")
+    fx_term = column_sum(currencies, "FX term")
+    idiosyncratic = 0.6 * gross / math.sqrt(count) if count else 0.0
+    for label, key, value in (("Sum E", "Sum E (lent)", sum_e), ("Sum C", "Sum C (received)", sum_c),
+                              ("net exposure", "Net exposure", net), ("gross exposure", "Gross exposure", gross),
+                              ("N", "N (issues)", float(count)), ("0.4 x net", "0.4 x net", 0.4 * net),
+                              ("idiosyncratic term", "0.6 x gross / sqrt(N)", idiosyncratic),
+                              ("FX term", "FX term", fx_term)):
+        if not agree(row.get(key), value):
+            found.append(f"{ns}: {label} on Results is {row.get(key)!r}, Positions gives {value!r}")
+    e_star = max(0.0, sum_e - sum_c + 0.4 * net + idiosyncratic + fx_term)
+    if not agree(row.get("E* (EAD)"), e_star):
+        found.append(f"{ns}: E* on Results is {row.get('E* (EAD)')!r}, its terms give {e_star!r}")
+    return found
+
+
+def single_findings(ns: str, row: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> list[str]:
+    """A netting set without netting: one Positions row per transaction, summed on Results."""
+    found: list[str] = []
+    transactions = [r for r in rows if r.get("Kind") == "TRANSACTION"]
+    for label, key, source in (("Sum E", "Sum E (lent)", "Lent / posted (E)"),
+                               ("Sum C", "Sum C (received)", "Received / held (C)"),
+                               ("FX term", "FX term", "FX term"), ("E*", "E* (EAD)", "E* (transaction)")):
+        total = column_sum(transactions, source)
+        if not agree(row.get(key), total):
+            found.append(f"{ns}: {label} on Results is {row.get(key)!r}, the transactions give {total!r}")
+    for r in transactions:
+        e_star = max(0.0, (num(r.get("E x (1 + H)")) or 0.0) - (num(r.get("C x (1 - H - Hfx)")) or 0.0))
+        if not agree(r.get("E* (transaction)"), e_star):
+            found.append(f"{ns} {r.get('Position')}: E* {r.get('E* (transaction)')!r}, its terms give {e_star!r}")
+    return found
+
+
+def valid_findings(ns: str, row: Mapping[str, Any], rows: Sequence[Mapping[str, Any]],
+                   capital_ratio: float) -> list[str]:
+    figures = {key: num(row.get(key)) for key in FIGURES}
+    found = [f"{ns}: VALID, but {key} is {row.get(key)!r}, not a number" for key, v in figures.items() if v is None]
+    if found:
+        return found
+    e_star, weight, rwa = (figures[key] or 0.0 for key in FIGURES[:3])
+    if e_star < 0:
+        found.append(f"{ns}: E* is negative")
+    if not agree(row.get("RWA (illustrative)"), e_star * weight):
+        found.append(f"{ns}: RWA is not E* x the risk weight")
+    if not agree(row.get("Own funds requirement (illustrative)"), rwa * capital_ratio):
+        found.append(f"{ns}: the own funds requirement is not RWA x {capital_ratio}")
+    return found + (netted_findings(ns, row, rows) if row.get("MNA") == "Y" else single_findings(ns, row, rows))
+
+
+def withheld_findings(ns: str, row: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> list[str]:
+    """A netting set that is not VALID shows no figure, which would read as 0, and no position."""
+    found = [f"{ns}: {row.get('Status')!r} but {key} shows {value!r}"
+             for key, value in row.items() if key not in IDENTITY_COLUMNS and value not in ("", None)]
+    if rows:
+        found.append(f"{ns}: {row.get('Status')!r} but Positions holds {len(rows)} row(s) for it")
+    return found
+
+
+def total_findings(results: Mapping[str, Mapping[str, Any]], sets: Mapping[str, Mapping[str, Any]]
+                   ) -> list[str]:
+    totals = [row for key, row in results.items() if key not in sets]
+    if len(totals) != 1:
+        return [f"Results holds {len(totals)} total row(s), expected 1"]
+    row = totals[0]
+    valid = [r for r in sets.values() if r.get("Status") == "VALID"]
+    found = [f"total {key} is {row.get(key)!r}, the VALID netting sets give {column_sum(valid, key)!r}"
+             for key in FIGURES[:1] + FIGURES[2:] if not agree(row.get(key), column_sum(valid, key))]
+    match = TOTAL_STATUS.match(str(row.get("Status")))
+    if match is None:
+        found.append(f"the status of the total, {row.get('Status')!r}, is not in the form 'k of n netting set(s) VALID; m withheld'")
+    elif (int(match[1]), int(match[2]), int(match[3])) != (len(valid), len(sets), len(sets) - len(valid)):
+        found.append(f"the total says {match[1]} of {match[2]} VALID and {match[3]} withheld, Results has "
+                     f"{len(valid)} of {len(sets)} and {len(sets) - len(valid)} withheld")
+    return found
+
+
+def reconcile(run: ScenarioRun, capital_ratio: float) -> list[str]:
+    """Every disagreement of the engine's outputs with each other; empty when they reconcile."""
+    if run.results is None or run.positions is None:
+        return ["Results or Positions could not be read"]
+    if not run.results:
+        return [f"the run left {len(run.positions)} Positions row(s) and no Results row"] if run.positions else []
+    sets = {key: row for key, row in run.results.items() if row.get("Status") is not None
+            and not str(key).startswith("TOTAL")}
+    found: list[str] = []
+    orphans = sorted({str(r.get("NettingSetID")) for r in run.positions if r.get("NettingSetID") not in sets})
+    found += [f"Positions holds rows for {name!r}, which has no netting-set row on Results" for name in orphans]
+    for ns, row in sets.items():
+        rows = [r for r in run.positions if r.get("NettingSetID") == ns]
+        found += (valid_findings(ns, row, rows, capital_ratio) if row.get("Status") == "VALID"
+                  else withheld_findings(ns, row, rows))
+    found += total_findings(run.results, sets)
+    headers = next(iter(run.results.values())).keys()
+    found += [f"the header {name!r} of Results does not say that the figure is illustrative"
+              for name in headers if name in ("Risk weight", "RWA", "Own funds requirement")]
+    return found
+
+
 def build_report(outcomes: Sequence[Outcome], problems: Sequence[str], context: Mapping[str, Any],
                  generated: str) -> dict[str, Any]:
     ordered = sorted(outcomes, key=lambda o: (o.kind, o.id))
@@ -333,6 +474,7 @@ def build_report(outcomes: Sequence[Outcome], problems: Sequence[str], context: 
             "tools": context["tools"], "note": NOTE, "problems": list(problems),
             "totals": {"cases": sum(1 for o in ordered if o.kind == "function"),
                        "scenarios": sum(1 for o in ordered if o.kind == "scenario"),
+                       "reconciliations": sum(1 for o in ordered if o.kind == "reconciliation"),
                        "failed": failed},
             "results": [{"id": o.id, "kind": o.kind, "status": "pass" if o.passed else "fail",
                          "failures": o.failures, "detail": o.detail} for o in ordered],
@@ -342,16 +484,40 @@ def build_report(outcomes: Sequence[Outcome], problems: Sequence[str], context: 
 def render_summary(report: Mapping[str, Any], path: Path | None) -> str:
     totals = report["totals"]
     lines = [f"scenarios: {totals['cases']} function case(s), {totals['scenarios']} workbook "
-             f"scenario(s) against {report['engine']['name']} {report['engine']['version']}"]
+             f"scenario(s), {totals['reconciliations']} reconciliation(s) against "
+             f"{report['engine']['name']} {report['engine']['version']}"]
     lines += [f"  FAIL  {r['kind']} {r['id']}: {'; '.join(r['failures'])}" for r in report["results"]
               if r["status"] != "pass"]
     lines += [f"  FAIL  {problem}" for problem in report["problems"]]
-    lines.append(f"{totals['cases'] + totals['scenarios'] - totals['failed']} of "
-                 f"{totals['cases'] + totals['scenarios']} passed; no rule is validated by this run")
+    count = totals["cases"] + totals["scenarios"] + totals["reconciliations"]
+    lines.append(f"{count - totals['failed']} of {count} passed; no rule is validated by this run")
     if path is not None:
         lines.append(f"report: {path}")
     lines.append(f"SCENARIOS {report['status']}")
     return "\n".join(lines)
+
+
+def scenario_failures(scenario: Scenario, run: ScenarioRun) -> list[str]:
+    return evaluate_scenario(scenario, run).failures
+
+
+def run_item(root: Path, engine: Engine, mapping: fixture_keys.KeyTables, base: str,
+             steps: Sequence[Mapping[str, Any]], outcome: Outcome,
+             judge: Callable[[ScenarioRun], list[str]]) -> Outcome:
+    """Load the base fixture, apply the steps, run the engine and let `judge` list what is wrong.
+    Whatever goes wrong becomes the item's failure, never an exception: one must not stop the rest."""
+    try:
+        fixture = json.loads((root / FIXTURES / f"{base}.json").read_text(encoding="utf-8"))
+        inputs = fixture_keys.prototype_inputs(fixture, mapping)
+        outcome.failures += judge(engine.run_scenario(inputs, mapping, steps))
+    except Exception as error:
+        outcome.failures.append(f"{type(error).__name__}: {error}")
+    return outcome
+
+
+def capital_ratio(root: Path) -> float:
+    params = json.loads((root / PARAMETERS).read_text(encoding="utf-8"))["params"]
+    return float(params["CapitalRatio"])
 
 
 def run_all(root: Path, engine: Engine, mapping: fixture_keys.KeyTables,
@@ -360,14 +526,15 @@ def run_all(root: Path, engine: Engine, mapping: fixture_keys.KeyTables,
     parsed = parse_function_output(engine.run_functions(cases)) if cases else {}
     outcomes += [evaluate_function(case, parsed.get(case.id)) for case in cases]
     for scenario in scenarios:
-        try:
-            fixture = json.loads((root / FIXTURES / f"{scenario.base}.json").read_text(encoding="utf-8"))
-            inputs = fixture_keys.prototype_inputs(fixture, mapping)
-            outcomes.append(evaluate_scenario(scenario, engine.run_scenario(inputs, mapping, scenario.steps)))
-        except Exception as error:  # one scenario must not stop the rest
-            outcome = Outcome(scenario.id, "scenario", detail=scenario.description)
-            outcome.failures.append(f"{type(error).__name__}: {error}")
-            outcomes.append(outcome)
+        outcomes.append(run_item(root, engine, mapping, scenario.base, scenario.steps,
+                                 Outcome(scenario.id, "scenario", detail=scenario.description),
+                                 functools.partial(scenario_failures, scenario)))
+    ratio = capital_ratio(root)
+    for path in sorted((root / FIXTURES).glob("*.json")):
+        outcomes.append(run_item(root, engine, mapping, path.stem, (),
+                                 Outcome(path.stem, "reconciliation",
+                                         detail="the outputs of the engine agree with one another"),
+                                 lambda run: reconcile(run, ratio)))
     return outcomes
 
 
@@ -445,8 +612,10 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
             for step in steps:
                 self.apply(doc, step)
             line = self._lo.run_macro(doc, "RunEngine")
-            return ScenarioRun(line, self.try_read(doc, "Checks_Header"),
-                               self.try_results(doc), self.try_transactions(doc))
+            positions = self.try_read(doc, "Positions_Header")
+            return ScenarioRun(line, self.try_read(doc, "Checks_Header"), self.try_results(doc),
+                               None if positions is None else [r for r in positions if r.get("Kind") == "TRANSACTION"],
+                               positions)
         finally:
             doc.close(True)
 
@@ -461,10 +630,6 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
             return self.read_results(doc)
         except Exception:
             return None
-
-    def try_transactions(self, doc: Any) -> list[dict[str, Any]] | None:
-        rows = self.try_read(doc, "Positions_Header")
-        return None if rows is None else [row for row in rows if row.get("Kind") == "TRANSACTION"]
 
     def apply(self, doc: Any, step: Mapping[str, Any]) -> None:
         op = step["op"]
