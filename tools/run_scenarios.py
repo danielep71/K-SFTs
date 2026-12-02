@@ -435,8 +435,9 @@ def total_findings(results: Mapping[str, Mapping[str, Any]], sets: Mapping[str, 
     match = TOTAL_STATUS.match(str(row.get("Status")))
     if match is None:
         found.append(f"the status of the total, {row.get('Status')!r}, is not in the form 'k of n netting set(s) VALID; m withheld'")
-    elif (int(match[1]), int(match[2])) != (len(valid), len(sets)):
-        found.append(f"the total says {match[1]} of {match[2]} VALID, Results has {len(valid)} of {len(sets)}")
+    elif (int(match[1]), int(match[2]), int(match[3])) != (len(valid), len(sets), len(sets) - len(valid)):
+        found.append(f"the total says {match[1]} of {match[2]} VALID and {match[3]} withheld, Results has "
+                     f"{len(valid)} of {len(sets)} and {len(sets) - len(valid)} withheld")
     return found
 
 

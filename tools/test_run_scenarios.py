@@ -360,6 +360,8 @@ class ReconcileTests(unittest.TestCase):
         assert run_.results is not None
         run_.results["TOTAL CRR"]["Status"] = "0 of 1 netting set(s) VALID; 1 withheld"
         self.assertTrue(any("says 0 of 1 VALID" in f for f in rs.reconcile(run_, RATIO)))
+        run_.results["TOTAL CRR"]["Status"] = "1 of 1 netting set(s) VALID; 999 withheld"
+        self.assertTrue(any("999 withheld" in f for f in rs.reconcile(run_, RATIO)))
         run_.results["TOTAL CRR"]["Status"] = "fine"
         self.assertTrue(any("is not in the form" in f for f in rs.reconcile(run_, RATIO)))
 
