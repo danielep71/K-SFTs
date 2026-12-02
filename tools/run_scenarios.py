@@ -1,0 +1,511 @@
+#!/usr/bin/env python3
+"""Run the function cases and the workbook scenarios of tests/scenarios/ against the engine.
+
+Two files, one headless LibreOffice, the harness of tools/lo_regression.py:
+
+- tests/scenarios/functions.json: calls of the eight SFT_* worksheet functions with VBA
+  arguments (domain edges, Booleans, text, error values, empty arrays, overflow). Each case
+  says whether the call returns a number, returns a worksheet error, and never raises.
+- tests/scenarios/workbook.json: a fixture is loaded into the template, one step damages the
+  inputs or the layout, the engine runs (M_Main.RunSFT_Silent), and Results, Positions and
+  Checks are compared with what the design says: an input error is listed on Checks and
+  withholds what it affects, a damaged layout stops the run, and only the cases that say so
+  raise into the caller.
+
+A function case passes when the outcome and, for a number, the value within
+max(1e-9, 1e-9 x |expected|) are those expected. Every expected value is derived by hand
+from the documented formula, never from the engine. The report (default
+test-results/scenario-run.json) is machine readable; the exit status is 0 only when every case
+and scenario passes and no file is malformed. LibreOffice in VBA compatibility mode is not
+Excel: this run is not Excel evidence, and no rule is validated by it.
+
+Usage: python tools/run_scenarios.py [--report PATH]
+Needs LibreOffice (soffice), its Python UNO bridge and openpyxl (the harness of lo_regression).
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import math
+import platform
+import re
+import sys
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol
+
+import fixture_keys
+import run_fixtures
+
+ROOT = Path(__file__).resolve().parents[1]
+FUNCTIONS = Path("tests/scenarios/functions.json")
+WORKBOOK = Path("tests/scenarios/workbook.json")
+FIXTURES = Path("tests/fixtures")
+DEFAULT_REPORT = Path("test-results/scenario-run.json")
+ERROR_CODES = {"#NUM!": 2036, "#VALUE!": 2015, "#REF!": 2023, "#DIV/0!": 2007, "#N/A": 2042}
+TOLERANCE = {"absolute": 1e-9, "relative": 1e-9}
+OPERATIONS = {"set", "set_name", "clear", "delete_sheet", "delete_name"}
+SEVERITIES = {"ERROR", "WARNING", "INFO"}
+CASE_ID = re.compile(r"^[A-Z]{2}-\d{2}$")
+SCENARIO_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+FORBIDDEN_CALL = re.compile(r"[;\n\r:']")
+NOTE = ("LibreOffice in VBA compatibility mode is not Excel evidence, and no rule is validated "
+        "by these cases (docs/methodology/TEST_CASES.md, Reference classes).")
+
+
+@dataclass(frozen=True)
+class FunctionCase:
+    id: str
+    call: str
+    expect: Mapping[str, Any]
+    note: str
+
+
+@dataclass(frozen=True)
+class Scenario:
+    id: str
+    description: str
+    base: str
+    steps: tuple[Mapping[str, Any], ...]
+    expect: Mapping[str, Any]
+
+
+@dataclass
+class ScenarioRun:
+    """What the engine left in the workbook; None where the table could not be read."""
+
+    line: str
+    checks: list[dict[str, Any]] | None = None
+    results: dict[str, dict[str, Any]] | None = None
+    transactions: list[dict[str, Any]] | None = None
+
+
+@dataclass
+class Outcome:
+    id: str
+    kind: str
+    failures: list[str] = field(default_factory=list)
+    detail: str = ""
+
+    @property
+    def passed(self) -> bool:
+        return not self.failures
+
+
+class Engine(Protocol):
+    """The workbook engine as the runner needs it; tests supply a fake."""
+
+    def version(self) -> str: ...
+
+    def run_functions(self, cases: Sequence[FunctionCase]) -> str: ...
+
+    def run_scenario(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
+                     steps: Sequence[Mapping[str, Any]]) -> ScenarioRun: ...
+
+    def close(self) -> None: ...
+
+
+# ---------------------------------------------------------------------------
+# The files
+# ---------------------------------------------------------------------------
+
+def read_json(path: Path, kind: str) -> dict[str, Any]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.get("schema_version") != 1 or data.get("kind") != kind:
+        raise ValueError(f"{path.name}: expected schema_version 1 and kind {kind!r}")
+    return data
+
+
+def number_ok(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def load_function_cases(root: Path) -> tuple[list[FunctionCase], list[str]]:
+    problems: list[str] = []
+    cases: list[FunctionCase] = []
+    seen: set[str] = set()
+    data = read_json(root / FUNCTIONS, "sft-function-cases")
+    for raw in data.get("cases", []):
+        case_id = str(raw.get("id"))
+        expect = raw.get("expect")
+        if not CASE_ID.match(case_id) or case_id in seen:
+            problems.append(f"{case_id}: the id is malformed or repeated")
+        seen.add(case_id)
+        call = str(raw.get("call", ""))
+        if not call.startswith("SFT_") or FORBIDDEN_CALL.search(call):
+            problems.append(f"{case_id}: the call must be one SFT_* expression")
+        if not isinstance(expect, dict) or len(expect) != 1:
+            problems.append(f"{case_id}: expect must hold exactly one of number or error")
+            continue
+        if "number" in expect and not number_ok(expect["number"]):
+            problems.append(f"{case_id}: the expected number is not finite")
+        if "error" in expect and expect["error"] not in ERROR_CODES:
+            problems.append(f"{case_id}: unknown worksheet error {expect['error']!r}")
+        if set(expect) - {"number", "error"}:
+            problems.append(f"{case_id}: unknown expectation {sorted(set(expect))}")
+        cases.append(FunctionCase(case_id, call, expect, str(raw.get("note", ""))))
+    if not cases:
+        problems.append("functions.json holds no case")
+    return cases, problems
+
+
+def check_step(scenario_id: str, step: Mapping[str, Any]) -> list[str]:
+    op = step.get("op")
+    if op not in OPERATIONS:
+        return [f"{scenario_id}: unknown step {op!r}"]
+    needs = {"set": ("table", "column", "row", "value"), "set_name": ("name", "value"),
+             "clear": ("table", "first_column", "last_column", "first_row", "last_row"),
+             "delete_sheet": ("sheet",), "delete_name": ("name",)}[op]
+    return [f"{scenario_id}: step {op} lacks {key!r}" for key in needs if key not in step]
+
+
+def load_scenarios(root: Path) -> tuple[list[Scenario], list[str]]:
+    problems: list[str] = []
+    scenarios: list[Scenario] = []
+    seen: set[str] = set()
+    data = read_json(root / WORKBOOK, "sft-workbook-scenarios")
+    for raw in data.get("scenarios", []):
+        sid = str(raw.get("id"))
+        if not SCENARIO_ID.match(sid) or sid in seen:
+            problems.append(f"{sid}: the id is malformed or repeated")
+        seen.add(sid)
+        base = str(raw.get("base"))
+        if not (root / FIXTURES / f"{base}.json").is_file():
+            problems.append(f"{sid}: base fixture {base!r} does not exist")
+        steps = tuple(raw.get("steps", []))
+        for step in steps:
+            problems += check_step(sid, step)
+        expect = raw.get("expect")
+        if not isinstance(expect, dict) or "line" not in expect:
+            problems.append(f"{sid}: expect must hold a line")
+            continue
+        for item in list(expect.get("checks", [])) + list(expect.get("checks_absent", [])):
+            if item.get("severity") not in SEVERITIES or not item.get("contains"):
+                problems.append(f"{sid}: a check needs a severity and a text")
+        scenarios.append(Scenario(sid, str(raw.get("description", "")), base, steps, expect))
+    if not scenarios:
+        problems.append("workbook.json holds no scenario")
+    return scenarios, problems
+
+
+# ---------------------------------------------------------------------------
+# Function cases
+# ---------------------------------------------------------------------------
+
+def function_macro(cases: Sequence[FunctionCase]) -> str:
+    """Basic module that makes each call with errors trapped and reports id=KIND value;."""
+    lines = ["Option Explicit", "Public Function RunFunctionCases() As String",
+             "    Dim v As Variant", "    Dim out As String"]
+    for case in cases:
+        lines += ["    v = Empty", "    Err.Clear", "    On Error Resume Next",
+                  f"    v = {case.call}",
+                  "    If Err.Number <> 0 Then",
+                  f'        out = out & "{case.id}=RAISED " & Err.Number & ";"',
+                  "    ElseIf IsError(v) Then",
+                  f'        out = out & "{case.id}=ERROR " & CLng(v) & ";"',
+                  "    ElseIf VarType(v) = 8 Or VarType(v) = 11 Or IsEmpty(v) Then",
+                  f'        out = out & "{case.id}=OTHER ;"',
+                  "    Else",
+                  f'        out = out & "{case.id}=NUMBER " & Trim(Str(v)) & ";"',
+                  "    End If", "    On Error GoTo 0"]
+    return "\n".join(lines + ["    RunFunctionCases = out", "End Function"]) + "\n"
+
+
+def parse_function_output(text: str) -> dict[str, tuple[str, str]]:
+    found: dict[str, tuple[str, str]] = {}
+    for part in text.split(";"):
+        if "=" not in part:
+            continue
+        case_id, _, rest = part.partition("=")
+        kind, _, value = rest.partition(" ")
+        found[case_id.strip()] = (kind, value.strip())
+    return found
+
+
+def evaluate_function(case: FunctionCase, outcome: tuple[str, str] | None) -> Outcome:
+    result = Outcome(case.id, "function", detail=f"{case.call}: {case.note}")
+    if outcome is None:
+        result.failures.append("no result: the case did not run")
+        return result
+    kind, value = outcome
+    if kind == "RAISED":
+        result.failures.append(f"raised error {value}; a call must return, never raise")
+    elif "error" in case.expect:
+        want = ERROR_CODES[case.expect["error"]]
+        if kind != "ERROR" or value != str(want):
+            result.failures.append(f"expected {case.expect['error']}, got {kind} {value}")
+    elif kind != "NUMBER":
+        result.failures.append(f"expected a number, got {kind} {value}".strip())
+    else:
+        expected = float(case.expect["number"])
+        try:
+            actual = float(value)
+        except ValueError:
+            result.failures.append(f"the result {value!r} is not a number")
+            return result
+        bound = max(TOLERANCE["absolute"], TOLERANCE["relative"] * abs(expected))
+        if not math.isfinite(actual) or abs(actual - expected) > bound:
+            result.failures.append(f"expected {expected!r}, got {actual!r} (bound {bound:g})")
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Workbook scenarios
+# ---------------------------------------------------------------------------
+
+def first_word(line: str) -> str:
+    return line.split("|")[0].strip()
+
+
+def matches(row: Mapping[str, Any], want: Mapping[str, Any]) -> bool:
+    return (row.get("Severity") == want["severity"] and want["contains"] in str(row.get("Message", ""))
+            and ("sheet" not in want or row.get("Sheet") == want["sheet"]))
+
+
+def results_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
+    """What Results must show: statuses, and no row at all when the run must leave none."""
+    found: list[str] = []
+    for ns, status in expect.get("statuses", {}).items():
+        row = (run.results or {}).get(ns)
+        if row is None:
+            found.append(f"{ns}: no row on Results")
+        elif row.get("Status") != status:
+            found.append(f"{ns}: status {row.get('Status')!r}, expected {status!r}")
+    # An absence is only shown on a table that could be read: an unreadable one fails the
+    # expectation, unless the scenario removes the table on purpose and says so.
+    if expect.get("results_empty"):
+        if run.results is None:
+            found.append("Results could not be read; it cannot be shown empty")
+        elif run.results:
+            found.append(f"Results holds {len(run.results)} row(s); the run must leave none")
+    return found
+
+
+def checks_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
+    """What Checks must list, must not list, and whether it must be unreadable."""
+    found: list[str] = []
+    if expect.get("checks_unreadable") and run.checks is not None:
+        found.append("Checks was readable; the case expects it to be missing")
+    for want in expect.get("checks", []):
+        if not any(matches(row, want) for row in run.checks or []):
+            found.append(f"Checks lacks {want['severity']} containing {want['contains']!r}")
+    for want in expect.get("checks_absent", []):
+        if run.checks is None:
+            found.append(f"Checks could not be read; it cannot be shown free of {want['contains']!r}")
+        elif any(matches(row, want) for row in run.checks):
+            found.append(f"Checks holds {want['severity']} containing {want['contains']!r}")
+    return found
+
+
+def positions_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
+    """How many transaction rows Positions must hold for each netting set."""
+    found: list[str] = []
+    for ns, count in expect.get("transaction_rows", {}).items():
+        if run.transactions is None:
+            found.append(f"Positions could not be read; the rows of {ns} cannot be counted")
+            continue
+        rows = sum(1 for row in run.transactions if row.get("NettingSetID") == ns)
+        if rows != count:
+            found.append(f"{ns}: {rows} transaction row(s) on Positions, expected {count}")
+    return found
+
+
+def evaluate_scenario(scenario: Scenario, run: ScenarioRun) -> Outcome:
+    outcome = Outcome(scenario.id, "scenario", detail=scenario.description)
+    expect = scenario.expect
+    if first_word(run.line) != expect["line"]:
+        outcome.failures.append(f"the run ended {first_word(run.line)!r}, expected {expect['line']!r}")
+    for part in (results_failures, checks_failures, positions_failures):
+        outcome.failures += part(expect, run)
+    return outcome
+
+
+def build_report(outcomes: Sequence[Outcome], problems: Sequence[str], context: Mapping[str, Any],
+                 generated: str) -> dict[str, Any]:
+    ordered = sorted(outcomes, key=lambda o: (o.kind, o.id))
+    failed = sum(1 for o in ordered if not o.passed)
+    passed = bool(ordered) and failed == 0 and not problems
+    return {"schema_version": 1, "kind": "sft-scenario-run", "status": "PASS" if passed else "FAIL",
+            "commit": context["commit"], "dirty": context["dirty"], "engine": context["engine"],
+            "tools": context["tools"], "note": NOTE, "problems": list(problems),
+            "totals": {"cases": sum(1 for o in ordered if o.kind == "function"),
+                       "scenarios": sum(1 for o in ordered if o.kind == "scenario"),
+                       "failed": failed},
+            "results": [{"id": o.id, "kind": o.kind, "status": "pass" if o.passed else "fail",
+                         "failures": o.failures, "detail": o.detail} for o in ordered],
+            "generated": generated}
+
+
+def render_summary(report: Mapping[str, Any], path: Path | None) -> str:
+    totals = report["totals"]
+    lines = [f"scenarios: {totals['cases']} function case(s), {totals['scenarios']} workbook "
+             f"scenario(s) against {report['engine']['name']} {report['engine']['version']}"]
+    lines += [f"  FAIL  {r['kind']} {r['id']}: {'; '.join(r['failures'])}" for r in report["results"]
+              if r["status"] != "pass"]
+    lines += [f"  FAIL  {problem}" for problem in report["problems"]]
+    lines.append(f"{totals['cases'] + totals['scenarios'] - totals['failed']} of "
+                 f"{totals['cases'] + totals['scenarios']} passed; no rule is validated by this run")
+    if path is not None:
+        lines.append(f"report: {path}")
+    lines.append(f"SCENARIOS {report['status']}")
+    return "\n".join(lines)
+
+
+def run_all(root: Path, engine: Engine, mapping: fixture_keys.KeyTables,
+            cases: Sequence[FunctionCase], scenarios: Sequence[Scenario]) -> list[Outcome]:
+    outcomes: list[Outcome] = []
+    parsed = parse_function_output(engine.run_functions(cases)) if cases else {}
+    outcomes += [evaluate_function(case, parsed.get(case.id)) for case in cases]
+    for scenario in scenarios:
+        try:
+            fixture = json.loads((root / FIXTURES / f"{scenario.base}.json").read_text(encoding="utf-8"))
+            inputs = fixture_keys.prototype_inputs(fixture, mapping)
+            outcomes.append(evaluate_scenario(scenario, engine.run_scenario(inputs, mapping, scenario.steps)))
+        except Exception as error:  # one scenario must not stop the rest
+            outcome = Outcome(scenario.id, "scenario", detail=scenario.description)
+            outcome.failures.append(f"{type(error).__name__}: {error}")
+            outcomes.append(outcome)
+    return outcomes
+
+
+def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--root", type=Path, default=ROOT, help="repository root (default: this checkout)")
+    parser.add_argument("--report", type=Path, default=DEFAULT_REPORT,
+                        help="where to write the JSON report (default: test-results/scenario-run.json)")
+    parser.add_argument("--port", type=int, default=2002, help="LibreOffice socket port")
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None,
+         engine_factory: Callable[[Path, int], Engine] | None = None) -> int:
+    args = parse_args(argv)
+    root = args.root.resolve()
+    mapping = fixture_keys.load_mapping(root)
+    try:
+        cases, problems = load_function_cases(root)
+        scenarios, more = load_scenarios(root)
+    except (OSError, ValueError) as error:
+        print(f"scenarios: FAIL: {error}")
+        return 2
+    problems += more
+    try:
+        engine = (engine_factory or ScenarioEngine)(root, args.port)
+    except Exception as error:  # LibreOffice, UNO or openpyxl missing is an environment fault
+        print(f"scenarios: cannot start the engine: {type(error).__name__}: {error}")
+        return 2
+    try:
+        outcomes = run_all(root, engine, mapping, cases, scenarios)
+        version = engine.version()
+    finally:
+        engine.close()
+    sha, dirty = run_fixtures.git_state(root)
+    context = {"commit": sha, "dirty": dirty,
+               "engine": {"name": "LibreOffice, VBA compatibility mode (not Excel)", "version": version},
+               "tools": {"python": platform.python_version()}}
+    generated = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    report = build_report(outcomes, problems, context, generated)
+    path = args.report if args.report.is_absolute() else root / args.report
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(render_summary(report, args.report))
+    return 0 if report["status"] == "PASS" else 1
+
+
+# ---------------------------------------------------------------------------
+# The LibreOffice engine: the fixture runner's, with the damage steps and the function macro
+# ---------------------------------------------------------------------------
+
+class ScenarioEngine(run_fixtures.LibreOfficeEngine):
+    """One fresh document per scenario, damaged by the steps after the inputs are written."""
+
+    def run_functions(self, cases: Sequence[FunctionCase]) -> str:
+        doc = self._lo.open_engine_document(self._desktop, self._root)
+        try:
+            library = doc.BasicLibraries.getByName("Standard")
+            library.insertByName("TEST_SCENARIOS", "Option VBASupport 1\n" + function_macro(cases))
+            return self.invoke(doc, "TEST_SCENARIOS", "RunFunctionCases")
+        finally:
+            doc.close(True)
+
+    @staticmethod
+    def invoke(doc: Any, module: str, procedure: str) -> str:
+        script = doc.getScriptProvider().getScript(
+            f"vnd.sun.star.script:Standard.{module}.{procedure}?language=Basic&location=document")
+        return str(script.invoke((), (), ())[0])
+
+    def run_scenario(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
+                     steps: Sequence[Mapping[str, Any]]) -> ScenarioRun:
+        doc = self._lo.open_engine_document(self._desktop, self._root)
+        try:
+            self.write_inputs(doc, inputs, mapping)
+            for step in steps:
+                self.apply(doc, step)
+            line = self._lo.run_macro(doc, "RunEngine")
+            return ScenarioRun(line, self.try_read(doc, "Checks_Header"),
+                               self.try_results(doc), self.try_transactions(doc))
+        finally:
+            doc.close(True)
+
+    def try_read(self, doc: Any, header: str) -> list[dict[str, Any]] | None:
+        try:
+            return self.read_table(doc, header)
+        except Exception:  # a missing sheet or name leaves the table unreadable, which is the finding
+            return None
+
+    def try_results(self, doc: Any) -> dict[str, dict[str, Any]] | None:
+        try:
+            return self.read_results(doc)
+        except Exception:
+            return None
+
+    def try_transactions(self, doc: Any) -> list[dict[str, Any]] | None:
+        rows = self.try_read(doc, "Positions_Header")
+        return None if rows is None else [row for row in rows if row.get("Kind") == "TRANSACTION"]
+
+    def apply(self, doc: Any, step: Mapping[str, Any]) -> None:
+        op = step["op"]
+        if op == "delete_sheet":
+            doc.Sheets.removeByName(step["sheet"])
+        elif op == "delete_name":
+            doc.NamedRanges.removeByName(step["name"])
+        elif op == "set_name":
+            sheet, column, row = self.origin(doc, step["name"])
+            self.put(self.unlocked(sheet).getCellByPosition(column, row), step["value"])
+        elif op == "set":
+            sheet, _, top = self.origin(doc, step["table"])
+            cell = self.unlocked(sheet).getCellByPosition(
+                fixture_keys.column_index(step["column"]), top + int(step["row"]))
+            self.put(cell, step["value"])
+        else:  # clear
+            sheet, _, top = self.origin(doc, step["table"])
+            self.unlocked(sheet).getCellRangeByPosition(
+                fixture_keys.column_index(step["first_column"]), top + int(step["first_row"]),
+                fixture_keys.column_index(step["last_column"]),
+                top + int(step["last_row"])).clearContents(run_fixtures.CLEAR_FLAGS)
+
+    @staticmethod
+    def unlocked(sheet: Any) -> Any:
+        if sheet.isProtected():
+            sheet.unprotect("")
+        return sheet
+
+    @staticmethod
+    def put(cell: Any, value: object) -> None:
+        if value is None:
+            cell.clearContents(run_fixtures.CLEAR_FLAGS)
+        elif isinstance(value, bool):
+            cell.setFormula("=TRUE()" if value else "=FALSE()")
+        elif isinstance(value, (int, float)):
+            cell.setValue(float(value))
+        elif isinstance(value, dict):
+            cell.setFormula(str(value["formula"]))
+        else:
+            cell.setString(str(value))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

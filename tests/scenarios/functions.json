@@ -1,0 +1,759 @@
+{
+ "schema_version": 1,
+ "kind": "sft-function-cases",
+ "description": "Calls of the eight SFT_* worksheet functions with VBA arguments, on the edges of each domain and with the kinds of value a worksheet can hand over. Each expected value is derived by hand from the documented formula of the function; a call never raises.",
+ "cases": [
+  {
+   "id": "HP-01",
+   "call": "SFT_HoldingPeriod(1)",
+   "expect": {
+    "number": 1
+   },
+   "note": "the lowest minimum, 1 business day"
+  },
+  {
+   "id": "HP-02",
+   "call": "SFT_HoldingPeriod(0.999)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a minimum just below 1"
+  },
+  {
+   "id": "HP-03",
+   "call": "SFT_HoldingPeriod(5, False, False, -0.001)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative override"
+  },
+  {
+   "id": "HP-04",
+   "call": "SFT_HoldingPeriod(5, False, False, 0)",
+   "expect": {
+    "number": 5
+   },
+   "note": "an override of 0 means none"
+  },
+  {
+   "id": "HP-05",
+   "call": "SFT_HoldingPeriod(5, True, False, 0, 0.999)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a large-netting-set period just below 1"
+  },
+  {
+   "id": "HP-06",
+   "call": "SFT_HoldingPeriod(5, True, False, 0, 1)",
+   "expect": {
+    "number": 5
+   },
+   "note": "a large-netting-set period of 1 never shortens"
+  },
+  {
+   "id": "HP-07",
+   "call": "SFT_HoldingPeriod(5, True, False, 0, 30)",
+   "expect": {
+    "number": 30
+   },
+   "note": "a large-netting-set period of 30 above the minimum"
+  },
+  {
+   "id": "HP-08",
+   "call": "SFT_HoldingPeriod(5, False, False, 0, 30)",
+   "expect": {
+    "number": 5
+   },
+   "note": "the large-netting-set period is unused without the flag"
+  },
+  {
+   "id": "HP-09",
+   "call": "SFT_HoldingPeriod(20, True)",
+   "expect": {
+    "number": 20
+   },
+   "note": "the minimum equals the 20 days of a large netting set"
+  },
+  {
+   "id": "HP-10",
+   "call": "SFT_HoldingPeriod(5, True, True, 25)",
+   "expect": {
+    "number": 50
+   },
+   "note": "an override of 25 beats 20 and is doubled"
+  },
+  {
+   "id": "HP-11",
+   "call": "SFT_HoldingPeriod(5, False, True, 0)",
+   "expect": {
+    "number": 10
+   },
+   "note": "disputes double the minimum"
+  },
+  {
+   "id": "HP-12",
+   "call": "SFT_HoldingPeriod(10, True, False, 10)",
+   "expect": {
+    "number": 20
+   },
+   "note": "a large netting set beats an equal override"
+  },
+  {
+   "id": "HP-13",
+   "call": "SFT_HoldingPeriod(10, False, False, 10)",
+   "expect": {
+    "number": 10
+   },
+   "note": "an override equal to the minimum changes nothing"
+  },
+  {
+   "id": "HP-14",
+   "call": "SFT_HoldingPeriod(1E308, False, True)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "doubling beyond the range of a number (#141 item 5)"
+  },
+  {
+   "id": "HP-15",
+   "call": "SFT_HoldingPeriod(1E308)",
+   "expect": {
+    "number": 1e+308
+   },
+   "note": "the largest minimum that does not overflow without doubling"
+  },
+  {
+   "id": "SH-01",
+   "call": "SFT_ScaledHaircut(0, 10)",
+   "expect": {
+    "number": 0
+   },
+   "note": "a haircut of 0"
+  },
+  {
+   "id": "SH-02",
+   "call": "SFT_ScaledHaircut(1, 10)",
+   "expect": {
+    "number": 1
+   },
+   "note": "a haircut of 1 at the base period"
+  },
+  {
+   "id": "SH-03",
+   "call": "SFT_ScaledHaircut(1.0000001, 10)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a haircut just above 1"
+  },
+  {
+   "id": "SH-04",
+   "call": "SFT_ScaledHaircut(-0.0000001, 10)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a haircut just below 0"
+  },
+  {
+   "id": "SH-05",
+   "call": "SFT_ScaledHaircut(0.02, 1)",
+   "expect": {
+    "number": 0.006324555320336759
+   },
+   "note": "a holding period of 1 day, daily remargining: 0.02 x sqrt(1/10)"
+  },
+  {
+   "id": "SH-06",
+   "call": "SFT_ScaledHaircut(0.02, 0.999)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a holding period just below 1"
+  },
+  {
+   "id": "SH-07",
+   "call": "SFT_ScaledHaircut(0.02, 10, 0.999)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a remargining period just below 1"
+  },
+  {
+   "id": "SH-08",
+   "call": "SFT_ScaledHaircut(0.02, 10, 1, 0)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a base period of 0"
+  },
+  {
+   "id": "SH-09",
+   "call": "SFT_ScaledHaircut(0.02, 10, 1, -1)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative base period"
+  },
+  {
+   "id": "SH-10",
+   "call": "SFT_ScaledHaircut(0.02, 10, 10, 10)",
+   "expect": {
+    "number": 0.027568097504180444
+   },
+   "note": "remargining every 10 days: 0.02 x sqrt(19/10)"
+  },
+  {
+   "id": "SH-11",
+   "call": "SFT_ScaledHaircut(1, 1E308, 1E308)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "the sum of the periods overflows"
+  },
+  {
+   "id": "SH-12",
+   "call": "SFT_ScaledHaircut(0.02, 10, 1, 0.0001)",
+   "expect": {
+    "number": 6.324555320336759
+   },
+   "note": "a very short base period scales above 1"
+  },
+  {
+   "id": "ES-01",
+   "call": "SFT_ExposureSingle(0, 0, 0, 0)",
+   "expect": {
+    "number": 0
+   },
+   "note": "nothing lent, nothing received"
+  },
+  {
+   "id": "ES-02",
+   "call": "SFT_ExposureSingle(-0.01, 0, 0, 0)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative exposure"
+  },
+  {
+   "id": "ES-03",
+   "call": "SFT_ExposureSingle(1, -0.01, 0, 0)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative exposure haircut"
+  },
+  {
+   "id": "ES-04",
+   "call": "SFT_ExposureSingle(1, 0, -0.01, 0)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative collateral value"
+  },
+  {
+   "id": "ES-05",
+   "call": "SFT_ExposureSingle(1, 0, 0, -0.01)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative collateral haircut"
+  },
+  {
+   "id": "ES-06",
+   "call": "SFT_ExposureSingle(1, 0, 0, 0, -0.01)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative currency haircut"
+  },
+  {
+   "id": "ES-07",
+   "call": "SFT_ExposureSingle(100, 0.1, 50, 0.2, 0.1)",
+   "expect": {
+    "number": 75.00000000000001
+   },
+   "note": "all haircuts: 110 - 50 x 0.7"
+  },
+  {
+   "id": "ES-08",
+   "call": "SFT_ExposureSingle(100, 0, 50, 0.7, 0.3)",
+   "expect": {
+    "number": 100
+   },
+   "note": "haircuts that remove all the collateral value"
+  },
+  {
+   "id": "ES-09",
+   "call": "SFT_ExposureSingle(1E308, 1, 0, 0)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "the adjusted exposure overflows"
+  },
+  {
+   "id": "ES-10",
+   "call": "SFT_ExposureSingle(1E308, 0, 1E308, 0)",
+   "expect": {
+    "number": 0
+   },
+   "note": "a very large exposure fully covered"
+  },
+  {
+   "id": "NE-01",
+   "call": "SFT_NetExposure(Array(10), Array(0.1))",
+   "expect": {
+    "number": 1
+   },
+   "note": "one issue"
+  },
+  {
+   "id": "NE-02",
+   "call": "SFT_NetExposure(Array(100, -100), Array(0.05, 0.05))",
+   "expect": {
+    "number": 0
+   },
+   "note": "offsetting positions in issues with equal haircuts"
+  },
+  {
+   "id": "NE-03",
+   "call": "SFT_NetExposure(Array(), Array())",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "an empty array"
+  },
+  {
+   "id": "NE-04",
+   "call": "SFT_NetExposure(Array(1, 2), Array(0.1))",
+   "expect": {
+    "error": "#REF!"
+   },
+   "note": "arrays of different sizes"
+  },
+  {
+   "id": "NE-05",
+   "call": "SFT_NetExposure(Array(10), Array(-0.1))",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative haircut"
+  },
+  {
+   "id": "NE-06",
+   "call": "SFT_NetExposure(Array(\"abc\"), Array(0.1))",
+   "expect": {
+    "error": "#VALUE!"
+   },
+   "note": "text in the positions"
+  },
+  {
+   "id": "NE-07",
+   "call": "SFT_NetExposure(Array(\"5\"), Array(0.1))",
+   "expect": {
+    "error": "#VALUE!"
+   },
+   "note": "a number written as text is still text"
+  },
+  {
+   "id": "NE-08",
+   "call": "SFT_NetExposure(Array(\"\"), Array(0.1))",
+   "expect": {
+    "number": 0
+   },
+   "note": "an empty string counts as 0"
+  },
+  {
+   "id": "NE-09",
+   "call": "SFT_NetExposure(Array(Empty, 10), Array(0.1, 0.1))",
+   "expect": {
+    "number": 1
+   },
+   "note": "an empty element counts as 0"
+  },
+  {
+   "id": "NE-10",
+   "call": "SFT_NetExposure(Array(True), Array(0.1))",
+   "expect": {
+    "error": "#VALUE!"
+   },
+   "note": "a Boolean position (#141 item 4)"
+  },
+  {
+   "id": "NE-11",
+   "call": "SFT_NetExposure(Array(10), Array(False))",
+   "expect": {
+    "error": "#VALUE!"
+   },
+   "note": "a Boolean haircut (#141 item 4)"
+  },
+  {
+   "id": "NE-12",
+   "call": "SFT_NetExposure(Array(CVErr(2007)), Array(0.1))",
+   "expect": {
+    "error": "#DIV/0!"
+   },
+   "note": "an error value in the positions is returned"
+  },
+  {
+   "id": "NE-13",
+   "call": "SFT_NetExposure(Array(10), Array(CVErr(2042)))",
+   "expect": {
+    "error": "#N/A"
+   },
+   "note": "an error value in the haircuts is returned"
+  },
+  {
+   "id": "NE-14",
+   "call": "SFT_NetExposure(Array(1E308, 1E308), Array(10, 10))",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "the sum overflows"
+  },
+  {
+   "id": "GE-01",
+   "call": "SFT_GrossExposure(Array(10, -10), Array(0.1, 0.2))",
+   "expect": {
+    "number": 3
+   },
+   "note": "absolute values added: 1 + 2"
+  },
+  {
+   "id": "GE-02",
+   "call": "SFT_GrossExposure(Array(), Array())",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "an empty array"
+  },
+  {
+   "id": "GE-03",
+   "call": "SFT_GrossExposure(Array(1, 2), Array(0.1))",
+   "expect": {
+    "error": "#REF!"
+   },
+   "note": "arrays of different sizes"
+  },
+  {
+   "id": "GE-04",
+   "call": "SFT_GrossExposure(Array(10), Array(-0.1))",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative haircut"
+  },
+  {
+   "id": "GE-05",
+   "call": "SFT_GrossExposure(Array(\"abc\"), Array(0.1))",
+   "expect": {
+    "error": "#VALUE!"
+   },
+   "note": "text in the positions"
+  },
+  {
+   "id": "GE-06",
+   "call": "SFT_GrossExposure(Array(10), Array(True))",
+   "expect": {
+    "error": "#VALUE!"
+   },
+   "note": "a Boolean haircut (#141 item 4)"
+  },
+  {
+   "id": "GE-07",
+   "call": "SFT_GrossExposure(Array(CVErr(2007)), Array(0.1))",
+   "expect": {
+    "error": "#DIV/0!"
+   },
+   "note": "an error value is returned"
+  },
+  {
+   "id": "GE-08",
+   "call": "SFT_GrossExposure(Array(1E308, 1E308), Array(10, 10))",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "the sum overflows"
+  },
+  {
+   "id": "GE-09",
+   "call": "SFT_GrossExposure(Array(Empty, 10), Array(0.1, 0.1))",
+   "expect": {
+    "number": 1
+   },
+   "note": "an empty element counts as 0"
+  },
+  {
+   "id": "IC-01",
+   "call": "SFT_IssueCount(Array())",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "an empty array returns #NUM!, it does not raise (#141 item 6)"
+  },
+  {
+   "id": "IC-02",
+   "call": "SFT_IssueCount(Array(100, 10, 9.999999))",
+   "expect": {
+    "number": 2
+   },
+   "note": "10 is exactly a tenth of 100 and counts; 9.999999 does not"
+  },
+  {
+   "id": "IC-03",
+   "call": "SFT_IssueCount(Array(100, -10))",
+   "expect": {
+    "number": 2
+   },
+   "note": "the sign does not matter"
+  },
+  {
+   "id": "IC-04",
+   "call": "SFT_IssueCount(Array(100, 1, 0), 0)",
+   "expect": {
+    "number": 2
+   },
+   "note": "a threshold of 0 counts every position that is not 0"
+  },
+  {
+   "id": "IC-05",
+   "call": "SFT_IssueCount(Array(100, 100, 99), 1)",
+   "expect": {
+    "number": 2
+   },
+   "note": "a threshold of 1 counts only the largest"
+  },
+  {
+   "id": "IC-06",
+   "call": "SFT_IssueCount(Array(1), -0.0001)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a threshold just below 0"
+  },
+  {
+   "id": "IC-07",
+   "call": "SFT_IssueCount(Array(1), 1.0001)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a threshold just above 1"
+  },
+  {
+   "id": "IC-08",
+   "call": "SFT_IssueCount(Array(\"x\"))",
+   "expect": {
+    "error": "#VALUE!"
+   },
+   "note": "text"
+  },
+  {
+   "id": "IC-09",
+   "call": "SFT_IssueCount(Array(CVErr(2007), 5))",
+   "expect": {
+    "error": "#DIV/0!"
+   },
+   "note": "an error value is returned"
+  },
+  {
+   "id": "IC-10",
+   "call": "SFT_IssueCount(Array(Empty, Empty))",
+   "expect": {
+    "number": 0
+   },
+   "note": "empty elements count as 0"
+  },
+  {
+   "id": "IC-11",
+   "call": "SFT_IssueCount(Array(\"\", 5))",
+   "expect": {
+    "number": 1
+   },
+   "note": "an empty string counts as 0"
+  },
+  {
+   "id": "EN-01",
+   "call": "SFT_ExposureNetted(0, 0, 0, 0, 0)",
+   "expect": {
+    "number": 0
+   },
+   "note": "an empty netting set"
+  },
+  {
+   "id": "EN-02",
+   "call": "SFT_ExposureNetted(-0.01, 0, 0, 0, 0, 0, 0.4, 0.6)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative SumE"
+  },
+  {
+   "id": "EN-03",
+   "call": "SFT_ExposureNetted(0, -0.01, 0, 0, 0, 0, 0.4, 0.6)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative SumC"
+  },
+  {
+   "id": "EN-04",
+   "call": "SFT_ExposureNetted(0, 0, -0.01, 0, 0, 0, 0.4, 0.6)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative NetExposure"
+  },
+  {
+   "id": "EN-05",
+   "call": "SFT_ExposureNetted(0, 0, 0, -0.01, 0, 0, 0.4, 0.6)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative GrossExposure"
+  },
+  {
+   "id": "EN-06",
+   "call": "SFT_ExposureNetted(0, 0, 0, 0, -1, 0, 0.4, 0.6)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative N"
+  },
+  {
+   "id": "EN-07",
+   "call": "SFT_ExposureNetted(0, 0, 0, 0, 0, -0.01, 0.4, 0.6)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative FXTerm"
+  },
+  {
+   "id": "EN-08",
+   "call": "SFT_ExposureNetted(0, 0, 0, 0, 0, 0, -0.01, 0.6)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative NetWeight"
+  },
+  {
+   "id": "EN-09",
+   "call": "SFT_ExposureNetted(0, 0, 0, 0, 0, 0, 0.4, -0.01)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative GrossWeight"
+  },
+  {
+   "id": "EN-10",
+   "call": "SFT_ExposureNetted(0, 0, 0, 1, 1.5)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a fractional issue count"
+  },
+  {
+   "id": "EN-11",
+   "call": "SFT_ExposureNetted(10, 5, 2, 0, 0)",
+   "expect": {
+    "number": 5.8
+   },
+   "note": "no issue counts and no gross exposure: the gross term stays 0"
+  },
+  {
+   "id": "EN-12",
+   "call": "SFT_ExposureNetted(1, 10, 0, 0, 0)",
+   "expect": {
+    "number": 0
+   },
+   "note": "collateral above the exposure is floored at 0"
+  },
+  {
+   "id": "EN-13",
+   "call": "SFT_ExposureNetted(10, 0, 10, 10, 4, 1, 0.5, 0.5)",
+   "expect": {
+    "number": 18.5
+   },
+   "note": "explicit weights: 10 + 5 + 2.5 + 1"
+  },
+  {
+   "id": "EN-14",
+   "call": "SFT_ExposureNetted(1E308, 0, 1E308, 0, 0, 0, 10, 0.6)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "the net term overflows"
+  },
+  {
+   "id": "CR-01",
+   "call": "SFT_CapitalRequirement(0, 0)",
+   "expect": {
+    "number": 0
+   },
+   "note": "no exposure"
+  },
+  {
+   "id": "CR-02",
+   "call": "SFT_CapitalRequirement(-1, 0.2)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative exposure"
+  },
+  {
+   "id": "CR-03",
+   "call": "SFT_CapitalRequirement(1, -0.01)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative risk weight"
+  },
+  {
+   "id": "CR-04",
+   "call": "SFT_CapitalRequirement(1, 12.5)",
+   "expect": {
+    "number": 1.0
+   },
+   "note": "the highest risk weight, 1250%"
+  },
+  {
+   "id": "CR-05",
+   "call": "SFT_CapitalRequirement(1, 12.5001)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a risk weight just above 1250%"
+  },
+  {
+   "id": "CR-06",
+   "call": "SFT_CapitalRequirement(1, 1, -0.01)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a negative capital ratio"
+  },
+  {
+   "id": "CR-07",
+   "call": "SFT_CapitalRequirement(1, 1, 1)",
+   "expect": {
+    "number": 1
+   },
+   "note": "a capital ratio of 100%"
+  },
+  {
+   "id": "CR-08",
+   "call": "SFT_CapitalRequirement(1, 1, 1.0001)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "a capital ratio just above 100%"
+  },
+  {
+   "id": "CR-09",
+   "call": "SFT_CapitalRequirement(1E308, 12.5, 1)",
+   "expect": {
+    "error": "#NUM!"
+   },
+   "note": "the product overflows"
+  }
+ ]
+}

@@ -10,8 +10,9 @@ run-name: Repository integrity — ${{ github.ref_name }} @ ${{ github.sha }}
 # test-case and changelog format, documentation links, VBA source and
 # workflows; no VBA compilation, Excel or request to an external link.
 # The numerical fixtures then run through the exported VBA engine in a headless
-# LibreOffice (tools/run_fixtures.py): every expected output must pass, and
-# workflow-invariants requires that step. LibreOffice is not Excel, and the
+# LibreOffice (tools/run_fixtures.py), then the function cases and workbook
+# scenarios (tools/run_scenarios.py): every expected output and case must pass,
+# and workflow-invariants requires both steps. LibreOffice is not Excel, and the
 # fixtures are illustrative, so neither is Excel evidence or validation.
 
 on:
@@ -120,6 +121,9 @@ jobs:
       - name: Run the numerical fixtures
         run: /usr/bin/python3 tools/run_fixtures.py | tee test-results/fixture-run.txt
 
+      - name: Run the function cases and the workbook scenarios
+        run: /usr/bin/python3 tools/run_scenarios.py | tee test-results/scenario-run.txt
+
       - name: Publish check summary
         if: always()
         run: |
@@ -132,6 +136,13 @@ jobs:
             {
               printf '\n## Numerical fixtures\n\n```\n'
               cat test-results/fixture-run.txt
+              printf '```\n'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -f test-results/scenario-run.txt ]]; then
+            {
+              printf '\n## Function cases and workbook scenarios\n\n```\n'
+              cat test-results/scenario-run.txt
               printf '```\n'
             } >> "$GITHUB_STEP_SUMMARY"
           fi

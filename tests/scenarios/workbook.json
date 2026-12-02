@@ -1,0 +1,799 @@
+{
+ "schema_version": 1,
+ "kind": "sft-workbook-scenarios",
+ "description": "A fixture is loaded into the template, one step damages the inputs or the layout, the engine runs, and Results, Positions and Checks are compared with what the design says: an input error is listed on Checks and withholds what it affects, a damaged layout stops the run, and nothing raises into the caller except where stated.",
+ "scenarios": [
+  {
+   "id": "transaction-market-value-text",
+   "description": "A text in the market value of the lent leg rejects the transaction and withholds the netting set",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 1,
+     "value": "abc"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "INCOMPLETE: 1 of 1 transaction(s) rejected"
+    },
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Market value must be a number above 0",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "transaction-market-value-blank",
+   "description": "A blank market value rejects the transaction",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 1,
+     "value": null
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "INCOMPLETE: 1 of 1 transaction(s) rejected"
+    },
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Market value must be a number above 0",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "transaction-market-value-negative",
+   "description": "A negative market value rejects the transaction",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 1,
+     "value": -5
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "INCOMPLETE: 1 of 1 transaction(s) rejected"
+    },
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Market value must be a number above 0",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "transaction-market-value-boolean",
+   "description": "A Boolean in the market value is not a number",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 1,
+     "value": true
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "INCOMPLETE: 1 of 1 transaction(s) rejected"
+    },
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Market value must be a number above 0",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "transaction-market-value-error",
+   "description": "A worksheet error in the market value rejects the transaction",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 1,
+     "value": {
+      "formula": "=1/0"
+     }
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "INCOMPLETE: 1 of 1 transaction(s) rejected"
+    },
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Market value must be a number above 0",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "transaction-unknown-currency",
+   "description": "A currency that is not in the FX table rejects the transaction",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "R",
+     "row": 1,
+     "value": "XXX"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "INCOMPLETE: 1 of 1 transaction(s) rejected"
+    },
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "not in the FX table",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "transaction-unknown-product",
+   "description": "A transaction type outside the five rejects the transaction",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "F",
+     "row": 1,
+     "value": "SWAP"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "INCOMPLETE: 1 of 1 transaction(s) rejected"
+    },
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "is not REPO, REVREPO, SECLEND, SECBORROW or MARGINLEND",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "transaction-maturity-before-start",
+   "description": "A maturity before the start rejects the transaction",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "H",
+     "row": 1,
+     "value": 1
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "INCOMPLETE: 1 of 1 transaction(s) rejected"
+    },
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Maturity date before the start date",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "transaction-unknown-netting-set",
+   "description": "A leg whose netting set is blank is not on NettingSets and rejects the transaction",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "E",
+     "row": 1,
+     "value": null
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "INCOMPLETE: 1 of 1 transaction(s) rejected"
+    },
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "not on NettingSets",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "netting-set-cqs-text",
+   "description": "A text for the counterparty credit quality step withholds the exposure of the netting set; it is read as unrated, so the missing SCRA grade is a second error",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "H",
+     "row": 1,
+     "value": "two"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "INVALID: 2 input error(s)"
+    },
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Counterparty CQS must be blank or a whole number from 1 to 6",
+      "sheet": "NettingSets"
+     },
+     {
+      "severity": "ERROR",
+      "contains": "SCRA grade must be A, A_ENH, B or C",
+      "sheet": "NettingSets"
+     }
+    ]
+   }
+  },
+  {
+   "id": "netting-set-flag-invalid",
+   "description": "A master netting agreement flag other than Y or N withholds the exposure",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "E",
+     "row": 1,
+     "value": "MAYBE"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "INVALID: 1 input error(s)"
+    },
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "must be Y or N",
+      "sheet": "NettingSets"
+     }
+    ]
+   }
+  },
+  {
+   "id": "netting-set-class-blank",
+   "description": "A blank counterparty class withholds the exposure",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "G",
+     "row": 1,
+     "value": null
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "INVALID: 1 input error(s)"
+    },
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Counterparty class must be SOV, INST or CORP",
+      "sheet": "NettingSets"
+     }
+    ]
+   }
+  },
+  {
+   "id": "netting-set-remargin-negative",
+   "description": "A negative remargining frequency withholds the exposure",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "J",
+     "row": 1,
+     "value": -3
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "INVALID: 1 input error(s)"
+    },
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Remargin frequency must be 1 business day or more",
+      "sheet": "NettingSets"
+     }
+    ]
+   }
+  },
+  {
+   "id": "netting-set-id-blank",
+   "description": "A netting set without an identifier is not read and the run stops: no netting set is usable",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": null
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Netting-set ID missing",
+      "sheet": "NettingSets"
+     },
+     {
+      "severity": "ERROR",
+      "contains": "No usable netting set"
+     }
+    ]
+   }
+  },
+  {
+   "id": "netting-set-header-moved",
+   "description": "A changed header of NettingSets stops the run with an error, not a calculation on shifted columns",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "E",
+     "row": 0,
+     "value": "X"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "a column was inserted, deleted or moved",
+      "sheet": "NettingSets"
+     }
+    ]
+   }
+  },
+  {
+   "id": "transactions-header-moved",
+   "description": "A changed header of Transactions stops the run",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "J",
+     "row": 0,
+     "value": "X"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "a column was inserted, deleted or moved",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "transactions-all-cleared",
+   "description": "No transaction at all: the netting set has nothing to calculate",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "clear",
+     "table": "Transactions_Header",
+     "first_column": "C",
+     "last_column": "R",
+     "first_row": 1,
+     "last_row": 5000
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "NO TRANSACTIONS"
+    }
+   }
+  },
+  {
+   "id": "params-asof-text",
+   "description": "A text for the reporting date does not produce figures: the run ends with an error on Checks",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "AsOfDate",
+     "value": "tomorrow"
+    }
+   ],
+   "expect": {
+    "line": "",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Run stopped by error"
+     }
+    ]
+   }
+  },
+  {
+   "id": "params-asof-blank",
+   "description": "A blank reporting date stops the run",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "AsOfDate",
+     "value": null
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Reporting date missing or not a date",
+      "sheet": "Params"
+     }
+    ]
+   }
+  },
+  {
+   "id": "params-reporting-currency-blank",
+   "description": "A blank reporting currency stops the run",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "ReportingCcy",
+     "value": null
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Reporting currency must be a 3-letter code",
+      "sheet": "Params"
+     }
+    ]
+   }
+  },
+  {
+   "id": "params-days-per-year-zero",
+   "description": "A parameter outside its range stops the run: DaysPerYear 0",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "DaysPerYear",
+     "value": 0
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "outside [360, 366]",
+      "sheet": "Params"
+     }
+    ]
+   }
+  },
+  {
+   "id": "params-days-per-year-negative",
+   "description": "A parameter outside its range stops the run: DaysPerYear -1",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "DaysPerYear",
+     "value": -1
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "outside [360, 366]",
+      "sheet": "Params"
+     }
+    ]
+   }
+  },
+  {
+   "id": "params-capital-ratio-text",
+   "description": "A text parameter stops the run",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "CapitalRatio",
+     "value": "x"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Parameter missing or not a number",
+      "sheet": "Params"
+     }
+    ]
+   }
+  },
+  {
+   "id": "params-regime-bcbs",
+   "description": "A regime other than CRR stops the run",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "Regime",
+     "value": "BCBS"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "is not supported: CRR is the only regime",
+      "sheet": "Params"
+     }
+    ]
+   }
+  },
+  {
+   "id": "layout-results-sheet-missing",
+   "description": "A missing Results sheet is an ERROR on Checks and the run stops, it does not raise (#141 item 3)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "delete_sheet",
+     "sheet": "Results"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Sheet missing",
+      "sheet": "Results"
+     }
+    ]
+   }
+  },
+  {
+   "id": "layout-positions-sheet-missing",
+   "description": "A missing Positions sheet is an ERROR on Checks and the run stops, it does not raise (#141 item 3)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "delete_sheet",
+     "sheet": "Positions"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Sheet missing",
+      "sheet": "Positions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "layout-legcalc-sheet-missing",
+   "description": "A missing LegCalc sheet is an ERROR on Checks and the run stops, it does not raise (#141 item 3)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "delete_sheet",
+     "sheet": "LegCalc"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Sheet missing",
+      "sheet": "LegCalc"
+     }
+    ]
+   }
+  },
+  {
+   "id": "layout-results-header-name-missing",
+   "description": "A missing workbook name Results_Header is an ERROR on Checks and the run stops, it does not raise (#141 item 3)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "delete_name",
+     "name": "Results_Header"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Workbook name 'Results_Header' is missing",
+      "sheet": "Results"
+     }
+    ]
+   }
+  },
+  {
+   "id": "layout-positions-header-name-missing",
+   "description": "A missing workbook name Positions_Header is an ERROR on Checks and the run stops, it does not raise (#141 item 3)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "delete_name",
+     "name": "Positions_Header"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Workbook name 'Positions_Header' is missing",
+      "sheet": "Positions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "layout-legcalc-header-name-missing",
+   "description": "A missing workbook name LegCalc_Header is an ERROR on Checks and the run stops, it does not raise (#141 item 3)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "delete_name",
+     "name": "LegCalc_Header"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Workbook name 'LegCalc_Header' is missing",
+      "sheet": "LegCalc"
+     }
+    ]
+   }
+  },
+  {
+   "id": "layout-checks-header-name-missing",
+   "description": "Without the name of the Checks table nothing can be written there: the run raises and leaves no result",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "delete_name",
+     "name": "Checks_Header"
+    }
+   ],
+   "expect": {
+    "line": "",
+    "checks_unreadable": true
+   }
+  },
+  {
+   "id": "no-mna-override-no-false-warning",
+   "description": "Without netting, a holding period override that lengthens the repo-style transaction does not produce the warning that it is not used (#141 item 1)",
+   "base": "illustrative-no-mna-override-mixed-products",
+   "steps": [],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "NS-OVERRIDE-MIXED": "VALID"
+    },
+    "checks_absent": [
+     {
+      "severity": "WARNING",
+      "contains": "not used"
+     }
+    ]
+   }
+  },
+  {
+   "id": "no-mna-incomplete-no-positions",
+   "description": "Without netting, a netting set that is not VALID gets no Positions row, so no transaction of it reads as a zero exposure (#141 item 2)",
+   "base": "illustrative-no-mna-incomplete-positions",
+   "steps": [],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "NS-INCOMPLETE-NO-NETTING": "INCOMPLETE: 1 of 2 transaction(s) rejected"
+    },
+    "transaction_rows": {
+     "NS-INCOMPLETE-NO-NETTING": 0
+    }
+   }
+  }
+ ]
+}
