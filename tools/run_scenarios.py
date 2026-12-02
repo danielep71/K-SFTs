@@ -277,18 +277,28 @@ def evaluate_scenario(scenario: Scenario, run: ScenarioRun) -> Outcome:
             fail(f"{ns}: no row on Results")
         elif row.get("Status") != status:
             fail(f"{ns}: status {row.get('Status')!r}, expected {status!r}")
-    if expect.get("results_empty") and run.results:
-        fail(f"Results holds {len(run.results)} row(s); the run must leave none")
+    # An absence is only shown on a table that could be read: an unreadable one fails the
+    # expectation, unless the scenario removes the table on purpose and says so.
+    if expect.get("results_empty"):
+        if run.results is None:
+            fail("Results could not be read; it cannot be shown empty")
+        elif run.results:
+            fail(f"Results holds {len(run.results)} row(s); the run must leave none")
     if expect.get("checks_unreadable") and run.checks is not None:
         fail("Checks was readable; the case expects it to be missing")
     for want in expect.get("checks", []):
         if not any(matches(row, want) for row in run.checks or []):
             fail(f"Checks lacks {want['severity']} containing {want['contains']!r}")
     for want in expect.get("checks_absent", []):
-        if any(matches(row, want) for row in run.checks or []):
+        if run.checks is None:
+            fail(f"Checks could not be read; it cannot be shown free of {want['contains']!r}")
+        elif any(matches(row, want) for row in run.checks):
             fail(f"Checks holds {want['severity']} containing {want['contains']!r}")
     for ns, count in expect.get("transaction_rows", {}).items():
-        found = sum(1 for row in run.transactions or [] if row.get("NettingSetID") == ns)
+        if run.transactions is None:
+            fail(f"Positions could not be read; the rows of {ns} cannot be counted")
+            continue
+        found = sum(1 for row in run.transactions if row.get("NettingSetID") == ns)
         if found != count:
             fail(f"{ns}: {found} transaction row(s) on Positions, expected {count}")
     return outcome

@@ -215,6 +215,16 @@ class EvaluateScenarioTests(unittest.TestCase):
         want = {"severity": "ERROR", "contains": "x"}
         self.assertFalse(rs.evaluate_scenario(scenario(checks=[want]), rs.ScenarioRun("OK")).passed)
 
+    def test_an_absence_is_not_shown_on_a_table_that_could_not_be_read(self) -> None:
+        unreadable = rs.ScenarioRun("OK")
+        bad = {"severity": "ERROR", "contains": "x"}
+        self.assertFalse(rs.evaluate_scenario(scenario(checks_absent=[bad]), unreadable).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(results_empty=True), unreadable).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(transaction_rows={"NS": 0}), unreadable).passed)
+        # a readable, empty table does show it
+        self.assertTrue(rs.evaluate_scenario(scenario(checks_absent=[bad]), run()).passed)
+        self.assertTrue(rs.evaluate_scenario(scenario(transaction_rows={"NS": 0}), run()).passed)
+
     def test_a_forbidden_check_must_be_absent(self) -> None:
         bad = {"severity": "ERROR", "contains": "must be a number"}
         self.assertFalse(rs.evaluate_scenario(scenario(checks_absent=[bad]), run(checks=[self.ERROR_ROW])).passed)
