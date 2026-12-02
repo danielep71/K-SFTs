@@ -1,10 +1,12 @@
 # 🧪 Tests
 
 Verification source, synthetic fixtures and expected results. The numerical
-cases are the 19 `illustrative-*` fixtures of `fixtures/`, each with its
+cases are the 38 `illustrative-*` fixtures of `fixtures/`, each with its
 expected results in `expected/`: the 11 netting sets of the 0.2.0 prototype's
-demo portfolio, one fixture each, and eight more aimed at the acceptance
-criteria of [#174](https://github.com/danielep71/K-SFTs/issues/174). Every
+demo portfolio, one fixture each, eight more aimed at the acceptance
+criteria of [#174](https://github.com/danielep71/K-SFTs/issues/174), and
+nineteen on the edges of the rules and the regressions of #141
+([#175](https://github.com/danielep71/K-SFTs/issues/175)). Every
 expected value is class `illustrative`: my own Python reference computed it,
 and no case validates a rule. The prototype's demo expected values in
 `derivations/prototype/` stay for the template's TestCatalogue and
@@ -17,6 +19,7 @@ The repository tooling has its own tests in [tools/](../tools/README.md).
 | --- | --- |
 | `modules/` | VBA test modules: the harness `TEST_Harness` and the neutral example suite `TEST_Examples`; the case runner and the SFT suites come with the methodology of record; the prototype's tests are the template's TestCatalogue and FormulaTest sheets |
 | `fixtures/` | Synthetic inputs: transactions, collateral, netting sets |
+| `scenarios/` | `functions.json`: calls of the eight `SFT_*` functions with VBA arguments and the outcome each must have; `workbook.json`: a fixture damaged by one step and what the engine must then do; run by `tools/run_scenarios.py` |
 | `expected/` | Expected results, each with its provenance |
 | `derivations/` | Python reference derivations that compute expected results from the documented method; evidence for tests, never shipped. `sft_reference.py` and its data in `derivations/prototype/` give the expected values of the 0.2.0 prototype's demo portfolio and, in fixture mode, write `expected/` from `fixtures/` |
 
@@ -51,6 +54,16 @@ a fixture are in
   are never reused as expected values.
 - Test modules call the facade or the core directly; they never enter the
   production import set.
+
+<a id="running-everything"></a>
+
+## ▶️ Running everything
+
+`python tools/run_tests.py` runs the static gates, the numerical fixtures and
+the function cases, workbook scenarios and reconciliations, and exits 0 only
+if all three passed (1: one failed; 2: one could not run, which is not a
+pass). It does not run the VBA suites below, which need Excel. Details and
+options: [tools/README.md](../tools/README.md#run-tests).
 
 <a id="vba-harness"></a>
 

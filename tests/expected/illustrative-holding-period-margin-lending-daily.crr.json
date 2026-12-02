@@ -1,0 +1,311 @@
+{
+  "schema_version": 1,
+  "kind": "sft-expected",
+  "fixture": "illustrative-holding-period-margin-lending-daily",
+  "regime": "CRR",
+  "outputs": [
+    {
+      "quantity": "netting_set_status",
+      "netting_set": "NS-HP-MARGIN-LENDING",
+      "transaction": null,
+      "rule": null,
+      "text": "VALID",
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Status of the netting set under SUPPORT_MATRIX.md: the netting set is calculated. Computed by tests/derivations/sft_reference.py from the fixture illustrative-holding-period-margin-lending-daily with the parameters of tests/derivations/prototype/demo-portfolio.json; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "holding_period_business_days",
+      "netting_set": "NS-HP-MARGIN-LENDING",
+      "transaction": null,
+      "rule": "CRR.224.2",
+      "value": 10,
+      "unit": "business_days",
+      "tolerance": {
+        "absolute": 1e-09,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Holding period T_M = max(5 BD repo-style, 10 BD margin lending, 20 BD when the large or illiquid flag is set, the override), doubled when the disputes flag is set; the maximum over the transactions when no netting applies (CRR Art. 224(2), 285(3) and (4)). Computed by tests/derivations/sft_reference.py from the fixture illustrative-holding-period-margin-lending-daily with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "exposure_sum_amount",
+      "netting_set": "NS-HP-MARGIN-LENDING",
+      "transaction": null,
+      "rule": "CRR.220.3",
+      "value": 10000000,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Sum E of the recognised values lent, converted into the calculation currency. Computed by tests/derivations/sft_reference.py from the fixture illustrative-holding-period-margin-lending-daily with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "collateral_sum_amount",
+      "netting_set": "NS-HP-MARGIN-LENDING",
+      "transaction": null,
+      "rule": "CRR.220.3",
+      "value": 10000000,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Sum C of the recognised values received, converted into the calculation currency. Computed by tests/derivations/sft_reference.py from the fixture illustrative-holding-period-margin-lending-daily with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "net_exposure_amount",
+      "netting_set": "NS-HP-MARGIN-LENDING",
+      "transaction": null,
+      "rule": "CRR.226",
+      "value": 200000.0,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Net exposure |sum over issues of E_s x H_s|, the haircut scaled by sqrt((N_R + T_M - 1) / 10) (CRR Art. 220(3), 226). Computed by tests/derivations/sft_reference.py from the fixture illustrative-holding-period-margin-lending-daily with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "gross_exposure_amount",
+      "netting_set": "NS-HP-MARGIN-LENDING",
+      "transaction": null,
+      "rule": "CRR.226",
+      "value": 200000.0,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Gross exposure, the sum over issues of |E_s| x H_s (CRR Art. 220(3)). Computed by tests/derivations/sft_reference.py from the fixture illustrative-holding-period-margin-lending-daily with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "issue_count",
+      "netting_set": "NS-HP-MARGIN-LENDING",
+      "transaction": null,
+      "rule": "CRR.220.3",
+      "value": 1,
+      "unit": "1",
+      "tolerance": {
+        "absolute": 1e-09,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "N, the number of issues with |E_s| of at least 10% of the largest (CRR Art. 220(3)). Computed by tests/derivations/sft_reference.py from the fixture illustrative-holding-period-margin-lending-daily with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "systematic_term_amount",
+      "netting_set": "NS-HP-MARGIN-LENDING",
+      "transaction": null,
+      "rule": "CRR.220.3",
+      "value": 80000.0,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "0.4 x net exposure (CRR Art. 220(3)). Computed by tests/derivations/sft_reference.py from the fixture illustrative-holding-period-margin-lending-daily with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "idiosyncratic_term_amount",
+      "netting_set": "NS-HP-MARGIN-LENDING",
+      "transaction": null,
+      "rule": "CRR.220.3",
+      "value": 120000.0,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "0.6 x gross exposure / sqrt(N) (CRR Art. 220(3)). Computed by tests/derivations/sft_reference.py from the fixture illustrative-holding-period-margin-lending-daily with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "fx_term_amount",
+      "netting_set": "NS-HP-MARGIN-LENDING",
+      "transaction": null,
+      "rule": "CRR.220.3",
+      "value": 0,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Sum over the currencies other than the settlement currency of |E_k^fx| x Hfx, the net position per currency (CRR Art. 220(3)). Computed by tests/derivations/sft_reference.py from the fixture illustrative-holding-period-margin-lending-daily with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "fully_adjusted_exposure_amount",
+      "netting_set": "NS-HP-MARGIN-LENDING",
+      "transaction": null,
+      "rule": "CRR.220.3",
+      "value": 200000.0,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "E* = max(0, sum E - sum C + 0.4 net + 0.6 gross / sqrt(N) + FX term) (CRR Art. 220(3)). Computed by tests/derivations/sft_reference.py from the fixture illustrative-holding-period-margin-lending-daily with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "illustrative_risk_weight_rate",
+      "netting_set": "NS-HP-MARGIN-LENDING",
+      "transaction": null,
+      "rule": null,
+      "value": 0.2,
+      "unit": "1",
+      "tolerance": {
+        "absolute": 1e-09,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Illustrative per D7 (SUPPORT_MATRIX.md): risk weight INST_ST_CQS2 of tests/derivations/prototype/regulatory-tables.json, not traced to a registered text. Computed by tests/derivations/sft_reference.py from the fixture illustrative-holding-period-margin-lending-daily with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "illustrative_risk_weighted_amount",
+      "netting_set": "NS-HP-MARGIN-LENDING",
+      "transaction": null,
+      "rule": null,
+      "value": 40000.0,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Illustrative per D7 (SUPPORT_MATRIX.md): E* x the illustrative risk weight. Computed by tests/derivations/sft_reference.py from the fixture illustrative-holding-period-margin-lending-daily with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "illustrative_own_funds_amount",
+      "netting_set": "NS-HP-MARGIN-LENDING",
+      "transaction": null,
+      "rule": null,
+      "value": 3200.0,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Illustrative per D7 (SUPPORT_MATRIX.md): 8% x the illustrative risk-weighted amount. Computed by tests/derivations/sft_reference.py from the fixture illustrative-holding-period-margin-lending-daily with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    }
+  ]
+}

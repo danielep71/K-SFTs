@@ -264,6 +264,55 @@ to v1.0.0.
   has a case. The placeholder `illustrative-format-example` is removed. No
   VBA or template change: `tools/lo_regression.py` is split into reusable
   functions and still gives the same 118 figures.
+- Seventeen more numerical fixtures, one netting set each, cover the edges
+  of the supported rules (#175): the residual-maturity bands one day either side of 1, 3, 5 and 10
+  years, the edges of credit quality step eligibility (sovereign 4 and 5,
+  corporate 3 and 4, unrated institution and corporate debt, securitisation 3
+  and 4), the holding period (an override that lengthens, equals or fails to
+  shorten, 25 days over the large-netting-set 20, doubling, remargining
+  every 5 days, margin lending), the first supported reporting date
+  (2025-01-01), the three-month edge of the short-term risk weight (also to a
+  clipped month end, and a netting set with one long transaction), the 10%
+  threshold of the issue count, and the asset classes not yet exercised
+  (gold, equities by listing, securitisations, another asset type). The
+  expected values are again my reference's; all 450 outputs of the 36
+  fixtures pass in LibreOffice, and changing a band limit, the three-month
+  comparison or the issue-count comparison in a copy of the engine makes the
+  new cases fail. No VBA or template change; not Excel evidence.
+- Function cases and workbook scenarios exist (#175): `tools/run_scenarios.py`
+  runs `tests/scenarios/functions.json` (94 calls of the eight `SFT_*`
+  functions on the edges of their domains and with Booleans, text, error
+  values, empty arrays and overflow, each expected to return a number or a
+  worksheet error and never to raise) and `tests/scenarios/workbook.json` (33
+  scenarios in which one step damages a loaded fixture, such as a text in a
+  market value, a changed header, a missing output sheet or name, and the run
+  must list the input error on Checks, withhold what it affects or stop,
+  without figures), in a headless LibreOffice, as a second required step of
+  `Repository integrity` (`workflow-invariants` requires it). Two more
+  fixtures, `no-mna-override-mixed-products` and `no-mna-incomplete-positions`,
+  hold the regressions of #141 items 1 and 2. In a scratch copy of the engine,
+  reverting the issue-count bound, the Positions condition, the override
+  minimum, the size check of the paired arrays or the missing-sheet message
+  makes the corresponding case fail; reverting the Boolean check of #141 item
+  4 does not, since `IsNumeric(True)` is False in LibreOffice, so that
+  regression stays covered by FormulaTest in Excel. No VBA or template change;
+  not Excel evidence.
+- The outputs of the engine are reconciled with one another (#175):
+  `tools/run_scenarios.py` runs every fixture unchanged and checks that
+  Positions sums to Results (the currency and issue rows of a netting set under
+  a master netting agreement, the transaction rows of one without), that E* follows
+  from its terms, that RWA is E\* times the risk weight and the own funds
+  requirement RWA times the capital ratio, that the total row is the sum of the
+  VALID netting sets and counts them, that the risk weight, RWA and own funds
+  headers say "(illustrative)", and that a netting set that is not VALID shows no figure
+  and no Positions row, so that nothing withheld reads as 0. All 38 fixtures reconcile;
+  adding 1% to the total of E\*, or to the capital ratio used for own funds, in a
+  copy of the engine makes them fail.
+- `python tools/run_tests.py` runs the gates, the numerical fixtures and the
+  scenarios from one command and reads their exit status the same way: 0 pass,
+  1 a failure, 2 a suite that could not run (for example without
+  LibreOffice), which is never a pass; it prints what was not run, the Excel
+  suites. No VBA or template change.
 
 ### Fixed
 
