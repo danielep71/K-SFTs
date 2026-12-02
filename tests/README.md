@@ -1,10 +1,12 @@
 # 🧪 Tests
 
 Verification source, synthetic fixtures and expected results. The numerical
-cases are the 19 `illustrative-*` fixtures of `fixtures/`, each with its
+cases are the 36 `illustrative-*` fixtures of `fixtures/`, each with its
 expected results in `expected/`: the 11 netting sets of the 0.2.0 prototype's
-demo portfolio, one fixture each, and eight more aimed at the acceptance
-criteria of [#174](https://github.com/danielep71/K-SFTs/issues/174). Every
+demo portfolio, one fixture each, eight more aimed at the acceptance
+criteria of [#174](https://github.com/danielep71/K-SFTs/issues/174), and
+seventeen on the edges of the rules
+([#175](https://github.com/danielep71/K-SFTs/issues/175)). Every
 expected value is class `illustrative`: my own Python reference computed it,
 and no case validates a rule. The prototype's demo expected values in
 `derivations/prototype/` stay for the template's TestCatalogue and

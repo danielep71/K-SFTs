@@ -264,6 +264,21 @@ to v1.0.0.
   has a case. The placeholder `illustrative-format-example` is removed. No
   VBA or template change: `tools/lo_regression.py` is split into reusable
   functions and still gives the same 118 figures.
+- Seventeen more numerical fixtures, one netting set each, cover the edges
+  of the supported rules (#175): the residual-maturity bands one day either side of 1, 3, 5 and 10
+  years, the edges of credit quality step eligibility (sovereign 4 and 5,
+  corporate 3 and 4, unrated institution and corporate debt, securitisation 3
+  and 4), the holding period (an override that lengthens, equals or fails to
+  shorten, 25 days over the large-netting-set 20, doubling, remargining
+  every 5 days, margin lending), the first supported reporting date
+  (2025-01-01), the three-month edge of the short-term risk weight (also to a
+  clipped month end, and a netting set with one long transaction), the 10%
+  threshold of the issue count, and the asset classes not yet exercised
+  (gold, equities by listing, securitisations, another asset type). The
+  expected values are again my reference's; all 450 outputs of the 36
+  fixtures pass in LibreOffice, and changing a band limit, the three-month
+  comparison or the issue-count comparison in a copy of the engine makes the
+  new cases fail. No VBA or template change; not Excel evidence.
 
 ### Fixed
 

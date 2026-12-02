@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-holding-period-override-equal",
+  "synthetic": true,
+  "description": "An override of 5 business days, equal to the repo-style minimum, changes nothing",
+  "category": "boundary",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "NS-HP-EQUAL",
+      "counterparty_id": "BANK-H",
+      "inputs": {
+        "master_netting_agreement_flag": true,
+        "counterparty_class_code": "INST",
+        "counterparty_credit_quality_step_count": 2,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false,
+        "holding_period_override_business_days": 5
+      },
+      "transactions": [
+        {
+          "id": "EQUAL-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-15",
+            "maturity_date": "2026-12-15",
+            "asset_code": "CASH",
+            "market_value_amount": 10000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "EQUAL-C1",
+          "transaction_id": "EQUAL-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "DE-BUND-2030",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2029-08-15",
+            "market_value_amount": 10000000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}

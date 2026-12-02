@@ -285,7 +285,7 @@ implementation reference.
 | Workbook synchronization | The sync script imported the test modules into a workbook built from the template, and the suite passed in it | #102 |
 | Prototype in Excel | At `134656f`, on the same host: built and recorded with `tools/Record-KSFT-ExcelRun.cmd` (`check_excel_run.py` PASS); TestCatalogue 107 of 107 against the independent reference, FormulaTest 28 of 28, and all 11 sheets checked after a run and a rerun | [tested environments](INSTALLATION.md#tested-environments), #138 |
 | Prototype in LibreOffice | `tools/lo_regression.py`: the engine and the `SFT_*` tests headless, 118 figures equal to the reference (146 before #248 refused two demo netting sets) | [tools/README.md](tools/README.md#-prototype-scripts) |
-| Numerical fixtures in LibreOffice | `tools/run_fixtures.py`: 19 `illustrative-*` cases, 204 outputs, each compared with its tolerance, a step of the required `Repository integrity` check; not Excel evidence | [tests/README.md](tests/README.md#numerical-fixtures) |
+| Numerical fixtures in LibreOffice | `tools/run_fixtures.py`: 36 `illustrative-*` cases, 450 outputs, each compared with its tolerance, a step of the required `Repository integrity` check; not Excel evidence | [tests/README.md](tests/README.md#numerical-fixtures) |
 | SFT calculation | Not validated: the expected values are illustrative, from an independent implementation of the specification, not from published worked examples | [PROTOTYPE.md](docs/methodology/PROTOTYPE.md) |
 
 Static checks never stand in for Excel evidence: since the first host run,

@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-maturity-band-edges",
+  "synthetic": true,
+  "description": "Eight transactions without netting, each secured by a corporate bond of CQS 1 whose residual maturity is 365, 366, 1095, 1096, 1825, 1826, 3650 and 3651 days (365 days per year): the band changes one day after 1, 3, 5 and 10 years, so each pair of neighbours takes a different haircut",
+  "category": "boundary",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "NS-BAND-EDGES",
+      "counterparty_id": "CORP-B",
+      "inputs": {
+        "master_netting_agreement_flag": false,
+        "counterparty_class_code": "CORP",
+        "counterparty_credit_quality_step_count": 2,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false
+      },
+      "transactions": [
+        {
+          "id": "BE-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "BE-T2",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "BE-T3",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "BE-T4",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "BE-T5",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "BE-T6",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "BE-T7",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "BE-T8",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "BE-C1",
+          "transaction_id": "BE-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "CORP-EDGE-365",
+            "issuer_code": "CORP",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2027-09-30",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "BE-C2",
+          "transaction_id": "BE-T2",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "CORP-EDGE-366",
+            "issuer_code": "CORP",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2027-10-01",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "BE-C3",
+          "transaction_id": "BE-T3",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "CORP-EDGE-1095",
+            "issuer_code": "CORP",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2029-09-29",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "BE-C4",
+          "transaction_id": "BE-T4",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "CORP-EDGE-1096",
+            "issuer_code": "CORP",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2029-09-30",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "BE-C5",
+          "transaction_id": "BE-T5",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "CORP-EDGE-1825",
+            "issuer_code": "CORP",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2031-09-29",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "BE-C6",
+          "transaction_id": "BE-T6",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "CORP-EDGE-1826",
+            "issuer_code": "CORP",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2031-09-30",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "BE-C7",
+          "transaction_id": "BE-T7",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "CORP-EDGE-3650",
+            "issuer_code": "CORP",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2036-09-27",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "BE-C8",
+          "transaction_id": "BE-T8",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "CORP-EDGE-3651",
+            "issuer_code": "CORP",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2036-09-28",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}
