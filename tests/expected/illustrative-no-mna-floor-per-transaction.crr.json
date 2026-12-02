@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "kind": "sft-expected",
+  "fixture": "illustrative-no-mna-floor-per-transaction",
+  "regime": "CRR",
+  "outputs": [
+    {
+      "quantity": "netting_set_status",
+      "netting_set": "NS-FLOOR",
+      "transaction": null,
+      "rule": null,
+      "text": "VALID",
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Status of the netting set under SUPPORT_MATRIX.md: the netting set is calculated. Computed by tests/derivations/sft_reference.py from the fixture illustrative-no-mna-floor-per-transaction with the parameters of tests/derivations/prototype/demo-portfolio.json; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "holding_period_business_days",
+      "netting_set": "NS-FLOOR",
+      "transaction": null,
+      "rule": "CRR.224.2",
+      "value": 5,
+      "unit": "business_days",
+      "tolerance": {
+        "absolute": 1e-09,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Holding period T_M = max(5 BD repo-style, 10 BD margin lending, 20 BD when the large or illiquid flag is set, the override), doubled when the disputes flag is set; the maximum over the transactions when no netting applies (CRR Art. 224(2), 285(3) and (4)). Computed by tests/derivations/sft_reference.py from the fixture illustrative-no-mna-floor-per-transaction with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "exposure_sum_amount",
+      "netting_set": "NS-FLOOR",
+      "transaction": null,
+      "rule": "CRR.223.5",
+      "value": 20000000.0,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Sum E of the recognised values lent, converted into the calculation currency. Computed by tests/derivations/sft_reference.py from the fixture illustrative-no-mna-floor-per-transaction with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "collateral_sum_amount",
+      "netting_set": "NS-FLOOR",
+      "transaction": null,
+      "rule": "CRR.223.5",
+      "value": 22100000.0,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Sum C of the recognised values received, converted into the calculation currency. Computed by tests/derivations/sft_reference.py from the fixture illustrative-no-mna-floor-per-transaction with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "fx_term_amount",
+      "netting_set": "NS-FLOOR",
+      "transaction": null,
+      "rule": "CRR.223.1",
+      "value": 0.0,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Sum of the values received in a currency other than that of the exposure x Hfx (CRR Art. 223(1), 224 Table 4). Computed by tests/derivations/sft_reference.py from the fixture illustrative-no-mna-floor-per-transaction with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "fully_adjusted_exposure_amount",
+      "netting_set": "NS-FLOOR",
+      "transaction": null,
+      "rule": "CRR.223.5",
+      "value": 185671.1395993661,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "E* = sum over the transactions of max(0, E x (1 + He) - C x (1 - Hc - Hfx)) (CRR Art. 223(2), (3), (5)). Computed by tests/derivations/sft_reference.py from the fixture illustrative-no-mna-floor-per-transaction with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "transaction_fully_adjusted_exposure_amount",
+      "netting_set": "NS-FLOOR",
+      "transaction": "FL-T1",
+      "rule": "CRR.223.5",
+      "value": 0.0,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "E* of the transaction = max(0, E x (1 + He) - C x (1 - Hc - Hfx)), floored at 0 before the transactions are summed (CRR Art. 223(2), (3), (5)). Computed by tests/derivations/sft_reference.py from the fixture illustrative-no-mna-floor-per-transaction with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "transaction_fully_adjusted_exposure_amount",
+      "netting_set": "NS-FLOOR",
+      "transaction": "FL-T2",
+      "rule": "CRR.223.5",
+      "value": 185671.1395993661,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "E* of the transaction = max(0, E x (1 + He) - C x (1 - Hc - Hfx)), floored at 0 before the transactions are summed (CRR Art. 223(2), (3), (5)). Computed by tests/derivations/sft_reference.py from the fixture illustrative-no-mna-floor-per-transaction with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "illustrative_risk_weight_rate",
+      "netting_set": "NS-FLOOR",
+      "transaction": null,
+      "rule": null,
+      "value": 0.75,
+      "unit": "1",
+      "tolerance": {
+        "absolute": 1e-09,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Illustrative per D7 (SUPPORT_MATRIX.md): risk weight CORP_CQS3 of tests/derivations/prototype/regulatory-tables.json, not traced to a registered text. Computed by tests/derivations/sft_reference.py from the fixture illustrative-no-mna-floor-per-transaction with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "illustrative_risk_weighted_amount",
+      "netting_set": "NS-FLOOR",
+      "transaction": null,
+      "rule": null,
+      "value": 139253.35469952459,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Illustrative per D7 (SUPPORT_MATRIX.md): E* x the illustrative risk weight. Computed by tests/derivations/sft_reference.py from the fixture illustrative-no-mna-floor-per-transaction with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "quantity": "illustrative_own_funds_amount",
+      "netting_set": "NS-FLOOR",
+      "transaction": null,
+      "rule": null,
+      "value": 11140.268375961967,
+      "unit": "EUR",
+      "tolerance": {
+        "absolute": 1e-06,
+        "relative": 1e-09
+      },
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Illustrative per D7 (SUPPORT_MATRIX.md): 8% x the illustrative risk-weighted amount. Computed by tests/derivations/sft_reference.py from the fixture illustrative-no-mna-floor-per-transaction with the parameters of tests/derivations/prototype/demo-portfolio.json and no intermediate rounding; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    }
+  ]
+}

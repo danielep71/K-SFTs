@@ -41,6 +41,8 @@ ALLOWED_WRITES: dict[tuple[str, str], frozenset[str]] = {
 RUNTIME_INPUTS = {"actions/setup-python": "python-version", "actions/setup-node": "node-version"}
 EXACT_VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 PR_ONLY_CANCEL = "${{ github.event_name == 'pull_request' }}"
+# The numerical fixtures run in the required job, so that a failing output blocks the merge.
+FIXTURE_RUNNER = "tools/run_fixtures.py"
 
 MILESTONES_FILE = "pr-milestones.yml"
 MILESTONES_EVENTS: dict[str, Any] = {
@@ -201,7 +203,27 @@ def integrity_findings(workflows: Mapping[str, Workflow], governance: str,
         actual = on.get("push") if isinstance(on, Mapping) else on
         findings.append(f"{file}: `push` filters are {actual!r}; {GOVERNANCE} requires "
                         f"{expected!r} and no other filter")
-    return findings + runtime_findings(file, matching) + concurrency_findings(file, workflow)
+    return (findings + runtime_findings(file, matching) + fixture_run_findings(file, matching)
+            + concurrency_findings(file, workflow))
+
+
+def fixture_run_findings(file: str, required: Sequence[tuple[str, Mapping[str, Any]]]) -> list[str]:
+    """The required job runs the numerical fixtures once, and their failure fails the job."""
+    findings = []
+    for job_id, job in required:
+        steps = [step for step in job.get("steps") or [] if isinstance(step, Mapping)
+                 and FIXTURE_RUNNER in str(step.get("run", ""))]
+        if len(steps) != 1:
+            findings.append(f"{file}: job {job_id} must run {FIXTURE_RUNNER} in exactly one step, "
+                            f"not {len(steps)}")
+        if "continue-on-error" in job:
+            findings.append(f"{file}: required job {job_id} has `continue-on-error`")
+        for step in steps:
+            for key in ("if", "continue-on-error"):
+                if key in step:
+                    findings.append(f"{file}: job {job_id}: the {FIXTURE_RUNNER} step has `{key}`; "
+                                    "a failing numerical fixture must fail the required check")
+    return findings
 
 
 def runtime_findings(file: str, required: Sequence[tuple[str, Mapping[str, Any]]]) -> list[str]:

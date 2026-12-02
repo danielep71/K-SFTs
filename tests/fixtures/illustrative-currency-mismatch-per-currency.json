@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-currency-mismatch-per-currency",
+  "synthetic": true,
+  "description": "Collateral in USD and GBP against euro cash, with USD cash lent too: Hfx applies to the net position of each currency other than the settlement currency, not to each leg",
+  "category": "nominal",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "NS-FX-MISMATCH",
+      "counterparty_id": "BANK-O",
+      "inputs": {
+        "master_netting_agreement_flag": true,
+        "counterparty_class_code": "INST",
+        "counterparty_credit_quality_step_count": 1,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false
+      },
+      "transactions": [
+        {
+          "id": "FX-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-15",
+            "maturity_date": "2026-12-15",
+            "asset_code": "CASH",
+            "market_value_amount": 20000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "FX-T2",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-15",
+            "maturity_date": "2026-12-15",
+            "asset_code": "CASH",
+            "market_value_amount": 5000000,
+            "currency_code": "USD",
+            "fx_rate": 0.86
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "FX-C1",
+          "transaction_id": "FX-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "UK-GILT-2045",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 2,
+            "security_maturity_date": "2045-01-22",
+            "market_value_amount": 10000000,
+            "currency_code": "GBP",
+            "fx_rate": 1.16
+          }
+        },
+        {
+          "id": "FX-C2",
+          "transaction_id": "FX-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "US-UST-2036",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2036-02-15",
+            "market_value_amount": 10000000,
+            "currency_code": "USD",
+            "fx_rate": 0.86
+          }
+        },
+        {
+          "id": "FX-C3",
+          "transaction_id": "FX-T2",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "US-UST-2036",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2036-02-15",
+            "market_value_amount": 5200000,
+            "currency_code": "USD",
+            "fx_rate": 0.86
+          }
+        }
+      ]
+    }
+  ]
+}

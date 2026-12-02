@@ -1786,7 +1786,8 @@ Private Function LoadRiskWeightTable() As Boolean
 '   None
 '
 ' REFERENCE
-'   CRE20.7, 20.18-20.21, CRE54.7; CRR Art. 114, 120-122, 306(1)(a).
+'   CRE20.7, 20.18-20.21; CRR Art. 114, 120-122; not registered, illustrative
+'   (D7). The QCCP class is refused.
 '
 ' UPDATED
 '   2026-10-30
@@ -3022,7 +3023,7 @@ Private Sub FindHaircut( _
 '   are therefore not eligible.
 '
 ' REFERENCE
-'   CRE22.49, 22.54; CRR Art. 197, 224(1), (4)-(6).
+'   CRE22.45, 22.49, 22.54; CRR Art. 196, 197, 198(1), 224(1), (4)-(6).
 '
 ' UPDATED
 '   2026-10-26
@@ -3945,7 +3946,8 @@ Private Sub FindRiskWeight( _
 '   The key of an overridden netting set is marked "(override)".
 '
 ' REFERENCE
-'   CRE20.7, 20.18-20.21, CRE54.7; CRR Art. 114, 120-122, 306(1)(a).
+'   CRE20.7, 20.18-20.21; CRR Art. 114, 120-122; not registered, illustrative
+'   (D7). The QCCP class is refused.
 '
 ' UPDATED
 '   2026-10-30
@@ -4217,8 +4219,9 @@ Private Function MinimumHolding( _
 '   The periods are the Params values pHoldRepo and pHoldCMT.
 '
 ' REFERENCE
-'   CRE22.57-22.58; CRR Art. 224(2). The rule for both present is in
-'   CRE22.58 only; the CRR does not state it (PROTOTYPE.md, assumption 1).
+'   CRE22.57-22.58; CRR Art. 224(2)(b)-(c), 192(3). The rule for both present
+'   is in CRE22.58 only; the CRR does not state it (PROTOTYPE.md, assumptions
+'   1 and 10).
 '
 ' UPDATED
 '   2026-10-26
@@ -4253,7 +4256,7 @@ Private Function HoldingFor( _
 '   the doubling for disputes.
 '
 ' REFERENCE
-'   CRE22.57-22.58; CRR Art. 224(2), 285(3)-(4).
+'   CRE22.57-22.58; CRR Art. 192(3), 224(2), 285(3)-(4).
 '
 ' UPDATED
 '   2026-10-25
