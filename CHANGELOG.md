@@ -279,6 +279,24 @@ to v1.0.0.
   fixtures pass in LibreOffice, and changing a band limit, the three-month
   comparison or the issue-count comparison in a copy of the engine makes the
   new cases fail. No VBA or template change; not Excel evidence.
+- Function cases and workbook scenarios exist (#175): `tools/run_scenarios.py`
+  runs `tests/scenarios/functions.json` (94 calls of the eight `SFT_*`
+  functions on the edges of their domains and with Booleans, text, error
+  values, empty arrays and overflow, each expected to return a number or a
+  worksheet error and never to raise) and `tests/scenarios/workbook.json` (33
+  scenarios in which one step damages a loaded fixture, such as a text in a
+  market value, a changed header, a missing output sheet or name, and the run
+  must list the input error on Checks, withhold what it affects or stop,
+  without figures), in a headless LibreOffice, as a second required step of
+  `Repository integrity` (`workflow-invariants` requires it). Two more
+  fixtures, `no-mna-override-mixed-products` and `no-mna-incomplete-positions`,
+  hold the regressions of #141 items 1 and 2. In a scratch copy of the engine,
+  reverting the issue-count bound, the Positions condition, the override
+  minimum, the size check of the paired arrays or the missing-sheet message
+  makes the corresponding case fail; reverting the Boolean check of #141 item
+  4 does not, since `IsNumeric(True)` is False in LibreOffice, so that
+  regression stays covered by FormulaTest in Excel. No VBA or template change;
+  not Excel evidence.
 
 ### Fixed
 
