@@ -140,6 +140,11 @@ class DefaultGatesTests(unittest.TestCase):
         for g in gates:
             self.assertTrue(bool(g.command) != (g.probe is not None), g.name)
 
+    def test_the_expected_files_are_checked_against_the_reference(self) -> None:
+        gate = next(g for g in check.default_gates() if g.name == "fixture-expected")
+        self.assertEqual(gate.command[1:], ("tests/derivations/sft_reference.py", "--check"))
+        self.assertTrue((Path(__file__).resolve().parents[1] / gate.command[1]).is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

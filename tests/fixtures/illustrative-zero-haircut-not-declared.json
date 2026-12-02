@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-zero-haircut-not-declared",
+  "synthetic": true,
+  "description": "The overnight cash-against-Bund repo of illustrative-zero-haircut-overnight without the 0% haircut declaration, so the 5 BD haircut applies and E* differs from 300,000",
+  "category": "boundary",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "NS-ZERO-HC-OFF",
+      "counterparty_id": "BANK-R",
+      "inputs": {
+        "master_netting_agreement_flag": true,
+        "counterparty_class_code": "INST",
+        "counterparty_credit_quality_step_count": 1,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false
+      },
+      "transactions": [
+        {
+          "id": "ZO-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-30",
+            "maturity_date": "2026-10-01",
+            "asset_code": "CASH",
+            "market_value_amount": 60000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "ZO-C1",
+          "transaction_id": "ZO-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "DE-BUND-2030",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2030-08-15",
+            "market_value_amount": 59700000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}

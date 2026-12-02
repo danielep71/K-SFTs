@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "kind": "sft-expected",
+  "fixture": "illustrative-refused-bcbs-regime",
+  "regime": "CRR",
+  "outputs": [
+    {
+      "quantity": "netting_set_status",
+      "netting_set": "BCBS-MNA",
+      "transaction": null,
+      "rule": null,
+      "text": "INVALID: 1 input error(s)",
+      "reference": {
+        "class": "illustrative",
+        "source": null,
+        "locator": null,
+        "derivation": "Status of the netting set under SUPPORT_MATRIX.md: a netting set in the BCBS regime is refused (D1). Computed by tests/derivations/sft_reference.py from the fixture illustrative-refused-bcbs-regime with the parameters of tests/derivations/prototype/demo-portfolio.json; illustrative, not a validation figure.",
+        "script": "tests/derivations/sft_reference.py",
+        "derived_by": "Daniele Penza",
+        "reviewed_by": null,
+        "date": "2026-12-01"
+      }
+    }
+  ]
+}

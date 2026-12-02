@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-no-mna-single-transaction",
+  "synthetic": true,
+  "description": "A single transaction without a master netting agreement, so E* is the transaction's own max(0, E (1 + H) - C (1 - H)) and no netting formula applies",
+  "category": "boundary",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "NS-SINGLE-TX",
+      "counterparty_id": "CORP-M",
+      "inputs": {
+        "master_netting_agreement_flag": false,
+        "counterparty_class_code": "CORP",
+        "counterparty_credit_quality_step_count": 2,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false
+      },
+      "transactions": [
+        {
+          "id": "ST-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-15",
+            "maturity_date": "2027-03-15",
+            "asset_code": "CASH",
+            "market_value_amount": 30000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "ST-C1",
+          "transaction_id": "ST-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "XS-CORP-2028",
+            "issuer_code": "CORP",
+            "credit_quality_step_count": 2,
+            "security_maturity_date": "2028-06-30",
+            "market_value_amount": 30200000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}

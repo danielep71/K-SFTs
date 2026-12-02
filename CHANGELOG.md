@@ -210,6 +210,60 @@ to v1.0.0.
   instead of being refused outright, and is still refused when that read is
   malformed or reaches its page limit. A refusal names up to ten users per
   label, with "and others" beyond.
+- The supported rules are traced to the CRR (#173):
+  `docs/methodology/RULES.md` quotes each provision from the registered
+  copy with its page and states its formula in the code's notation, and
+  `docs/methodology/PARAMETER_CHECK.md` compares every parameter of the
+  template with it (119 rows: 50 match, 4 differ, 40 are not in the
+  registered source, 25 are user inputs). Article 285, on which the 20-day
+  holding period and its doubling after margin-call disputes rest through
+  Article 224(2), is registered as a second extract of the same CRR text
+  and transcribed as `CRR.285.3` and `CRR.285.4`: the 20 business days and
+  the doubling match it, and the quarter and dispute conditions are entered
+  by the user, not computed. The traceability table of
+  `docs/methodology/README.md` holds 20 rules, none validated. The other
+  differences found were decided on 2026-12-01 without changing a
+  calculation: the 0% adjustment stricter than Article 227, the 30% for
+  non-eligible securities lent under margin lending, the value weighting of
+  the legs lent, the scaling from the 10-day column (at most 0.000447
+  percentage points from the printed columns), one holding period and one
+  position per issue, and the sums over every issue are assumptions 6 to 10
+  and 12 of `docs/methodology/PROTOTYPE.md`, and the absence of a
+  maturity-mismatch adjustment is assumption 11, a scope limit; the support
+  matrix states the conditions the user enters, and the methodology
+  documents cite Articles 192(3), 196 and 198 and mark unregistered
+  sources. The same
+  citations are corrected in the `REFERENCE` comments of `CORE_Engine`,
+  `CORE_Config` and `SFT_Formulas` and in the template (its README,
+  Params and Basel_vs_CRR sheets and the input messages of the cells
+  concerned, from `tools/build_template.py` and
+  `tests/derivations/prototype/regulatory-tables.json`); the list is in
+  `docs/methodology/RULES.md`. No calculation changed: the VBA differs by
+  comments only and the template's formulas and values are unchanged.
+- The numerical cases exist (#174): 19 `illustrative-*` fixtures in
+  `tests/fixtures/`, each with expected results in `tests/expected/` in the
+  `TEST_CASES.md` format. They are the 11 netting sets of the prototype's
+  demo portfolio, one fixture each (the BCBS, QCCP and rejected-transaction
+  refusals included), and eight more: an over-collateralised netting set
+  (E\* floored at 0), single transactions without a master netting
+  agreement, the 20 BD holding period and its doubling (Article 285), a
+  currency mismatch per currency, the 0% haircut not declared, and a
+  reporting date before 2025-01-01. The expected values come only from my
+  Python reference, `tests/derivations/sft_reference.py`, in a new fixture
+  mode (`--fixtures`, `--write-expected`, `--check`; the gate
+  `fixture-expected` fails if an expected file differs from it). Every value
+  is `illustrative`: no case validates a rule. The fixture keys of the
+  prototype are fixed once in a table of `TEST_CASES.md`, read by
+  `tools/fixture_keys.py`. `tools/run_fixtures.py` loads each fixture into
+  the template in a headless LibreOffice, runs the engine and compares every
+  output with its tolerance (all 204 pass, to the bit); it writes
+  `test-results/fixture-run.json`, and runs as a step of the required job
+  of `Repository integrity`, which `workflow-invariants` requires. It is
+  not Excel evidence. `check_test_cases.py` lets an `invalid` case, and only that
+  category, be dated before 2025-01-01, so that the refusal of such a date
+  has a case. The placeholder `illustrative-format-example` is removed. No
+  VBA or template change: `tools/lo_regression.py` is split into reusable
+  functions and still gives the same 118 figures.
 
 ### Fixed
 

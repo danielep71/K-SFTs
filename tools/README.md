@@ -42,7 +42,8 @@ versions; each gate also writes `<gate>.log`.
 | `labels-manifest` | `.github/labels.json` is valid. |
 | `labels-drift-self-test` | The read-only drift detector's fixtures, including summary values with backticks, pipes and line breaks. |
 | `issue-config` | The issue forms set the assignee and exactly their default priority (bug `P2`, enhancement and documentation `P3`), use only catalogue labels and have a dependencies field and required planned start and target end date fields; blank issues are disabled; `blocked` is the catalogue's only dependency status label (`check_issues.py --check-config`). |
-| `test-cases` | The numerical test-case files under `tests/fixtures/` and `tests/expected/` follow [docs/methodology/TEST_CASES.md](../docs/methodology/TEST_CASES.md): envelopes, identifiers and references, unit suffixes, output forms, rule IDs, the regime and calculation date against the version applicability table, reference classes, register sources and tolerances (`check_test_cases.py`). Format only: no value is computed or compared. |
+| `test-cases` | The numerical test-case files under `tests/fixtures/` and `tests/expected/` follow [docs/methodology/TEST_CASES.md](../docs/methodology/TEST_CASES.md): envelopes, identifiers and references, unit suffixes, output forms, rule IDs, the regime and calculation date against the version applicability table, reference classes, register sources and tolerances (`check_test_cases.py`). Format only: no value is computed or compared. An `invalid` case may be dated before the earliest registered version, so that it can show the refusal of a reporting date before 2025-01-01; every other category and every date after a version's end is still rejected. |
+| `fixture-expected` | Each expected file under `tests/expected/` is exactly what `tests/derivations/sft_reference.py --check` writes from its fixture, and none is missing or without a fixture: an expected value is changed only by changing the reference or the fixture. Python only; no engine is run. |
 | `changelog` | `CHANGELOG.md` follows its [date and version rules](../CHANGELOG.md#date-and-version-rules): `## [Unreleased]` first, release headings `## [X.Y.Z] - YYYY-MM-DD` with real dates, newest first by version and date, a link reference for each, a release's pointing to its tag; `VERSION` absent before the first dated release, then equal to the newest one (`check_changelog.py`). Nothing is tagged or published. |
 | `links` | Every relative link and image of the Markdown files that Git tracks, outside code, points to a tracked, non-empty file or a tracked directory inside the repository, and every fragment on a Markdown target matches a GitHub heading slug or an `<a id>` or `<a name>` anchor of that file, and no link uses plain `http:` (`check_links.py`); see [Documentation links](#documentation-links). Offline: external URLs are left to the [weekly check](#external-links). |
 | `vba-source` | VBA components only in their homes, named with their role's prefix, `VB_Name` equal to the file name; ASCII only; `Option Explicit`, and `Option Private Module` in `src/core/` and `tests/modules/`; no `Option Base 1`, tab, trailing white space or unclosed string literal; each form beside its `.frx`; stored with LF and checked out with CRLF; no committed workbook (`check_vba_source.py`). |
@@ -55,7 +56,7 @@ versions; each gate also writes `<gate>.log`.
 | `mypy` | `mypy --strict` with `warn_unreachable` over `tools/`, tests included. |
 | `mypy-strict-probe` | Strict mode and `warn_unreachable` are active: an annotated function passes, while the same function without annotations, and a statement made unreachable by an `isinstance` check, are rejected. |
 | `actionlint` | Syntax, expressions and shell scripts (through shellcheck, when installed) of every workflow. |
-| `workflow-invariants` | The security and governance invariants of `.github/workflows/*.yml` and `.github/dependabot.yml`, read with PyYAML (`check_workflows.py`); see [Workflow invariants](#workflow-invariants). |
+| `workflow-invariants` | The security and governance invariants of `.github/workflows/*.yml` and `.github/dependabot.yml`, read with PyYAML (`check_workflows.py`), among them that the required job runs `tools/run_fixtures.py` once, without `if` or `continue-on-error`; see [Workflow invariants](#workflow-invariants). |
 
 The label gates run on every pull request here, although the label workflows
 run on a pull request only when it changes label files. Live label
@@ -72,7 +73,44 @@ Not gates of `tools/check.py`:
 | --- | --- |
 | `build_template.py` | Writes `src/workbook/SFT_Template.xlsx` from `tests/derivations/prototype/`; needs `xlsxwriter` |
 | `lo_regression.py` | Runs the exported VBA headless in LibreOffice (VBA compatibility mode), compares Results with the derivation and runs the `SFT_*` unit tests. Not Excel evidence; its harness-only shims are listed in its docstring |
+| `run_fixtures.py` | Runs every numerical fixture of `tests/fixtures/` through the same LibreOffice harness (it imports `lo_regression.py`) and compares each output of `tests/expected/` with its tolerance; writes `test-results/fixture-run.json`, exits 0 only if every output passes. A CI step of `Repository integrity`, not a gate of `check.py`; see [Numerical fixtures](#numerical-fixtures). Not Excel evidence |
+| `fixture_keys.py` | Reads the fixture-key and output tables of `docs/methodology/TEST_CASES.md` and turns a fixture into the rows of the prototype's input sheets; shared by `run_fixtures.py` and `tests/derivations/sft_reference.py`, which share nothing else |
 | `render_social_preview.mjs` | Renders `docs/assets/SFT_social_preview.html` to `docs/assets/SFT_social_preview.png` at 1280 × 640, and stops if a web font did not load; see below |
+
+<a id="numerical-fixtures"></a>
+
+### Numerical fixtures
+
+```sh
+python tools/run_fixtures.py [--report PATH]     # the Python that can import uno, as for lo_regression.py
+```
+
+For each case it loads the fixture into the input sheets of
+`src/workbook/SFT_Template.xlsx` in a fresh headless LibreOffice document,
+checks first that the template's headers and parameters are those the key
+tables name, runs `M_Main.RunSFT_Silent` and compares every expected output:
+`|actual - expected| <= max(absolute, relative x |expected|)` for a number,
+equality for a text. A value that is missing, not a number or not finite
+fails, and so does a negative one for a quantity that must not be negative.
+The report (`test-results/fixture-run.json`, ignored by Git) holds for each
+output the quantity, netting set, transaction, rule, reference class, unit,
+expected and actual values, difference, tolerance and status, then the totals
+by case and by reference class, the commit and whether the tree was dirty,
+the versions of Python and LibreOffice, and `generated`, the only wall-clock
+field; everything else is in a fixed order, so two runs of one commit give
+the same report. Exit code 0: every output passed; 1: an output failed or a
+case could not run; 2: no fixture, or LibreOffice did not start.
+
+The `Repository integrity` workflow runs it as the last step of the required
+job, after `check.py --ci`, with the LibreOffice, `python3-uno` and
+`python3-openpyxl` of the Ubuntu archive under the system Python
+(`/usr/bin/python3`), and keeps the report with the other results. The
+`workflow-invariants` gate requires that step and forbids `if` and
+`continue-on-error` on it. The unit tests of `fixture_keys.py`,
+`run_fixtures.py` and the reference (`test_fixture_keys.py`,
+`test_run_fixtures.py`, `test_sft_reference.py`) run in `tool-tests` without
+LibreOffice, with a fake engine. The run is LibreOffice in VBA compatibility
+mode: it is not Excel evidence, and every expected value is `illustrative`.
 
 ### Hero image
 

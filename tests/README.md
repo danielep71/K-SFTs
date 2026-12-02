@@ -1,13 +1,16 @@
 # 🧪 Tests
 
-Verification source, synthetic fixtures and expected results. **No real case
-is here yet**: the only case, `illustrative-format-example`, shows the file
-format and validates nothing. The 0.2.0 prototype is checked by its own
-illustrative expected values in `derivations/prototype/`, through the
-template's TestCatalogue and `tools/lo_regression.py`; cases in the format
-of [TEST_CASES.md](../docs/methodology/TEST_CASES.md) wait for the
-methodology decisions in
-[docs/REPOSITORY_STRUCTURE.md](../docs/REPOSITORY_STRUCTURE.md).
+Verification source, synthetic fixtures and expected results. The numerical
+cases are the 19 `illustrative-*` fixtures of `fixtures/`, each with its
+expected results in `expected/`: the 11 netting sets of the 0.2.0 prototype's
+demo portfolio, one fixture each, and eight more aimed at the acceptance
+criteria of [#174](https://github.com/danielep71/K-SFTs/issues/174). Every
+expected value is class `illustrative`: my own Python reference computed it,
+and no case validates a rule. The prototype's demo expected values in
+`derivations/prototype/` stay for the template's TestCatalogue and
+`tools/lo_regression.py`. The format, the input keys and the tolerances are in
+[TEST_CASES.md](../docs/methodology/TEST_CASES.md); the open methodology
+decisions are in [docs/REPOSITORY_STRUCTURE.md](../docs/REPOSITORY_STRUCTURE.md).
 The repository tooling has its own tests in [tools/](../tools/README.md).
 
 | Location | Holds |
@@ -15,12 +18,32 @@ The repository tooling has its own tests in [tools/](../tools/README.md).
 | `modules/` | VBA test modules: the harness `TEST_Harness` and the neutral example suite `TEST_Examples`; the case runner and the SFT suites come with the methodology of record; the prototype's tests are the template's TestCatalogue and FormulaTest sheets |
 | `fixtures/` | Synthetic inputs: transactions, collateral, netting sets |
 | `expected/` | Expected results, each with its provenance |
-| `derivations/` | Python reference derivations that compute expected results from the documented method; evidence for tests, never shipped. `sft_reference.py` and its data in `derivations/prototype/` give the expected values of the 0.2.0 prototype's demo portfolio |
+| `derivations/` | Python reference derivations that compute expected results from the documented method; evidence for tests, never shipped. `sft_reference.py` and its data in `derivations/prototype/` give the expected values of the 0.2.0 prototype's demo portfolio and, in fixture mode, write `expected/` from `fixtures/` |
 
 The fixture schema, tolerances, reference classes and completeness rules are
 defined in [docs/methodology/TEST_CASES.md](../docs/methodology/TEST_CASES.md)
-and checked by `python tools/check.py` (gate `test-cases`). Each subdirectory
-is created with its first real file.
+and checked by `python tools/check.py` (gates `test-cases` and
+`fixture-expected`).
+
+<a id="numerical-fixtures"></a>
+
+## 🔢 Numerical fixtures
+
+| Command | Does | Needs |
+| --- | --- | --- |
+| `python tools/run_fixtures.py` | Loads each fixture into the template's input sheets in a headless LibreOffice, runs the exported VBA engine, and compares every expected output with its tolerance. Writes `test-results/fixture-run.json`; exits 0 only if every output of every case passes | LibreOffice, its Python UNO bridge, openpyxl |
+| `python tests/derivations/sft_reference.py --check` | Fails if an expected file differs from what the reference writes from its fixture (gate `fixture-expected`) | Python |
+| `python tests/derivations/sft_reference.py --write-expected` | Rewrites `expected/` from `fixtures/`; review the diff | Python |
+| `python tests/derivations/sft_reference.py --fixtures` | Prints the reference's result for every fixture | Python |
+
+The runner is a CI step of `Repository integrity` (an Ubuntu LibreOffice and
+the system Python). It is not Excel evidence, and an `illustrative` pass shows
+that the engine and my reference agree, not that either is right. An expected
+value is never copied from a workbook: it comes from the reference, which
+shares no code with the VBA; to change one, change the fixture or the
+reference and write the files again. How the report is built and the keys of
+a fixture are in
+[TEST_CASES.md](../docs/methodology/TEST_CASES.md#running-the-cases).
 
 - Fixtures are **synthetic**. Never commit real transactions, counterparties,
   collateral or portfolios ([SECURITY.md](../SECURITY.md)).
