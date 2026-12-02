@@ -329,10 +329,10 @@ class MainTests(unittest.TestCase):
                      category="invalid")
         self.report_path = self.ws.root / "out/report.json"
 
-    def main(self, factory: Callable[[int], rf.Engine] | None = None) -> tuple[int, str]:
+    def main(self, factory: Callable[[Path, int], rf.Engine] | None = None) -> tuple[int, str]:
         engines: list[EchoEngine] = []
 
-        def make(port: int) -> rf.Engine:
+        def make(root: Path, port: int) -> rf.Engine:
             engine = EchoEngine(self.ws)
             engines.append(engine)
             return engine
@@ -387,12 +387,22 @@ class MainTests(unittest.TestCase):
         del first["generated"], second["generated"]
         self.assertEqual(first, second)
 
+    def test_the_engine_is_built_for_the_root_whose_fixtures_run(self) -> None:
+        seen: list[Path] = []
+
+        def factory(root: Path, port: int) -> EchoEngine:
+            seen.append(root)
+            return EchoEngine(self.ws)
+
+        self.main(factory)
+        self.assertEqual(seen, [self.ws.root.resolve()])
+
     def test_a_wrong_value_exits_one_and_names_the_output(self) -> None:
         def wrong(engine: EchoEngine, ns: str) -> None:
             if ns == "NS-B":
                 engine.answers[ns].results[ns]["E* (EAD)"] = 125.6
 
-        code, output = self.main(lambda port: EchoEngine(self.ws, wrong))
+        code, output = self.main(lambda root, port: EchoEngine(self.ws, wrong))
         self.assertEqual(code, 1)
         self.assertIn("FIXTURES FAIL", output)
         self.assertIn("FAIL  illustrative-b", output)
@@ -407,7 +417,7 @@ class MainTests(unittest.TestCase):
             if ns == "NS-A":
                 engine.answers[ns].results[ns]["Status"] = "VALID"
 
-        code, _ = self.main(lambda port: EchoEngine(self.ws, wrong))
+        code, _ = self.main(lambda root, port: EchoEngine(self.ws, wrong))
         self.assertEqual(code, 1)
 
     def test_an_engine_error_fails_that_case_and_the_others_still_run(self) -> None:
@@ -415,7 +425,7 @@ class MainTests(unittest.TestCase):
             if ns == "NS-A":
                 raise rf.EngineError("the template changed")
 
-        code, output = self.main(lambda port: EchoEngine(self.ws, boom))
+        code, output = self.main(lambda root, port: EchoEngine(self.ws, boom))
         self.assertEqual(code, 1)
         self.assertIn("error: EngineError: the template changed", output)
         report = self.report()
@@ -427,7 +437,7 @@ class MainTests(unittest.TestCase):
         data = json.loads(path.read_text(encoding="utf-8"))
         data["netting_sets"][0]["collateral"] = [{"id": "C", "transaction_id": "X", "inputs": {}}]
         path.write_text(json.dumps(data), encoding="utf-8")
-        code, output = self.main(lambda port: EchoEngine(self.ws))
+        code, output = self.main(lambda root, port: EchoEngine(self.ws))
         self.assertEqual(code, 1)
         self.assertIn("FixtureError", output)
 
@@ -435,7 +445,7 @@ class MainTests(unittest.TestCase):
         (self.ws.root / "tests/expected/illustrative-a.crr.json").unlink()
         engine = EchoEngine.__new__(EchoEngine)  # the echo needs every expected file
         engine.answers, engine.change, engine.closed, engine.runs = {}, None, False, []
-        code, output = self.main(lambda port: engine)
+        code, output = self.main(lambda root, port: engine)
         self.assertEqual(code, 1)
         self.assertIn("illustrative-a.crr.json does not exist", output)
 
@@ -463,7 +473,7 @@ class MainTests(unittest.TestCase):
         self.assertFalse(self.report_path.exists())
 
     def test_an_engine_that_cannot_start_exits_two(self) -> None:
-        def broken(port: int) -> rf.Engine:
+        def broken(root: Path, port: int) -> rf.Engine:
             raise OSError("soffice not found")
 
         code, output = self.main(broken)
@@ -479,14 +489,14 @@ class MainTests(unittest.TestCase):
         engine.version = broken_version  # type: ignore[method-assign]
         with self.assertRaises(RuntimeError), contextlib.redirect_stdout(io.StringIO()):
             rf.main(["--root", str(self.ws.root), "--report", str(self.report_path)],
-                    lambda port: engine)
+                    lambda root, port: engine)
         self.assertTrue(engine.closed)
 
     def test_relative_report_paths_are_under_the_root(self) -> None:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             code = rf.main(["--root", str(self.ws.root), "--report", "test-results/r.json"],
-                           lambda port: EchoEngine(self.ws))
+                           lambda root, port: EchoEngine(self.ws))
         self.assertEqual(code, 0)
         self.assertTrue((self.ws.root / "test-results/r.json").is_file())
 
@@ -514,7 +524,7 @@ class RepositoryCasesTests(unittest.TestCase):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 code = rf.main(["--root", str(root), "--report", "r.json"],
-                               lambda port: EchoEngine(ws))
+                               lambda root, port: EchoEngine(ws))
             self.assertEqual(code, 0, out.getvalue())
             report = json.loads((root / "r.json").read_text(encoding="utf-8"))
             self.assertEqual(report["totals"]["by_reference_class"].keys(), {"illustrative"})
@@ -528,7 +538,7 @@ class RepositoryCasesTests(unittest.TestCase):
                     output["value"] = output["value"] + 1
             path.write_text(json.dumps(data), encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
-                code = rf.main(["--root", str(root), "--report", "r.json"], lambda port: engine)
+                code = rf.main(["--root", str(root), "--report", "r.json"], lambda _root, _port: engine)
             self.assertEqual(code, 1)
 
     def test_workbook_values_are_cell_values(self) -> None:

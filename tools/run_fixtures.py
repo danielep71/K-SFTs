@@ -307,7 +307,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 
 
 def main(argv: Sequence[str] | None = None,
-         engine_factory: Callable[[int], Engine] | None = None) -> int:
+         engine_factory: Callable[[Path, int], Engine] | None = None) -> int:
     args = parse_args(argv)
     root = args.root.resolve()
     mapping = fixture_keys.load_mapping(root)
@@ -316,7 +316,7 @@ def main(argv: Sequence[str] | None = None,
         print("fixtures: FAIL: no fixture under tests/fixtures")
         return 2
     try:
-        engine = (engine_factory or LibreOfficeEngine)(args.port)
+        engine = (engine_factory or LibreOfficeEngine)(root, args.port)
     except Exception as error:  # LibreOffice, UNO or openpyxl missing is an environment fault
         print(f"fixtures: cannot start the engine: {type(error).__name__}: {error}")
         return 2
@@ -369,9 +369,12 @@ def cell_value(value: object, encoding: str) -> object:
 class LibreOfficeEngine:
     """Drives the template in a headless LibreOffice, one fresh document per case."""
 
-    def __init__(self, port: int = 2002) -> None:
+    def __init__(self, root: Path = ROOT, port: int = 2002) -> None:
         import lo_regression  # needs uno and openpyxl; only here
 
+        # The checkout whose template, modules and reference parameters are used: the one whose
+        # fixtures are run (--root), never the one that holds this script.
+        self._root = root
         self._lo = lo_regression
         self._office, self._desktop = lo_regression.launch_office(port)
 
@@ -388,7 +391,7 @@ class LibreOfficeEngine:
 
     def run(self, inputs: fixture_keys.PrototypeInputs,
             mapping: fixture_keys.KeyTables) -> EngineRun:
-        doc = self._lo.open_engine_document(self._desktop)
+        doc = self._lo.open_engine_document(self._desktop, self._root)
         try:
             self.check_parameters(doc)
             self.write_inputs(doc, inputs, mapping)
@@ -407,7 +410,7 @@ class LibreOfficeEngine:
 
     def check_parameters(self, doc: Any) -> None:
         """The template's parameters, other than those a case sets, equal the reference's set."""
-        path = ROOT / PARAMETERS
+        path = self._root / PARAMETERS
         wanted = json.loads(path.read_text(encoding="utf-8"))["params"]
         for code, value in sorted(wanted.items()):
             if code in CASE_PARAMETERS:

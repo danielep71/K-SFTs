@@ -70,9 +70,9 @@ def shim(source: str) -> str:
     return "Option VBASupport 1\n" + source
 
 
-def formula_tests() -> tuple[str, int]:
+def formula_tests(root: Path = ROOT) -> tuple[str, int]:
     """Basic module running the FormulaTest rows of tools/build_template.py."""
-    text = (ROOT / "tools/build_template.py").read_text()
+    text = (root / "tools/build_template.py").read_text()
     block = text[text.index("TESTS = ["):text.index("]\nr = 6\nfor k, (formula") + 1]
     tests = eval(block.split("=", 1)[1])  # the list literal written in build_template.py
     lines = ["Option Explicit", "Public Function RunFormulaTests() As String", "    Dim v As Variant",
@@ -116,20 +116,21 @@ def launch_office(port: int = 2002) -> tuple[subprocess.Popen[bytes], Any]:
     return office, ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
 
 
-def open_engine_document(desktop: Any) -> Any:
-    """Load the template and insert the modules of src/ and the TEST_LO driver into its Basic library."""
-    template = uno.systemPathToFileUrl(str(ROOT / "src/workbook/SFT_Template.xlsx"))
+def open_engine_document(desktop: Any, root: Path = ROOT) -> Any:
+    """Load the template and insert the modules of src/ and the TEST_LO driver of the checkout `root`
+    (default: this one) into its Basic library."""
+    template = uno.systemPathToFileUrl(str(root / "src/workbook/SFT_Template.xlsx"))
     doc = desktop.loadComponentFromURL(template, "_blank", 0, (prop("Hidden", True), prop("MacroExecutionMode", 4)))
     library = doc.BasicLibraries.getByName("Standard") if doc.BasicLibraries.hasByName("Standard") \
         else doc.BasicLibraries.createLibrary("Standard")
     for module in MODULES:
-        source = (ROOT / module).read_text(encoding="cp1252")
+        source = (root / module).read_text(encoding="cp1252")
         found = re.search(r'Attribute VB_Name = "([^"]+)"', source)
         if found is None:
             raise ValueError(f"{module}: no Attribute VB_Name line")
         name = found.group(1)
         library.insertByName(name, shim(source))
-    test_source, _ = formula_tests()
+    test_source, _ = formula_tests(root)
     library.insertByName("TEST_LO", "Option VBASupport 1\n" + test_source)
     return doc
 
