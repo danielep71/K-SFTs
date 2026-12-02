@@ -160,7 +160,8 @@ and are assumed met, with an INFO on Checks.
 
 **Basel.** CRE22.34(3), second item (unrated bank securities).
 
-**Evidence.** None: no demo leg is unrated institution debt.
+**Evidence.** Illustrative: `illustrative-credit-quality-step-edges` (unrated
+institution debt, treated as CQS 2 and 3).
 
 **Differences.** [DIFF-08](#diff-08).
 
@@ -642,7 +643,8 @@ average, or the highest), then scaled like any other haircut.
 
 **Basel.** CRE22.49 (*unrated bank securities CRE22.34(3)(b)*).
 
-**Evidence.** None: no demo leg is unrated institution debt.
+**Evidence.** Illustrative: `illustrative-credit-quality-step-edges` (unrated
+institution debt, treated as CQS 2 and 3).
 
 **Differences.** [DIFF-08](#diff-08).
 

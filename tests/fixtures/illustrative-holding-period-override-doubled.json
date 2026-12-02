@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-holding-period-override-doubled",
+  "synthetic": true,
+  "description": "An override of 7 business days is doubled to 14 when margin disputes are flagged",
+  "category": "boundary",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "NS-HP-DOUBLED",
+      "counterparty_id": "BANK-H",
+      "inputs": {
+        "master_netting_agreement_flag": true,
+        "counterparty_class_code": "INST",
+        "counterparty_credit_quality_step_count": 2,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": true,
+        "zero_haircut_conditions_flag": false,
+        "holding_period_override_business_days": 7
+      },
+      "transactions": [
+        {
+          "id": "DOUBLED-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-15",
+            "maturity_date": "2026-12-15",
+            "asset_code": "CASH",
+            "market_value_amount": 10000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "DOUBLED-C1",
+          "transaction_id": "DOUBLED-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "DE-BUND-2030",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2029-08-15",
+            "market_value_amount": 10000000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}

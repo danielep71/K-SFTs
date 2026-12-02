@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-short-term-one-long-transaction",
+  "synthetic": true,
+  "description": "One transaction over three months withdraws the short-term risk weight from the whole netting set (unrated institution, SCRA grade A)",
+  "category": "boundary",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "NS-ST-MIXED",
+      "counterparty_id": "BANK-S",
+      "inputs": {
+        "master_netting_agreement_flag": true,
+        "counterparty_class_code": "INST",
+        "counterparty_credit_quality_step_count": null,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false,
+        "scra_grade_code": "A"
+      },
+      "transactions": [
+        {
+          "id": "MIXED-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-15",
+            "maturity_date": "2026-12-15",
+            "asset_code": "CASH",
+            "market_value_amount": 10000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "MIXED-T2",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-15",
+            "maturity_date": "2026-12-16",
+            "asset_code": "CASH",
+            "market_value_amount": 10000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "MIXED-C1",
+          "transaction_id": "MIXED-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "DE-BUND-2030",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2029-08-15",
+            "market_value_amount": 10000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "MIXED-C2",
+          "transaction_id": "MIXED-T2",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "DE-BUND-2030",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2029-08-15",
+            "market_value_amount": 10000000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}
