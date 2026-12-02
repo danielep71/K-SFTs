@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-no-mna-override-mixed-products",
+  "synthetic": true,
+  "description": "Without a master netting agreement, a repo-style and a margin-lending transaction with a holding period override of 7 business days: the override lengthens the repo-style transaction from 5 days and is used, so the run raises no warning that it is not used (the false warning of #141)",
+  "category": "boundary",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "NS-OVERRIDE-MIXED",
+      "counterparty_id": "BANK-O",
+      "inputs": {
+        "master_netting_agreement_flag": false,
+        "counterparty_class_code": "INST",
+        "counterparty_credit_quality_step_count": 2,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false,
+        "holding_period_override_business_days": 7
+      },
+      "transactions": [
+        {
+          "id": "OV-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-15",
+            "maturity_date": "2026-12-15",
+            "asset_code": "CASH",
+            "market_value_amount": 10000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "OV-T2",
+          "product": "margin_lending",
+          "inputs": {
+            "start_date": "2026-09-15",
+            "maturity_date": "2026-12-15",
+            "asset_code": "CASH",
+            "market_value_amount": 5000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "OV-C1",
+          "transaction_id": "OV-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "DE-BUND-2030",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2029-08-15",
+            "market_value_amount": 10000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "OV-C2",
+          "transaction_id": "OV-T2",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "DE-BUND-2030",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 1,
+            "security_maturity_date": "2029-08-15",
+            "market_value_amount": 5000000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}

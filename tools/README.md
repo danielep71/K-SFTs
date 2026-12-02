@@ -74,6 +74,8 @@ Not gates of `tools/check.py`:
 | `build_template.py` | Writes `src/workbook/SFT_Template.xlsx` from `tests/derivations/prototype/`; needs `xlsxwriter` |
 | `lo_regression.py` | Runs the exported VBA headless in LibreOffice (VBA compatibility mode), compares Results with the derivation and runs the `SFT_*` unit tests. Not Excel evidence; its harness-only shims are listed in its docstring |
 | `run_fixtures.py` | Runs every numerical fixture of `tests/fixtures/` through the same LibreOffice harness (it imports `lo_regression.py`) and compares each output of `tests/expected/` with its tolerance; writes `test-results/fixture-run.json`, exits 0 only if every output passes. A CI step of `Repository integrity`, not a gate of `check.py`; see [Numerical fixtures](#numerical-fixtures). Not Excel evidence |
+| `run_scenarios.py` | Runs the function cases and the workbook scenarios of `tests/scenarios/` through the same harness: calls of the eight `SFT_*` functions on the edges of their domains, and a fixture loaded into the template, damaged by one step (a bad value, a missing sheet or name) and run, with Results, Positions and Checks compared with what the design says; writes `test-results/scenario-run.json`, exits 0 only if every case and scenario passes. A CI step of `Repository integrity`, not a gate of `check.py`; see [Function cases and workbook scenarios](#scenarios). Not Excel evidence |
+| `run_tests.py` | The one command for every automated suite: `tools/check.py`, `run_fixtures.py` and `run_scenarios.py`, each run whatever the others returned. Exit 0 only if all three passed; 1 if one failed; 2 if none failed but one could not run (LibreOffice missing, or `--skip-libreoffice`), so an incomplete run is never read as a pass. It says that the VBA suites, which need Excel, were not run; see [Running everything](#run-tests) |
 | `fixture_keys.py` | Reads the fixture-key and output tables of `docs/methodology/TEST_CASES.md` and turns a fixture into the rows of the prototype's input sheets; shared by `run_fixtures.py` and `tests/derivations/sft_reference.py`, which share nothing else |
 | `render_social_preview.mjs` | Renders `docs/assets/SFT_social_preview.html` to `docs/assets/SFT_social_preview.png` at 1280 × 640, and stops if a web font did not load; see below |
 
@@ -111,6 +113,77 @@ job, after `check.py --ci`, with the LibreOffice, `python3-uno` and
 `test_run_fixtures.py`, `test_sft_reference.py`) run in `tool-tests` without
 LibreOffice, with a fake engine. The run is LibreOffice in VBA compatibility
 mode: it is not Excel evidence, and every expected value is `illustrative`.
+
+<a id="run-tests"></a>
+
+### Running everything
+
+```sh
+python tools/run_tests.py [--ci] [--lo-python /usr/bin/python3] [--skip-libreoffice]
+```
+
+Runs the gates (`check.py`), the numerical fixtures and the scenarios in that
+order and prints one line per suite. Every suite runs, so a failure does not
+hide another. The exit status is 0 for PASS, 1 if any suite failed and 2 if
+none failed but one did not run, as an exit status of 2 from a suite means
+"could not run" (LibreOffice or its Python bridge missing). `--lo-python`
+names the Python that can import `uno` and `openpyxl` (on Ubuntu,
+`/usr/bin/python3` with `python3-uno`); `--ci` is passed to `check.py` and
+needs a clean checkout. The command never counts the Excel suites: the
+summary ends by saying that the VBA suites of `tests/modules` were not run
+and where their evidence comes from. The `Repository integrity` workflow
+keeps running the three commands itself, as separate steps. Its unit tests
+are `test_run_tests.py`.
+
+<a id="scenarios"></a>
+
+### Function cases and workbook scenarios
+
+```sh
+python tools/run_scenarios.py [--report PATH]    # the Python that can import uno, as for run_fixtures.py
+```
+
+`tests/scenarios/functions.json` lists calls of the eight `SFT_*` functions,
+written as VBA expressions with VBA arguments, each with one expectation: a
+number, within `max(1e-9, 1e-9 x |expected|)`, or a worksheet error. A call
+that raises fails whatever it expected. The runner builds one Basic module,
+traps each call and reads the outcome back, so that no case stops the rest.
+The expected numbers are derived by hand from each function's documented
+formula, never from the engine.
+
+`tests/scenarios/workbook.json` lists scenarios: a base fixture is loaded
+into the template, steps change it (`set` a cell of an input table, including
+its header, to a number, a text, a Boolean, a blank or a formula; `set_name`
+a named parameter; `clear` a block; `delete_sheet`; `delete_name`), the
+engine runs, and the expectation names what must hold: how the run ended
+(`OK`, `STOPPED`, or empty when it raised), each netting set's status, the
+Checks lines that must or must not be there, whether Results is empty, how
+many transaction rows Positions holds, and whether Checks could be read.
+A file that is malformed, a repeated id, an unknown step or a base fixture
+that does not exist fails the run before any case runs.
+
+A third kind of check runs every fixture of `tests/fixtures/` unchanged and
+reconciles what the engine wrote with itself, never with the expected values:
+for a netting set under a master netting agreement, the currency rows of
+Positions sum to Sum E and Sum C, the issue rows give the net and gross
+exposure, N and the idiosyncratic term, and E* follows from those terms; for a
+netting set without netting, the transaction rows sum to Sum E, Sum C, the FX
+term and E*, and each transaction's E* follows from its own terms; for both,
+RWA is E* times the risk weight and the own funds requirement is RWA times the
+capital ratio; the total row is the sum of the VALID netting sets and counts
+them; the headers of the risk weight, RWA and own funds columns say
+"(illustrative)" and E* does not; and a netting set that is not VALID shows no
+figure at all on Results, which would read as 0, and no row on Positions.
+
+The report (`test-results/scenario-run.json`) lists each case, scenario and
+reconciliation with its failures, in a fixed order; exit code 0: all passed; 1: one failed or
+a file is malformed; 2: LibreOffice did not start. The `Repository integrity`
+workflow runs it after the fixtures with the same system Python, and
+`workflow-invariants` requires that step too. Its unit tests
+(`test_run_scenarios.py`) run in `tool-tests` with a fake engine.
+LibreOffice is not Excel: a Boolean is not numeric there although `IsNumeric`
+accepts it in Excel, so the Boolean cases cannot show a regression of that
+one fix, which the FormulaTest cases run in Excel do.
 
 ### Hero image
 

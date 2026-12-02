@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "kind": "sft-fixture",
+  "id": "illustrative-credit-quality-step-edges",
+  "synthetic": true,
+  "description": "Eight transactions without netting, each secured by one debt security on the edge of eligibility: sovereign CQS 4 (recognised) and 5 (not), corporate CQS 3 (recognised) and 4 (not), unrated institution debt (treated as CQS 2 and 3) and unrated corporate debt (not), securitisation CQS 3 (recognised) and 4 (not)",
+  "category": "boundary",
+  "calculation_currency_code": "EUR",
+  "valuation_date": "2026-09-30",
+  "netting_sets": [
+    {
+      "id": "NS-CQS-EDGES",
+      "counterparty_id": "CORP-Q",
+      "inputs": {
+        "master_netting_agreement_flag": false,
+        "counterparty_class_code": "CORP",
+        "counterparty_credit_quality_step_count": 2,
+        "large_or_illiquid_flag": false,
+        "margin_disputes_flag": false,
+        "zero_haircut_conditions_flag": false
+      },
+      "transactions": [
+        {
+          "id": "QE-T1",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "QE-T2",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "QE-T3",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "QE-T4",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "QE-T5",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "QE-T6",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "QE-T7",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "QE-T8",
+          "product": "reverse_repo",
+          "inputs": {
+            "start_date": "2026-09-28",
+            "maturity_date": "2026-10-28",
+            "asset_code": "CASH",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        }
+      ],
+      "collateral": [
+        {
+          "id": "QE-C1",
+          "transaction_id": "QE-T1",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "SOV-CQS4",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 4,
+            "security_maturity_date": "2028-09-30",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "QE-C2",
+          "transaction_id": "QE-T2",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "SOV-CQS5",
+            "issuer_code": "SOV",
+            "credit_quality_step_count": 5,
+            "security_maturity_date": "2028-09-30",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "QE-C3",
+          "transaction_id": "QE-T3",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "CORP-CQS3",
+            "issuer_code": "CORP",
+            "credit_quality_step_count": 3,
+            "security_maturity_date": "2028-09-30",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "QE-C4",
+          "transaction_id": "QE-T4",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "CORP-CQS4",
+            "issuer_code": "CORP",
+            "credit_quality_step_count": 4,
+            "security_maturity_date": "2028-09-30",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "QE-C5",
+          "transaction_id": "QE-T5",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "INST-UNRATED",
+            "issuer_code": "INST",
+            "credit_quality_step_count": null,
+            "security_maturity_date": "2028-09-30",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "QE-C6",
+          "transaction_id": "QE-T6",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "CORP-UNRATED",
+            "issuer_code": "CORP",
+            "credit_quality_step_count": null,
+            "security_maturity_date": "2028-09-30",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "QE-C7",
+          "transaction_id": "QE-T7",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "SEC-CQS3",
+            "issuer_code": "SEC",
+            "credit_quality_step_count": 3,
+            "security_maturity_date": "2028-09-30",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        },
+        {
+          "id": "QE-C8",
+          "transaction_id": "QE-T8",
+          "inputs": {
+            "asset_code": "DEBT",
+            "issue_id": "SEC-CQS4",
+            "issuer_code": "SEC",
+            "credit_quality_step_count": 4,
+            "security_maturity_date": "2028-09-30",
+            "market_value_amount": 1000000,
+            "currency_code": "EUR"
+          }
+        }
+      ]
+    }
+  ]
+}

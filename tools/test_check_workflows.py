@@ -196,6 +196,26 @@ class WorkflowInvariantTests(unittest.TestCase):
         self.repo.job("repository-integrity.yml", "repository-integrity")["continue-on-error"] = True
         self.assertFinding("required job repository-integrity has `continue-on-error`")
 
+    def scenario_step(self) -> dict[str, Any]:
+        steps = self.repo.job("repository-integrity.yml", "repository-integrity")["steps"]
+        return next(step for step in steps if cw.SCENARIO_RUNNER in str(step.get("run", "")))
+
+    def test_required_job_runs_the_scenarios_once(self) -> None:
+        self.assertIn("test-results/scenario-run", self.scenario_step()["run"])
+        steps = self.repo.job("repository-integrity.yml", "repository-integrity")["steps"]
+        steps.append(dict(self.scenario_step()))
+        self.assertFinding("must run tools/run_scenarios.py in exactly one step, not 2")
+        steps.remove(self.scenario_step())
+        steps.remove(self.scenario_step())
+        self.assertFinding("must run tools/run_scenarios.py in exactly one step, not 0")
+
+    def test_scenario_step_cannot_be_skipped_or_ignored(self) -> None:
+        self.scenario_step()["continue-on-error"] = True
+        self.assertFinding("the tools/run_scenarios.py step has `continue-on-error`")
+        del self.scenario_step()["continue-on-error"]
+        self.scenario_step()["if"] = "github.event_name == 'push'"
+        self.assertFinding("the tools/run_scenarios.py step has `if`")
+
     def test_required_concurrency_per_ref(self) -> None:
         self.repo.workflows["repository-integrity.yml"]["concurrency"] = {
             "group": "repository-integrity-${{ github.ref }}", "cancel-in-progress": True}
