@@ -288,6 +288,7 @@ implementation reference.
 | Numerical fixtures in LibreOffice | `tools/run_fixtures.py`: 38 `illustrative-*` cases, 462 outputs, each compared with its tolerance, a step of the required `Repository integrity` check; not Excel evidence | [tests/README.md](tests/README.md#numerical-fixtures) |
 | Function cases and workbook scenarios in LibreOffice | `tools/run_scenarios.py`: 94 calls of the eight `SFT_*` functions on the edges of their domains, 33 workbook scenarios (bad inputs, damaged layout, the #141 regressions), 6 lifecycles (reruns and recovery leave no residue) and a reconciliation of the outputs of each of the 38 fixtures, a step of the required `Repository integrity` check; not Excel evidence | [tools/README.md](tools/README.md#scenarios) |
 | Everything automated, from one command | `python tools/run_tests.py`: the gates, the fixtures and the scenarios, exit 0 only if all three pass and 2 if one could not run; it states that the Excel suites were not run | [tools/README.md](tools/README.md#run-tests) |
+| v0.3.0 assurance index | Issue by issue: what each assures, the commits and runs behind it, what is not validated and the open findings | [ASSURANCE.md](docs/methodology/ASSURANCE.md) |
 | SFT calculation | Not validated: the expected values are illustrative, from an independent implementation of the specification, not from published worked examples | [PROTOTYPE.md](docs/methodology/PROTOTYPE.md) |
 
 Static checks never stand in for Excel evidence: since the first host run,
