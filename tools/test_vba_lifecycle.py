@@ -41,11 +41,13 @@ class LifecycleSuiteTest(unittest.TestCase):
             identifiers += begun
         self.assertEqual(len(identifiers), len(set(identifiers)))
 
-    def test_a_failing_case_puts_the_state_and_the_inputs_back_first(self) -> None:
+    def test_a_failing_case_records_its_error_first_then_puts_the_state_back(self) -> None:
         for name, body in self.cases.items():
             handler = body.split("CaseFailed:", 1)[1]
-            self.assertLess(handler.index("RestoreInputs"), handler.index("RecordCaseError"), name)
-            self.assertLess(handler.index("RestoreApplication"), handler.index("RecordCaseError"), name)
+            # RecordCaseError reads the live Err object: nothing, not even On Error Resume Next, comes before it
+            self.assertLess(handler.index("RecordCaseError"), handler.index("On Error Resume Next"), name)
+            self.assertLess(handler.index("RecordCaseError"), handler.index("RestoreInputs"), name)
+            self.assertLess(handler.index("RecordCaseError"), handler.index("RestoreApplication"), name)
         for name in ("CaseValidateRestoresState", "CaseClearRestoresState"):
             self.assertIn("M_Main.gSilent = False", self.cases[name].split("CaseFailed:", 1)[1], name)
 

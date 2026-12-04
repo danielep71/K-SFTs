@@ -44,8 +44,8 @@ Option Private Module
 ' ERROR POLICY
 '   As TEST_Harness.EndRun: a run that does not pass raises ERR_TEST_FAILED,
 '   or the unexpected error that escaped the runner. A refused start raises
-'   TEST_Harness.ERR_TEST_DIRTY_START. A case that fails restores the
-'   application state and the inputs before it records its error.
+'   TEST_Harness.ERR_TEST_DIRTY_START. A case that fails records its
+'   error first, then restores the application state and the inputs.
 '
 ' DEPENDENCIES
 '   TEST_Harness; M_Main and the sheets Params and Results of the template;
@@ -245,9 +245,12 @@ Private Sub RunSuite()
 Finish:
     'Restore normal error handling
         On Error GoTo 0
-    'Put the inputs and the application state back, whatever happened
+    'Put the inputs and the application state back, whatever happened; a
+    'failure here must not stop the run from ending
+        On Error Resume Next
         RestoreInputs
         RestoreApplication
+        On Error GoTo 0
     'End the run with the captured error, if any
         TEST_Harness.EndRun ErrNumber, ErrSource, ErrDescription
     'Exit before the error handler
@@ -299,7 +302,7 @@ Private Sub CaseRunRestoresAutomaticState()
 '   RunSFT_Silent and compares the three settings with what was set.
 '
 ' ERROR POLICY
-'   An unexpected error is recorded as an error of the case, after the
+'   An unexpected error is recorded as an error of the case, then the
 '   application state and the inputs are put back.
 '
 ' DEPENDENCIES
@@ -358,12 +361,12 @@ Private Sub CaseRunRestoresAutomaticState()
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
 CaseFailed:
+    'Record the unexpected error first, while the error is still the live one
+        TEST_Harness.RecordCaseError
     'Put the inputs and the application state back, ignoring a failure
         On Error Resume Next
         RestoreInputs
         RestoreApplication
-    'Record the unexpected error
-        TEST_Harness.RecordCaseError
 
 End Sub
 
@@ -392,7 +395,7 @@ Private Sub CaseRunRestoresManualState()
 '   RunSFT_Silent and compares the three settings with what was set.
 '
 ' ERROR POLICY
-'   An unexpected error is recorded as an error of the case, after the
+'   An unexpected error is recorded as an error of the case, then the
 '   application state and the inputs are put back.
 '
 ' DEPENDENCIES
@@ -451,12 +454,12 @@ Private Sub CaseRunRestoresManualState()
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
 CaseFailed:
+    'Record the unexpected error first, while the error is still the live one
+        TEST_Harness.RecordCaseError
     'Put the inputs and the application state back, ignoring a failure
         On Error Resume Next
         RestoreInputs
         RestoreApplication
-    'Record the unexpected error
-        TEST_Harness.RecordCaseError
 
 End Sub
 
@@ -485,7 +488,7 @@ Private Sub CaseValidateRestoresState()
 '   silent mode, runs ValidateInputs and compares the three settings.
 '
 ' ERROR POLICY
-'   An unexpected error is recorded as an error of the case, after silent
+'   An unexpected error is recorded as an error of the case, then silent
 '   mode, the application state and the inputs are put back.
 '
 ' DEPENDENCIES
@@ -541,13 +544,13 @@ Private Sub CaseValidateRestoresState()
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
 CaseFailed:
+    'Record the unexpected error first, while the error is still the live one
+        TEST_Harness.RecordCaseError
     'Put silent mode, the inputs and the application state back, ignoring a failure
         On Error Resume Next
         M_Main.gSilent = False
         RestoreInputs
         RestoreApplication
-    'Record the unexpected error
-        TEST_Harness.RecordCaseError
 
 End Sub
 
@@ -577,7 +580,7 @@ Private Sub CaseClearRestoresState()
 '   compares the three settings and the first row of Results.
 '
 ' ERROR POLICY
-'   An unexpected error is recorded as an error of the case, after silent
+'   An unexpected error is recorded as an error of the case, then silent
 '   mode, the application state and the inputs are put back.
 '
 ' DEPENDENCIES
@@ -636,13 +639,13 @@ Private Sub CaseClearRestoresState()
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
 CaseFailed:
+    'Record the unexpected error first, while the error is still the live one
+        TEST_Harness.RecordCaseError
     'Put silent mode, the inputs and the application state back, ignoring a failure
         On Error Resume Next
         M_Main.gSilent = False
         RestoreInputs
         RestoreApplication
-    'Record the unexpected error
-        TEST_Harness.RecordCaseError
 
 End Sub
 
@@ -675,7 +678,7 @@ Private Sub CaseFailedRunRestoresState()
 '
 ' ERROR POLICY
 '   The error of the run is captured and asserted, not raised. Any other
-'   error is recorded as an error of the case, after the application state
+'   error is recorded as an error of the case, then the application state
 '   and the inputs are put back.
 '
 ' DEPENDENCIES
@@ -748,12 +751,12 @@ Private Sub CaseFailedRunRestoresState()
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
 CaseFailed:
+    'Record the unexpected error first, while the error is still the live one
+        TEST_Harness.RecordCaseError
     'Put the inputs and the application state back, ignoring a failure
         On Error Resume Next
         RestoreInputs
         RestoreApplication
-    'Record the unexpected error
-        TEST_Harness.RecordCaseError
 
 End Sub
 
@@ -784,7 +787,7 @@ Private Sub CaseStoppedRunWithdrawsResults()
 '   the three settings, puts the regime back and runs again.
 '
 ' ERROR POLICY
-'   An unexpected error is recorded as an error of the case, after the
+'   An unexpected error is recorded as an error of the case, then the
 '   application state and the inputs are put back.
 '
 ' DEPENDENCIES
@@ -852,12 +855,12 @@ Private Sub CaseStoppedRunWithdrawsResults()
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
 CaseFailed:
+    'Record the unexpected error first, while the error is still the live one
+        TEST_Harness.RecordCaseError
     'Put the inputs and the application state back, ignoring a failure
         On Error Resume Next
         RestoreInputs
         RestoreApplication
-    'Record the unexpected error
-        TEST_Harness.RecordCaseError
 
 End Sub
 
@@ -886,7 +889,7 @@ Private Sub CaseRerunKeepsResults()
 '   second run with those of the first.
 '
 ' ERROR POLICY
-'   An unexpected error is recorded as an error of the case, after the
+'   An unexpected error is recorded as an error of the case, then the
 '   application state and the inputs are put back.
 '
 ' DEPENDENCIES
@@ -941,12 +944,12 @@ Private Sub CaseRerunKeepsResults()
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
 CaseFailed:
+    'Record the unexpected error first, while the error is still the live one
+        TEST_Harness.RecordCaseError
     'Put the inputs and the application state back, ignoring a failure
         On Error Resume Next
         RestoreInputs
         RestoreApplication
-    'Record the unexpected error
-        TEST_Harness.RecordCaseError
 
 End Sub
 
