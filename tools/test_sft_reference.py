@@ -276,6 +276,36 @@ class SignsUnitsRoundingAndAggregationTests(unittest.TestCase):
         off, _ = results(make(ns_inputs(), bonds))
         self.assertGreater(off["e_star"], 300_000.0)
 
+    def test_a_table_row_limited_to_another_regime_is_not_used(self) -> None:
+        # #141 item 7: the Regimes column of the haircut and risk-weight tables. The bond of the
+        # test, 3.88 years from the reporting date, takes the row DEBT_SOV_CQS1_3TO5 (2%).
+        fixture = make(ns_inputs(), (cash(1_000_000.0), [bond(1_000_000.0, "A")]))
+        base, _ = results(fixture)
+        key = "DEBT_SOV_CQS1_3TO5"
+        self.assertEqual({r[0]: r[6] for r in TABLES["haircuts"]}[key], "BOTH")
+        other = copy.deepcopy(TABLES)
+        for row in other["haircuts"]:
+            if row[0] == key:
+                row[6] = "BCBS"
+        res, _ = REF.fixture_results(fixture, MAPPING, BASE, other)
+        # without its row the bond is not eligible: not recognised, so no collateral, no haircut
+        self.assertEqual(res["NS"]["sum_c"], 0.0)
+        self.assertGreater(res["NS"]["e_star"], base["e_star"])
+        crr = copy.deepcopy(TABLES)
+        for row in crr["haircuts"]:
+            if row[0] == key:
+                row[6] = "CRR"
+        same, _ = REF.fixture_results(fixture, MAPPING, BASE, crr)
+        self.assertEqual(same["NS"], base)
+        # the same for the risk-weight table: a row of another regime leaves the netting set INVALID
+        # (three months from 2026-09-15 reach 2026-12-15, so the netting set takes the short-term row)
+        weights = copy.deepcopy(TABLES)
+        for row in weights["risk_weights"]:
+            if row[0] == "INST_ST_CQS1":
+                row[4] = "BCBS"
+        invalid, _ = REF.fixture_results(fixture, MAPPING, BASE, weights)
+        self.assertEqual(invalid["NS"]["status"], "INVALID: 1 input error(s)")
+
     def test_the_risk_weight_figures_follow_e_star(self) -> None:
         res, _ = results(make(ns_inputs(), (cash(100.0), [cash(90.0)])))
         self.assertEqual(res["e_star"], 10.0)
