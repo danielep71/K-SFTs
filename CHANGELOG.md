@@ -308,6 +308,26 @@ to v1.0.0.
   and no Positions row, so that nothing withheld reads as 0. All 38 fixtures reconcile;
   adding 1% to the total of E\*, or to the capital ratio used for own funds, in a
   copy of the engine makes them fail.
+- Reruns and recovery are tested (#176): `tests/scenarios/lifecycle.json`
+  lists six lifecycles, each a document run several times with the inputs
+  changed between the runs: a rerun without a change; a valid run, then an
+  INCOMPLETE netting set, then the restored inputs; the same through a run that
+  stops on a parameter, a run that ends in a VBA error and a damaged header;
+  and rows removed from the inputs. Each run is compared with what the design
+  says, with an earlier run (a rerun, or restored inputs, gives the same
+  Results, Positions, LegCalc and Checks) and with a fresh document given the
+  same inputs, so that an earlier run leaves no row, figure or message behind.
+  All six pass. The LibreOffice harness had to be changed for this: LibreOffice
+  does not honour `UserInterfaceOnly`, so the engine's own clearing of an output
+  sheet did nothing there and a second run showed the first run's rows; the
+  harness now unprotects the sheets, as Excel lets a macro do. No VBA or template
+  change; not Excel evidence.
+- The v0.3.0 assurance index exists (#176): `docs/methodology/ASSURANCE.md`
+  lists, for each issue of the milestone that assures something (#172, #248,
+  #220, #173, #337, #174, #175, #176), what it assures, the pull requests and
+  commits behind it, what was run in Excel and what only in LibreOffice, what
+  is not validated, and the open findings, among them the Excel suite of
+  #176 and #351. Documentation only.
 - `python tools/run_tests.py` runs the gates, the numerical fixtures and the
   scenarios from one command and reads their exit status the same way: 0 pass,
   1 a failure, 2 a suite that could not run (for example without

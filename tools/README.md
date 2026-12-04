@@ -162,6 +162,20 @@ many transaction rows Positions holds, and whether Checks could be read.
 A file that is malformed, a repeated id, an unknown step or a base fixture
 that does not exist fails the run before any case runs.
 
+`tests/scenarios/lifecycle.json` lists lifecycles: one document is run several
+times with the inputs changed between the runs (a `set`, `set_name`, `clear`,
+`delete_*` step as above, or `reload`, which writes the base fixture's inputs
+again). Each phase names what that run must show (the vocabulary of a
+scenario) and may add `same_as`, the number of an earlier phase whose Results,
+Positions, LegCalc and Checks it must equal (a rerun, or restored inputs, must
+give the same tables), and `matches_fresh`, which compares the phase with a
+new document given the same inputs and run once, so that an earlier run
+cannot leave a row, a figure or a message behind. The run summary, which
+carries a clock, is not compared. The scenarios: a rerun without a change; a
+valid run, then a netting set that is INCOMPLETE, then the restored inputs;
+the same through a run that stops on a parameter, a run that ends in a VBA
+error and a damaged header; and rows removed from the inputs.
+
 A third kind of check runs every fixture of `tests/fixtures/` unchanged and
 reconciles what the engine wrote with itself, never with the expected values:
 for a netting set under a master netting agreement, the currency rows of
@@ -181,8 +195,11 @@ a file is malformed; 2: LibreOffice did not start. The `Repository integrity`
 workflow runs it after the fixtures with the same system Python, and
 `workflow-invariants` requires that step too. Its unit tests
 (`test_run_scenarios.py`) run in `tool-tests` with a fake engine.
-LibreOffice is not Excel: a Boolean is not numeric there although `IsNumeric`
-accepts it in Excel, so the Boolean cases cannot show a regression of that
+LibreOffice is not Excel: it does not honour `UserInterfaceOnly`, so the
+harness leaves out the `Sheet.Protect` statement of `M_Main` and unprotects
+every sheet at load (see the docstring of `lo_regression.py`), which is what
+lets the engine clear an output sheet as it does in Excel; a Boolean is not
+numeric there although `IsNumeric` accepts it in Excel, so the Boolean cases cannot show a regression of that
 one fix, which the FormulaTest cases run in Excel do.
 
 ### Hero image

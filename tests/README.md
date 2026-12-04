@@ -19,7 +19,7 @@ The repository tooling has its own tests in [tools/](../tools/README.md).
 | --- | --- |
 | `modules/` | VBA test modules: the harness `TEST_Harness` and the neutral example suite `TEST_Examples`; the case runner and the SFT suites come with the methodology of record; the prototype's tests are the template's TestCatalogue and FormulaTest sheets |
 | `fixtures/` | Synthetic inputs: transactions, collateral, netting sets |
-| `scenarios/` | `functions.json`: calls of the eight `SFT_*` functions with VBA arguments and the outcome each must have; `workbook.json`: a fixture damaged by one step and what the engine must then do; run by `tools/run_scenarios.py` |
+| `scenarios/` | `functions.json`: calls of the eight `SFT_*` functions with VBA arguments and the outcome each must have; `workbook.json`: a fixture damaged by one step and what the engine must then do; `lifecycle.json`: one document run several times with the inputs changed between the runs, compared with the earlier runs and with a fresh run; run by `tools/run_scenarios.py` |
 | `expected/` | Expected results, each with its provenance |
 | `derivations/` | Python reference derivations that compute expected results from the documented method; evidence for tests, never shipped. `sft_reference.py` and its data in `derivations/prototype/` give the expected values of the 0.2.0 prototype's demo portfolio and, in fixture mode, write `expected/` from `fixtures/` |
 

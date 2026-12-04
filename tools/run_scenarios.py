@@ -48,12 +48,13 @@ import run_fixtures
 ROOT = Path(__file__).resolve().parents[1]
 FUNCTIONS = Path("tests/scenarios/functions.json")
 WORKBOOK = Path("tests/scenarios/workbook.json")
+LIFECYCLE = Path("tests/scenarios/lifecycle.json")
 FIXTURES = Path("tests/fixtures")
 PARAMETERS = Path("tests/derivations/prototype/demo-portfolio.json")
 DEFAULT_REPORT = Path("test-results/scenario-run.json")
 ERROR_CODES = {"#NUM!": 2036, "#VALUE!": 2015, "#REF!": 2023, "#DIV/0!": 2007, "#N/A": 2042}
 TOLERANCE = {"absolute": 1e-9, "relative": 1e-9}
-OPERATIONS = {"set", "set_name", "clear", "delete_sheet", "delete_name"}
+OPERATIONS = {"set", "set_name", "clear", "delete_sheet", "delete_name", "reload"}
 SEVERITIES = {"ERROR", "WARNING", "INFO"}
 CASE_ID = re.compile(r"^[A-Z]{2}-\d{2}$")
 SCENARIO_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -79,6 +80,24 @@ class Scenario:
     expect: Mapping[str, Any]
 
 
+@dataclass(frozen=True)
+class Phase:
+    """One run of a lifecycle: the steps before it, what it must show, and how it must compare."""
+
+    steps: tuple[Mapping[str, Any], ...]
+    expect: Mapping[str, Any]
+    same_as: int | None
+    matches_fresh: bool
+
+
+@dataclass(frozen=True)
+class Lifecycle:
+    id: str
+    description: str
+    base: str
+    phases: tuple[Phase, ...]
+
+
 @dataclass
 class ScenarioRun:
     """What the engine left in the workbook; None where the table could not be read."""
@@ -88,6 +107,7 @@ class ScenarioRun:
     results: dict[str, dict[str, Any]] | None = None
     transactions: list[dict[str, Any]] | None = None
     positions: list[dict[str, Any]] | None = None
+    legcalc: list[dict[str, Any]] | None = None
 
 
 @dataclass
@@ -111,6 +131,9 @@ class Engine(Protocol):
 
     def run_scenario(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
                      steps: Sequence[Mapping[str, Any]]) -> ScenarioRun: ...
+
+    def run_lifecycle(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
+                      phases: Sequence[Phase]) -> tuple[list[ScenarioRun], dict[int, ScenarioRun]]: ...
 
     def close(self) -> None: ...
 
@@ -163,7 +186,7 @@ def check_step(scenario_id: str, step: Mapping[str, Any]) -> list[str]:
     op = step.get("op")
     if op not in OPERATIONS:
         return [f"{scenario_id}: unknown step {op!r}"]
-    needs = {"set": ("table", "column", "row", "value"), "set_name": ("name", "value"),
+    needs = {"set": ("table", "column", "row", "value"), "set_name": ("name", "value"), "reload": (),
              "clear": ("table", "first_column", "last_column", "first_row", "last_row"),
              "delete_sheet": ("sheet",), "delete_name": ("name",)}[op]
     return [f"{scenario_id}: step {op} lacks {key!r}" for key in needs if key not in step]
@@ -201,6 +224,40 @@ def load_scenarios(root: Path) -> tuple[list[Scenario], list[str]]:
 # ---------------------------------------------------------------------------
 # Function cases
 # ---------------------------------------------------------------------------
+
+def load_lifecycles(root: Path) -> tuple[list[Lifecycle], list[str]]:
+    problems: list[str] = []
+    found: list[Lifecycle] = []
+    seen: set[str] = set()
+    data = read_json(root / LIFECYCLE, "sft-lifecycle-scenarios")
+    for raw in data.get("scenarios", []):
+        sid = str(raw.get("id"))
+        if not SCENARIO_ID.match(sid) or sid in seen:
+            problems.append(f"{sid}: the id is malformed or repeated")
+        seen.add(sid)
+        base = str(raw.get("base"))
+        if not (root / FIXTURES / f"{base}.json").is_file():
+            problems.append(f"{sid}: base fixture {base!r} does not exist")
+        phases = []
+        for number, item in enumerate(raw.get("phases", []), 1):
+            steps = tuple(item.get("steps", []))
+            for step in steps:
+                problems += check_step(sid, step)
+            expect = item.get("expect")
+            if not isinstance(expect, dict) or "line" not in expect:
+                problems.append(f"{sid}: phase {number} must expect a line")
+                continue
+            same_as = item.get("same_as")
+            if same_as is not None and not (isinstance(same_as, int) and 1 <= same_as < number):
+                problems.append(f"{sid}: phase {number} compares with a phase that does not come before it")
+            phases.append(Phase(steps, expect, same_as, bool(item.get("matches_fresh", False))))
+        if len(phases) < 2:
+            problems.append(f"{sid}: a lifecycle has at least two phases")
+        found.append(Lifecycle(sid, str(raw.get("description", "")), base, tuple(phases)))
+    if not found:
+        problems.append("lifecycle.json holds no scenario")
+    return found, problems
+
 
 def function_macro(cases: Sequence[FunctionCase]) -> str:
     """Basic module that makes each call with errors trapped and reports id=KIND value;."""
@@ -464,6 +521,29 @@ def reconcile(run: ScenarioRun, capital_ratio: float) -> list[str]:
     return found
 
 
+def table_differences(left: ScenarioRun, right: ScenarioRun) -> list[str]:
+    """The output tables in which two runs differ; the run summary, which carries a clock, is not one."""
+    return [name for name, one, other in (("Results", left.results, right.results),
+                                          ("Positions", left.positions, right.positions),
+                                          ("LegCalc", left.legcalc, right.legcalc),
+                                          ("Checks", left.checks, right.checks)) if one != other]
+
+
+def evaluate_lifecycle(life: Lifecycle, runs: Sequence[ScenarioRun],
+                       fresh: Mapping[int, ScenarioRun]) -> list[str]:
+    found: list[str] = []
+    for number, (phase, run) in enumerate(zip(life.phases, runs, strict=True), 1):
+        scenario = Scenario(life.id, life.description, life.base, phase.steps, phase.expect)
+        found += [f"phase {number}: {text}" for text in evaluate_scenario(scenario, run).failures]
+        if phase.same_as is not None:
+            found += [f"phase {number}: {name} differs from phase {phase.same_as}"
+                      for name in table_differences(run, runs[phase.same_as - 1])]
+        if phase.matches_fresh:
+            found += [f"phase {number}: {name} keeps what an earlier run left; a fresh run of the same inputs differs"
+                      for name in table_differences(run, fresh[number])]
+    return found
+
+
 def build_report(outcomes: Sequence[Outcome], problems: Sequence[str], context: Mapping[str, Any],
                  generated: str) -> dict[str, Any]:
     ordered = sorted(outcomes, key=lambda o: (o.kind, o.id))
@@ -475,6 +555,7 @@ def build_report(outcomes: Sequence[Outcome], problems: Sequence[str], context: 
             "totals": {"cases": sum(1 for o in ordered if o.kind == "function"),
                        "scenarios": sum(1 for o in ordered if o.kind == "scenario"),
                        "reconciliations": sum(1 for o in ordered if o.kind == "reconciliation"),
+                       "lifecycles": sum(1 for o in ordered if o.kind == "lifecycle"),
                        "failed": failed},
             "results": [{"id": o.id, "kind": o.kind, "status": "pass" if o.passed else "fail",
                          "failures": o.failures, "detail": o.detail} for o in ordered],
@@ -484,12 +565,12 @@ def build_report(outcomes: Sequence[Outcome], problems: Sequence[str], context: 
 def render_summary(report: Mapping[str, Any], path: Path | None) -> str:
     totals = report["totals"]
     lines = [f"scenarios: {totals['cases']} function case(s), {totals['scenarios']} workbook "
-             f"scenario(s), {totals['reconciliations']} reconciliation(s) against "
+             f"scenario(s), {totals['lifecycles']} lifecycle(s), {totals['reconciliations']} reconciliation(s) against "
              f"{report['engine']['name']} {report['engine']['version']}"]
     lines += [f"  FAIL  {r['kind']} {r['id']}: {'; '.join(r['failures'])}" for r in report["results"]
               if r["status"] != "pass"]
     lines += [f"  FAIL  {problem}" for problem in report["problems"]]
-    count = totals["cases"] + totals["scenarios"] + totals["reconciliations"]
+    count = totals["cases"] + totals["scenarios"] + totals["lifecycles"] + totals["reconciliations"]
     lines.append(f"{count - totals['failed']} of {count} passed; no rule is validated by this run")
     if path is not None:
         lines.append(f"report: {path}")
@@ -520,8 +601,21 @@ def capital_ratio(root: Path) -> float:
     return float(params["CapitalRatio"])
 
 
-def run_all(root: Path, engine: Engine, mapping: fixture_keys.KeyTables,
-            cases: Sequence[FunctionCase], scenarios: Sequence[Scenario]) -> list[Outcome]:
+def run_lifecycle_item(root: Path, engine: Engine, mapping: fixture_keys.KeyTables,
+                       life: Lifecycle) -> Outcome:
+    outcome = Outcome(life.id, "lifecycle", detail=life.description)
+    try:
+        fixture = json.loads((root / FIXTURES / f"{life.base}.json").read_text(encoding="utf-8"))
+        inputs = fixture_keys.prototype_inputs(fixture, mapping)
+        runs, fresh = engine.run_lifecycle(inputs, mapping, life.phases)
+        outcome.failures += evaluate_lifecycle(life, runs, fresh)
+    except Exception as error:  # one lifecycle must not stop the rest
+        outcome.failures.append(f"{type(error).__name__}: {error}")
+    return outcome
+
+
+def run_all(root: Path, engine: Engine, mapping: fixture_keys.KeyTables, cases: Sequence[FunctionCase],
+            scenarios: Sequence[Scenario], lifecycles: Sequence[Lifecycle] = ()) -> list[Outcome]:
     outcomes: list[Outcome] = []
     parsed = parse_function_output(engine.run_functions(cases)) if cases else {}
     outcomes += [evaluate_function(case, parsed.get(case.id)) for case in cases]
@@ -530,6 +624,7 @@ def run_all(root: Path, engine: Engine, mapping: fixture_keys.KeyTables,
                                  Outcome(scenario.id, "scenario", detail=scenario.description),
                                  functools.partial(scenario_failures, scenario)))
     ratio = capital_ratio(root)
+    outcomes += [run_lifecycle_item(root, engine, mapping, life) for life in lifecycles]
     for path in sorted((root / FIXTURES).glob("*.json")):
         outcomes.append(run_item(root, engine, mapping, path.stem, (),
                                  Outcome(path.stem, "reconciliation",
@@ -555,17 +650,18 @@ def main(argv: Sequence[str] | None = None,
     try:
         cases, problems = load_function_cases(root)
         scenarios, more = load_scenarios(root)
+        lifecycles, lifecycle_problems = load_lifecycles(root)
     except (OSError, ValueError) as error:
         print(f"scenarios: FAIL: {error}")
         return 2
-    problems += more
+    problems += more + lifecycle_problems
     try:
         engine = (engine_factory or ScenarioEngine)(root, args.port)
     except Exception as error:  # LibreOffice, UNO or openpyxl missing is an environment fault
         print(f"scenarios: cannot start the engine: {type(error).__name__}: {error}")
         return 2
     try:
-        outcomes = run_all(root, engine, mapping, cases, scenarios)
+        outcomes = run_all(root, engine, mapping, cases, scenarios, lifecycles)
         version = engine.version()
     finally:
         engine.close()
@@ -609,15 +705,52 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
         doc = self._lo.open_engine_document(self._desktop, self._root)
         try:
             self.write_inputs(doc, inputs, mapping)
-            for step in steps:
-                self.apply(doc, step)
-            line = self._lo.run_macro(doc, "RunEngine")
-            positions = self.try_read(doc, "Positions_Header")
-            return ScenarioRun(line, self.try_read(doc, "Checks_Header"), self.try_results(doc),
-                               None if positions is None else [r for r in positions if r.get("Kind") == "TRANSACTION"],
-                               positions)
+            self.apply_all(doc, steps, inputs, mapping)
+            return self.run_and_read(doc)
         finally:
             doc.close(True)
+
+    def run_and_read(self, doc: Any) -> ScenarioRun:
+        line = self._lo.run_macro(doc, "RunEngine")
+        positions = self.try_read(doc, "Positions_Header")
+        return ScenarioRun(line, self.try_read(doc, "Checks_Header"), self.try_results(doc),
+                           None if positions is None else [r for r in positions if r.get("Kind") == "TRANSACTION"],
+                           positions, self.try_read(doc, "LegCalc_Header"))
+
+    def run_lifecycle(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
+                      phases: Sequence[Phase]) -> tuple[list[ScenarioRun], dict[int, ScenarioRun]]:
+        """Run the phases one after the other in one document; then, for each phase that must match a
+        fresh run, a new document given the steps of every phase up to it and run once."""
+        runs: list[ScenarioRun] = []
+        doc = self._lo.open_engine_document(self._desktop, self._root)
+        try:
+            self.write_inputs(doc, inputs, mapping)
+            for phase in phases:
+                self.apply_all(doc, phase.steps, inputs, mapping)
+                runs.append(self.run_and_read(doc))
+        finally:
+            doc.close(True)
+        fresh: dict[int, ScenarioRun] = {}
+        for number, phase in enumerate(phases, 1):
+            if not phase.matches_fresh:
+                continue
+            doc = self._lo.open_engine_document(self._desktop, self._root)
+            try:
+                self.write_inputs(doc, inputs, mapping)
+                for earlier in phases[:number]:
+                    self.apply_all(doc, earlier.steps, inputs, mapping)
+                fresh[number] = self.run_and_read(doc)
+            finally:
+                doc.close(True)
+        return runs, fresh
+
+    def apply_all(self, doc: Any, steps: Sequence[Mapping[str, Any]], inputs: fixture_keys.PrototypeInputs,
+                  mapping: fixture_keys.KeyTables) -> None:
+        for step in steps:
+            if step["op"] == "reload":
+                self.write_inputs(doc, inputs, mapping)
+            else:
+                self.apply(doc, step)
 
     def try_read(self, doc: Any, header: str) -> list[dict[str, Any]] | None:
         try:

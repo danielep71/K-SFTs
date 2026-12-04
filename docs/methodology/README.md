@@ -12,6 +12,10 @@ the texts relied on are in [sources/](sources/README.md). No derivative
 SA-CCR content applies here.
 
 > [!IMPORTANT]
+> The evidence of the v0.3.0 milestone, issue by issue, with what was run in
+> Excel and what only in LibreOffice and the open findings, is in
+> [ASSURANCE.md](ASSURANCE.md).
+>
 > **Status on 2026-12-01: the rules are traced; none is validated.** The
 > sources, their roles and the first scope are decided. On 2026-10-30 I
 > decided the supported scope of v1.0.0 and closed D4, D6 and D7
