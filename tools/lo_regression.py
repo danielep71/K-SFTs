@@ -12,9 +12,13 @@ files: `Attribute VB_*` lines are dropped, `vbObjectError + n` constants are
 replaced by their value (LibreOffice does not accept that constant
 expression), `Option Private Module` is removed,
 `Application.CalculationState <> xlDone` becomes False, `Debug.Print` is
-dropped (neither exists in LibreOffice) and the `VBA.` qualifier of a library
+dropped (neither exists in LibreOffice), the `VBA.` qualifier of a library
 call is removed outside string literals (LibreOffice does not define `VBA` as
-a library name; the bare name calls the same function).
+a library name; the bare name calls the same function), and the `Sheet.Protect`
+statement of M_Main is left out while every sheet is unprotected at load:
+Excel's `UserInterfaceOnly` lets the macros change a protected sheet, which
+LibreOffice does not, so without this the engine could not clear an output
+sheet and a second run would show the first run's rows.
 
 launch_office, open_engine_document, run_macro and close_office are the harness that
 tools/run_fixtures.py reuses to run the numerical fixtures.
@@ -48,6 +52,7 @@ RESULT_COLUMNS = {7: "holding_bd", 10: "sum_e", 11: "sum_c", 12: "net", 13: "gro
 ERROR_CODES = {"#NUM!": 2036, "#VALUE!": 2015}  # CVErr numbers of the worksheet errors a FormulaTest row expects
 
 
+SHEET_PROTECT = re.compile(r"^[ \t]*Sheet\.Protect\b(?:[^\n]*_\n)*[^\n]*", re.M)
 STRING_LITERAL = re.compile(r'("(?:[^"\n]|"")*")')
 VBA_QUALIFIER = re.compile(r"(?<![\w.])VBA\.(?=[A-Za-z])")
 
@@ -63,6 +68,7 @@ def shim(source: str) -> str:
     source = "\n".join(line for line in lines if not line.startswith("Attribute VB_"))
     source = re.sub(r"vbObjectError \+ (\d+)", lambda m: str(-2147221504 + int(m.group(1))), source)
     source = source.replace("Option Private Module", "")
+    source = SHEET_PROTECT.sub("        'Sheet.Protect left out: LibreOffice does not honour UserInterfaceOnly", source)
     source = source.replace("Application.CalculationState <> xlDone", "False")
     source = re.sub(r"^\s*Debug\.Print .*$", "", source, flags=re.M)
     source = "".join(part if part.startswith('"') else VBA_QUALIFIER.sub("", part)
@@ -132,7 +138,17 @@ def open_engine_document(desktop: Any, root: Path = ROOT) -> Any:
         library.insertByName(name, shim(source))
     test_source, _ = formula_tests(root)
     library.insertByName("TEST_LO", "Option VBASupport 1\n" + test_source)
+    unprotect_sheets(doc)
     return doc
+
+
+def unprotect_sheets(doc: Any) -> None:
+    """Open every sheet to the macros, as Excel's UserInterfaceOnly protection does: the template is
+    saved protected, and LibreOffice then refuses the engine's own ClearContents on an output sheet."""
+    for index in range(doc.Sheets.Count):
+        sheet = doc.Sheets.getByIndex(index)
+        if sheet.isProtected():
+            sheet.unprotect("")
 
 
 def run_macro(doc: Any, procedure: str) -> str:
