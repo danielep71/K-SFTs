@@ -64,7 +64,7 @@ class Workspace:
 
     def __init__(self, root: Path) -> None:
         self.root = root
-        for relative in (fixture_keys.DOCUMENT, rs.FUNCTIONS, rs.WORKBOOK, rs.PARAMETERS):
+        for relative in (fixture_keys.DOCUMENT, rs.FUNCTIONS, rs.WORKBOOK, rs.LIFECYCLE, rs.PARAMETERS):
             (root / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / relative, root / relative)
         (root / rs.FIXTURES).mkdir(parents=True)
@@ -138,6 +138,90 @@ class LoadProblemTests(unittest.TestCase):
         self.ws.edit(rs.FUNCTIONS, lambda data: data.update(kind="sft-expected"))
         with self.assertRaises(ValueError):
             rs.load_function_cases(self.ws.root)
+
+
+class LifecycleTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.ws = Workspace(Path(self._tmp.name))
+
+    def problems(self, change: Any) -> list[str]:
+        shutil.copy(ROOT / rs.LIFECYCLE, self.ws.root / rs.LIFECYCLE)  # each change starts from the real file
+        self.ws.edit(rs.LIFECYCLE, change)
+        return rs.load_lifecycles(self.ws.root)[1]
+
+    def test_the_committed_file_loads_without_a_problem(self) -> None:
+        found, problems = rs.load_lifecycles(ROOT)
+        self.assertEqual(problems, [])
+        self.assertGreaterEqual(len(found), 5)
+        self.assertTrue(all(len(life.phases) >= 2 for life in found))
+
+    def test_a_lifecycle_needs_two_phases_a_known_base_and_a_phase_that_comes_before(self) -> None:
+        def short(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["phases"] = data["scenarios"][0]["phases"][:1]
+
+        def base(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["base"] = "illustrative-no-such-case"
+
+        def forward(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["phases"][1]["same_as"] = 2
+
+        def line(data: dict[str, Any]) -> None:
+            del data["scenarios"][0]["phases"][0]["expect"]["line"]
+        self.assertTrue(any("at least two" in p for p in self.problems(short)))
+        self.assertTrue(any("does not exist" in p for p in self.problems(base)))
+        self.assertTrue(any("does not come before" in p for p in self.problems(forward)))
+        self.assertTrue(any("must expect a line" in p for p in self.problems(line)))
+
+    def test_a_step_is_checked_like_those_of_a_scenario(self) -> None:
+        def step(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["phases"][0]["steps"] = [{"op": "explode"}]
+        self.assertTrue(any("unknown step" in p for p in self.problems(step)))
+
+
+def lifecycle(**phase2: Any) -> rs.Lifecycle:
+    first = rs.Phase((), {"line": "OK"}, None, False)
+    second = rs.Phase((), {"line": "OK"}, phase2.get("same_as"), phase2.get("matches_fresh", False))
+    return rs.Lifecycle("a-lifecycle", "described", "illustrative-over-collateralised", (first, second))
+
+
+def tables(status: str = "VALID", rows: int = 1) -> rs.ScenarioRun:
+    return rs.ScenarioRun("OK", [], {"A": {"Status": status}}, [], [{"n": i} for i in range(rows)],
+                          [{"leg": i} for i in range(rows)])
+
+
+def drift(found: list[str]) -> list[str]:
+    """The findings about one run differing from another, not those about a run's own content."""
+    return [f for f in found if "differs" in f or "keeps what" in f]
+
+
+class EvaluateLifecycleTests(unittest.TestCase):
+    def test_equal_tables_pass_and_a_difference_in_each_table_is_found(self) -> None:
+        run_ = tables()
+        self.assertEqual(drift(rs.evaluate_lifecycle(lifecycle(same_as=1), [run_, tables()], {})), [])
+        for name, change in (("Results", lambda r: r.results.update(A={"Status": "X"})),
+                             ("Positions", lambda r: r.positions.append({"n": 9})),
+                             ("LegCalc", lambda r: r.legcalc.append({"leg": 9})),
+                             ("Checks", lambda r: r.checks.append({"Severity": "ERROR"}))):
+            other = tables()
+            change(other)
+            found = rs.evaluate_lifecycle(lifecycle(same_as=1), [run_, other], {})
+            self.assertTrue(any(name in f for f in found), name)
+
+    def test_a_phase_that_must_match_a_fresh_run_fails_when_it_keeps_residue(self) -> None:
+        fresh = {2: tables(rows=1)}
+        found = rs.evaluate_lifecycle(lifecycle(matches_fresh=True), [tables(), tables(rows=3)], fresh)
+        self.assertTrue(any("keeps what an earlier run left" in f and "Positions" in f for f in found))
+        self.assertEqual(drift(rs.evaluate_lifecycle(lifecycle(matches_fresh=True), [tables(), tables()], fresh)), [])
+
+    def test_each_phase_is_judged_by_its_own_expectation(self) -> None:
+        first = rs.Phase((), {"line": "OK", "statuses": {"A": "VALID"}}, None, False)
+        second = rs.Phase((), {"line": "OK", "statuses": {"A": "INVALID"}}, None, False)
+        life = rs.Lifecycle("x", "d", "illustrative-over-collateralised", (first, second))
+        found = rs.evaluate_lifecycle(life, [tables(), tables()], {})
+        self.assertTrue(any(f.startswith("phase 2: A: status") for f in found))
+        self.assertFalse(any(f.startswith("phase 1: A: status") for f in found))
 
 
 class MacroTests(unittest.TestCase):
@@ -405,10 +489,11 @@ class FakeEngine:
     def __init__(self, root: Path, fail: str | None = None, raises: bool = False) -> None:
         self.cases, _ = rs.load_function_cases(root)
         self.scenarios, _ = rs.load_scenarios(root)
+        self.lifecycles, _ = rs.load_lifecycles(root)
         self.fail = fail
         self.raises = raises
         self.closed = False
-        self.queue = [s for s in self.scenarios]
+        self.queue = list(self.scenarios)
 
     def version(self) -> str:
         return "fake 1.0"
@@ -425,6 +510,16 @@ class FakeEngine:
             parts.append(f"{item.id}={text};")
         return "".join(parts)
 
+    def run_lifecycle(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
+                      phases: Sequence[rs.Phase]) -> tuple[list[rs.ScenarioRun], dict[int, rs.ScenarioRun]]:
+        life = self.lifecycles.pop(0)
+        if self.raises and life.id == self.fail:
+            raise RuntimeError("UNO went away")
+        runs = [self.answer(phase.expect) for phase in phases]
+        if life.id == self.fail:
+            runs[-1].results = {"STALE": {"Status": "VALID"}}  # a run that kept what an earlier one left
+        return runs, {n: self.answer(phase.expect) for n, phase in enumerate(phases, 1) if phase.matches_fresh}
+
     def run_scenario(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
                      steps: Sequence[Mapping[str, Any]]) -> rs.ScenarioRun:
         if not self.queue:  # the reconciliation of each fixture: nothing written, nothing to disagree
@@ -432,17 +527,20 @@ class FakeEngine:
         item = self.queue.pop(0)
         if self.raises and item.id == self.fail:
             raise RuntimeError("UNO went away")
-        expect = item.expect
+        line = self.answer(item.expect)
+        if item.id == self.fail:
+            line.line = "BROKEN"
+        return line
+
+    @staticmethod
+    def answer(expect: Mapping[str, Any]) -> rs.ScenarioRun:
         results = {ns: {"Status": status} for ns, status in expect.get("statuses", {}).items()}
         checks = [{"Severity": c["severity"], "Sheet": c.get("sheet", ""), "Message": c["contains"]}
                   for c in expect.get("checks", [])]
         transactions = [{"NettingSetID": ns} for ns, n in expect.get("transaction_rows", {}).items()
                         for _ in range(n)]
-        line = expect["line"] + " | x"
-        if item.id == self.fail:
-            line = "BROKEN"
-        return rs.ScenarioRun(line, None if expect.get("checks_unreadable") else checks, results,
-                              transactions)
+        return rs.ScenarioRun(expect["line"] + " | x", None if expect.get("checks_unreadable") else checks,
+                              results, transactions, [], [])
 
     def close(self) -> None:
         self.closed = True
@@ -492,6 +590,13 @@ class MainTests(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertEqual([r["id"] for r in self.report()["results"] if r["status"] == "fail"],
                          ["params-regime-bcbs"])
+
+    def test_a_lifecycle_that_keeps_a_stale_result_fails_the_run_and_only_it(self) -> None:
+        status, _ = self.main(fail="valid-stopped-valid")
+        self.assertEqual(status, 1)
+        failed = [r["id"] for r in self.report()["results"] if r["status"] == "fail"]
+        self.assertEqual(failed, ["valid-stopped-valid"])
+        self.assertGreater(self.report()["totals"]["lifecycles"], 4)
 
     def test_an_exception_in_one_scenario_does_not_stop_the_others(self) -> None:
         status, _ = self.main(fail="params-regime-bcbs", raises=True)

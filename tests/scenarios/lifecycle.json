@@ -1,0 +1,297 @@
+{
+ "schema_version": 1,
+ "kind": "sft-lifecycle-scenarios",
+ "description": "One document is run several times with the inputs changed between the runs. Each run is compared with what the design says, with an earlier run (a rerun, or the restored inputs, must give the same tables) and with a fresh document given the same final inputs (an earlier run must leave nothing behind): Results, Positions, LegCalc and Checks.",
+ "scenarios": [
+  {
+   "id": "rerun-unchanged",
+   "description": "Running twice without changing an input gives the same Results, Positions, LegCalc and Checks, with no row added by the second run",
+   "base": "illustrative-mna-mixed-products",
+   "phases": [
+    {
+     "steps": [],
+     "expect": {
+      "line": "OK",
+      "statuses": {
+       "CRR-MNA": "VALID"
+      }
+     }
+    },
+    {
+     "steps": [],
+     "expect": {
+      "line": "OK",
+      "statuses": {
+       "CRR-MNA": "VALID"
+      }
+     },
+     "same_as": 1,
+     "matches_fresh": true
+    }
+   ]
+  },
+  {
+   "id": "valid-incomplete-valid",
+   "description": "A netting set that turns INCOMPLETE shows no figure, no Positions row and no rows left from the valid run; when the input is restored the first run's tables come back",
+   "base": "illustrative-mna-mixed-products",
+   "phases": [
+    {
+     "steps": [],
+     "expect": {
+      "line": "OK",
+      "statuses": {
+       "CRR-MNA": "VALID"
+      }
+     }
+    },
+    {
+     "steps": [
+      {
+       "op": "set",
+       "table": "Transactions_Header",
+       "column": "Q",
+       "row": 1,
+       "value": "abc"
+      }
+     ],
+     "expect": {
+      "line": "OK",
+      "statuses": {
+       "CRR-MNA": "INCOMPLETE: 1 of 4 transaction(s) rejected"
+      },
+      "transaction_rows": {
+       "CRR-MNA": 0
+      },
+      "checks": [
+       {
+        "severity": "ERROR",
+        "contains": "Market value must be a number above 0",
+        "sheet": "Transactions"
+       }
+      ]
+     },
+     "matches_fresh": true
+    },
+    {
+     "steps": [
+      {
+       "op": "reload"
+      }
+     ],
+     "expect": {
+      "line": "OK",
+      "statuses": {
+       "CRR-MNA": "VALID"
+      }
+     },
+     "same_as": 1,
+     "matches_fresh": true
+    }
+   ]
+  },
+  {
+   "id": "valid-stopped-valid",
+   "description": "A run that stops on a parameter leaves no result of the valid run behind, and the next valid run restores the first run's tables",
+   "base": "illustrative-mna-mixed-products",
+   "phases": [
+    {
+     "steps": [],
+     "expect": {
+      "line": "OK",
+      "statuses": {
+       "CRR-MNA": "VALID"
+      }
+     }
+    },
+    {
+     "steps": [
+      {
+       "op": "set_name",
+       "name": "Regime",
+       "value": "BCBS"
+      }
+     ],
+     "expect": {
+      "line": "STOPPED",
+      "results_empty": true,
+      "transaction_rows": {
+       "CRR-MNA": 0
+      },
+      "checks": [
+       {
+        "severity": "ERROR",
+        "contains": "is not supported: CRR is the only regime",
+        "sheet": "Params"
+       }
+      ]
+     },
+     "matches_fresh": true
+    },
+    {
+     "steps": [
+      {
+       "op": "set_name",
+       "name": "Regime",
+       "value": "CRR"
+      }
+     ],
+     "expect": {
+      "line": "OK",
+      "statuses": {
+       "CRR-MNA": "VALID"
+      }
+     },
+     "same_as": 1,
+     "matches_fresh": true
+    }
+   ]
+  },
+  {
+   "id": "valid-raised-valid",
+   "description": "A run that ends in a VBA error withdraws the earlier results and says so on Checks, and the next valid run restores the first run's tables",
+   "base": "illustrative-mna-mixed-products",
+   "phases": [
+    {
+     "steps": [],
+     "expect": {
+      "line": "OK",
+      "statuses": {
+       "CRR-MNA": "VALID"
+      }
+     }
+    },
+    {
+     "steps": [
+      {
+       "op": "set_name",
+       "name": "AsOfDate",
+       "value": "tomorrow"
+      }
+     ],
+     "expect": {
+      "line": "",
+      "results_empty": true,
+      "transaction_rows": {
+       "CRR-MNA": 0
+      },
+      "checks": [
+       {
+        "severity": "ERROR",
+        "contains": "results withdrawn"
+       }
+      ]
+     },
+     "matches_fresh": true
+    },
+    {
+     "steps": [
+      {
+       "op": "reload"
+      }
+     ],
+     "expect": {
+      "line": "OK",
+      "statuses": {
+       "CRR-MNA": "VALID"
+      }
+     },
+     "same_as": 1,
+     "matches_fresh": true
+    }
+   ]
+  },
+  {
+   "id": "valid-layout-damaged-valid",
+   "description": "A damaged layout stops the next run and clears the earlier results; repairing the header brings the first run's tables back",
+   "base": "illustrative-mna-mixed-products",
+   "phases": [
+    {
+     "steps": [],
+     "expect": {
+      "line": "OK",
+      "statuses": {
+       "CRR-MNA": "VALID"
+      }
+     }
+    },
+    {
+     "steps": [
+      {
+       "op": "set",
+       "table": "NettingSets_Header",
+       "column": "E",
+       "row": 0,
+       "value": "X"
+      }
+     ],
+     "expect": {
+      "line": "STOPPED",
+      "results_empty": true,
+      "transaction_rows": {
+       "CRR-MNA": 0
+      },
+      "checks": [
+       {
+        "severity": "ERROR",
+        "contains": "a column was inserted, deleted or moved",
+        "sheet": "NettingSets"
+       }
+      ]
+     },
+     "matches_fresh": true
+    },
+    {
+     "steps": [
+      {
+       "op": "set",
+       "table": "NettingSets_Header",
+       "column": "E",
+       "row": 0,
+       "value": "Eligible master netting agreement (Y/N)"
+      }
+     ],
+     "expect": {
+      "line": "OK",
+      "statuses": {
+       "CRR-MNA": "VALID"
+      }
+     },
+     "same_as": 1,
+     "matches_fresh": true
+    }
+   ]
+  },
+  {
+   "id": "fewer-rows-no-residue",
+   "description": "After rows are removed from the inputs, the outputs hold no row of the earlier, larger run: they equal those of a fresh run of the same inputs",
+   "base": "illustrative-mna-mixed-products",
+   "phases": [
+    {
+     "steps": [],
+     "expect": {
+      "line": "OK",
+      "statuses": {
+       "CRR-MNA": "VALID"
+      }
+     }
+    },
+    {
+     "steps": [
+      {
+       "op": "clear",
+       "table": "Transactions_Header",
+       "first_column": "C",
+       "last_column": "R",
+       "first_row": 5,
+       "last_row": 8
+      }
+     ],
+     "expect": {
+      "line": "OK"
+     },
+     "matches_fresh": true
+    }
+   ]
+  }
+ ]
+}
