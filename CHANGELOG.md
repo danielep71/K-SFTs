@@ -322,6 +322,12 @@ to v1.0.0.
   sheet did nothing there and a second run showed the first run's rows; the
   harness now unprotects the sheets, as Excel lets a macro do. No VBA or template
   change; not Excel evidence.
+- The v0.3.0 assurance index exists (#176): `docs/methodology/ASSURANCE.md`
+  lists, for each issue of the milestone that assures something (#172, #248,
+  #220, #173, #337, #174, #175, #176), what it assures, the pull requests and
+  commits behind it, what was run in Excel and what only in LibreOffice, what
+  is not validated, and the open findings, among them the Excel suite of
+  #176 and #351. Documentation only.
 - `python tools/run_tests.py` runs the gates, the numerical fixtures and the
   scenarios from one command and reads their exit status the same way: 0 pass,
   1 a failure, 2 a suite that could not run (for example without
