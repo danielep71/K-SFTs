@@ -200,12 +200,18 @@ class EvaluateLifecycleTests(unittest.TestCase):
     def test_equal_tables_pass_and_a_difference_in_each_table_is_found(self) -> None:
         run_ = tables()
         self.assertEqual(drift(rs.evaluate_lifecycle(lifecycle(same_as=1), [run_, tables()], {})), [])
-        for name, change in (("Results", lambda r: r.results.update(A={"Status": "X"})),
-                             ("Positions", lambda r: r.positions.append({"n": 9})),
-                             ("LegCalc", lambda r: r.legcalc.append({"leg": 9})),
-                             ("Checks", lambda r: r.checks.append({"Severity": "ERROR"}))):
+        for name in ("Results", "Positions", "LegCalc", "Checks"):
             other = tables()
-            change(other)
+            assert other.results is not None and other.positions is not None
+            assert other.legcalc is not None and other.checks is not None
+            if name == "Results":
+                other.results["A"] = {"Status": "X"}
+            elif name == "Positions":
+                other.positions.append({"n": 9})
+            elif name == "LegCalc":
+                other.legcalc.append({"leg": 9})
+            else:
+                other.checks.append({"Severity": "ERROR"})
             found = rs.evaluate_lifecycle(lifecycle(same_as=1), [run_, other], {})
             self.assertTrue(any(name in f for f in found), name)
 
