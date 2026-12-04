@@ -32,7 +32,7 @@ Option Private Module
 '     - run-restores-automatic-state and run-restores-manual-state:
 '       RunSFT_Silent from two different starting states
 '     - validate-restores-state and clear-restores-state: ValidateInputs and
-'       ClearOutputs
+'       ClearOutputs, from the default state
 '     - failed-run-restores-state: a text for the reporting date, which ends
 '       the run with error 13
 '     - stopped-run-withdraws-results: a regime other than CRR, which stops
@@ -470,12 +470,14 @@ Private Sub CaseValidateRestoresState()
 '                         CHECK A VALIDATION-ONLY RUN
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   ValidateInputs leaves manual calculation, events off and screen updating
-'   off as it found them. 3 assertions.
+'   ValidateInputs leaves automatic calculation, events and screen updating
+'   on as it found them. 3 assertions.
 '
 ' WHY THIS EXISTS
 '   The validation shares the operation of the run and its restoration, with
-'   a different engine call.
+'   a different engine call. The operation sets manual calculation and events
+'   and screen updating off itself, so the case starts from the default
+'   state, where a restoration that did not happen would show.
 '
 ' INPUTS
 '   None
@@ -484,7 +486,7 @@ Private Sub CaseValidateRestoresState()
 '   Nothing
 '
 ' BEHAVIOR
-'   Sets manual calculation, events and screen updating off, puts M_Main in
+'   Sets automatic calculation, events and screen updating on, puts M_Main in
 '   silent mode, runs ValidateInputs and compares the three settings.
 '
 ' ERROR POLICY
@@ -515,21 +517,21 @@ Private Sub CaseValidateRestoresState()
 '------------------------------------------------------------------------------
 ' RUN CASE
 '------------------------------------------------------------------------------
-    'Start the case and the manual state
+    'Start the case and the default state
         TEST_Harness.BeginCase "validate-restores-state"
-        StartState xlCalculationManual, False, False
+        StartState xlCalculationAutomatic, True, True
     'Validate without a message box
         M_Main.gSilent = True
         M_Main.ValidateInputs
         M_Main.gSilent = False
-    'Calculation mode is still manual
+    'Calculation mode is back to automatic
         TEST_Harness.AssertTrue "calculation-restored", _
-            Application.Calculation = xlCalculationManual, "Calculation differs after the validation"
-    'Events are still off
-        TEST_Harness.AssertTrue "events-restored", Not Application.EnableEvents, _
+            Application.Calculation = xlCalculationAutomatic, "Calculation differs after the validation"
+    'Events are back on
+        TEST_Harness.AssertTrue "events-restored", Application.EnableEvents, _
             "EnableEvents differs after the validation"
-    'Screen updating is still off
-        TEST_Harness.AssertTrue "screen-updating-restored", Not Application.ScreenUpdating, _
+    'Screen updating is back on
+        TEST_Harness.AssertTrue "screen-updating-restored", Application.ScreenUpdating, _
             "ScreenUpdating differs after the validation"
     'Put the application state back
         RestoreApplication
@@ -561,8 +563,8 @@ Private Sub CaseClearRestoresState()
 '                      CHECK THE CLEARING OF THE OUTPUTS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   ClearOutputs empties Results and leaves manual calculation, events off
-'   and screen updating off as it found them. 4 assertions.
+'   ClearOutputs empties Results and leaves automatic calculation, events and
+'   screen updating on as it found them. 4 assertions.
 '
 ' WHY THIS EXISTS
 '   The clearing is the third operation of M_Main and the only one that does
@@ -575,8 +577,8 @@ Private Sub CaseClearRestoresState()
 '   Nothing
 '
 ' BEHAVIOR
-'   Runs the engine so that Results holds rows, sets manual calculation,
-'   events and screen updating off, runs ClearOutputs in silent mode and
+'   Runs the engine so that Results holds rows, sets automatic calculation,
+'   events and screen updating on, runs ClearOutputs in silent mode and
 '   compares the three settings and the first row of Results.
 '
 ' ERROR POLICY
@@ -607,24 +609,24 @@ Private Sub CaseClearRestoresState()
 '------------------------------------------------------------------------------
 ' RUN CASE
 '------------------------------------------------------------------------------
-    'Start the case, fill Results, then set the manual state
+    'Start the case, fill Results, then set the default state
         TEST_Harness.BeginCase "clear-restores-state"
         M_Main.RunSFT_Silent
-        StartState xlCalculationManual, False, False
+        StartState xlCalculationAutomatic, True, True
     'Clear without a message box
         M_Main.gSilent = True
         M_Main.ClearOutputs
         M_Main.gSilent = False
     'Results holds no row
         TEST_Harness.AssertTrue "results-cleared", ResultsEmpty(), "Results still holds a row"
-    'Calculation mode is still manual
+    'Calculation mode is back to automatic
         TEST_Harness.AssertTrue "calculation-restored", _
-            Application.Calculation = xlCalculationManual, "Calculation differs after the clearing"
-    'Events are still off
-        TEST_Harness.AssertTrue "events-restored", Not Application.EnableEvents, _
+            Application.Calculation = xlCalculationAutomatic, "Calculation differs after the clearing"
+    'Events are back on
+        TEST_Harness.AssertTrue "events-restored", Application.EnableEvents, _
             "EnableEvents differs after the clearing"
-    'Screen updating is still off
-        TEST_Harness.AssertTrue "screen-updating-restored", Not Application.ScreenUpdating, _
+    'Screen updating is back on
+        TEST_Harness.AssertTrue "screen-updating-restored", Application.ScreenUpdating, _
             "ScreenUpdating differs after the clearing"
     'Put the application state back
         RestoreApplication
@@ -662,7 +664,8 @@ Private Sub CaseFailedRunRestoresState()
 '
 ' WHY THIS EXISTS
 '   A failure is the path on which a restoration is most likely to be
-'   skipped, and results of an earlier run must not look current.
+'   skipped, and results of an earlier run must not look current. The case
+'   starts from the default state, which the operation changes while it runs.
 '
 ' INPUTS
 '   None
@@ -672,7 +675,7 @@ Private Sub CaseFailedRunRestoresState()
 '
 ' BEHAVIOR
 '   Runs the engine so that Results holds rows, puts a text in the reporting
-'   date, sets manual calculation, events and screen updating off and runs
+'   date, sets automatic calculation, events and screen updating on and runs
 '   RunSFT_Silent, which raises. Compares the error, the three settings and
 '   Results, puts the date back and runs again.
 '
@@ -710,11 +713,11 @@ Private Sub CaseFailedRunRestoresState()
 '------------------------------------------------------------------------------
 ' RUN CASE
 '------------------------------------------------------------------------------
-    'Start the case, fill Results, then break the date and set the manual state
+    'Start the case, fill Results, then break the date and set the default state
         TEST_Harness.BeginCase "failed-run-restores-state"
         M_Main.RunSFT_Silent
         ChangeInput NAME_AS_OF, "tomorrow"
-        StartState xlCalculationManual, False, False
+        StartState xlCalculationAutomatic, True, True
     'Run the engine and capture the error it raises
         On Error Resume Next
         ResultLine = M_Main.RunSFT_Silent()
@@ -722,14 +725,14 @@ Private Sub CaseFailedRunRestoresState()
         On Error GoTo CaseFailed
     'The text for the date raised a type mismatch
         TEST_Harness.AssertRaised "error-13-raised", 13, RaisedError
-    'Calculation mode is still manual
+    'Calculation mode is back to automatic
         TEST_Harness.AssertTrue "calculation-restored", _
-            Application.Calculation = xlCalculationManual, "Calculation differs after the failed run"
-    'Events are still off
-        TEST_Harness.AssertTrue "events-restored", Not Application.EnableEvents, _
+            Application.Calculation = xlCalculationAutomatic, "Calculation differs after the failed run"
+    'Events are back on
+        TEST_Harness.AssertTrue "events-restored", Application.EnableEvents, _
             "EnableEvents differs after the failed run"
-    'Screen updating is still off
-        TEST_Harness.AssertTrue "screen-updating-restored", Not Application.ScreenUpdating, _
+    'Screen updating is back on
+        TEST_Harness.AssertTrue "screen-updating-restored", Application.ScreenUpdating, _
             "ScreenUpdating differs after the failed run"
     'Nothing of the earlier run is left on Results
         TEST_Harness.AssertTrue "results-withdrawn", ResultsEmpty(), "Results still holds a row"
@@ -783,7 +786,7 @@ Private Sub CaseStoppedRunWithdrawsResults()
 '
 ' BEHAVIOR
 '   Runs the engine so that Results holds rows, sets the regime to BCBS and
-'   the manual state, runs RunSFT_Silent and compares the line, Results and
+'   the default state, runs RunSFT_Silent and compares the line, Results and
 '   the three settings, puts the regime back and runs again.
 '
 ' ERROR POLICY
@@ -816,11 +819,11 @@ Private Sub CaseStoppedRunWithdrawsResults()
 '------------------------------------------------------------------------------
 ' RUN CASE
 '------------------------------------------------------------------------------
-    'Start the case, fill Results, then change the regime and set the manual state
+    'Start the case, fill Results, then change the regime and set the default state
         TEST_Harness.BeginCase "stopped-run-withdraws-results"
         M_Main.RunSFT_Silent
         ChangeInput NAME_REGIME, "BCBS"
-        StartState xlCalculationManual, False, False
+        StartState xlCalculationAutomatic, True, True
     'Run the engine
         ResultLine = M_Main.RunSFT_Silent()
     'The run stopped
@@ -828,14 +831,14 @@ Private Sub CaseStoppedRunWithdrawsResults()
             "The run returned: " & ResultLine
     'Nothing of the earlier run is left on Results
         TEST_Harness.AssertTrue "results-withdrawn", ResultsEmpty(), "Results still holds a row"
-    'Calculation mode is still manual
+    'Calculation mode is back to automatic
         TEST_Harness.AssertTrue "calculation-restored", _
-            Application.Calculation = xlCalculationManual, "Calculation differs after the stopped run"
-    'Events are still off
-        TEST_Harness.AssertTrue "events-restored", Not Application.EnableEvents, _
+            Application.Calculation = xlCalculationAutomatic, "Calculation differs after the stopped run"
+    'Events are back on
+        TEST_Harness.AssertTrue "events-restored", Application.EnableEvents, _
             "EnableEvents differs after the stopped run"
-    'Screen updating is still off
-        TEST_Harness.AssertTrue "screen-updating-restored", Not Application.ScreenUpdating, _
+    'Screen updating is back on
+        TEST_Harness.AssertTrue "screen-updating-restored", Application.ScreenUpdating, _
             "ScreenUpdating differs after the stopped run"
     'Put the regime and the application state back, then run again
         RestoreInputs
