@@ -33,8 +33,8 @@ Option Private Module
 '       RunSFT_Silent from two different starting states
 '     - validate-restores-state and clear-restores-state: ValidateInputs and
 '       ClearOutputs, from the default state
-'     - failed-run-restores-state: a text for the reporting date, which ends
-'       the run with error 13
+'     - failed-run-restores-state: a workbook name that the engine needs to
+'       write Checks is missing, which ends the run with an error
 '     - stopped-run-withdraws-results: a regime other than CRR, which stops
 '       the run
 '     - rerun-keeps-results: two runs give the same total and the same rows
@@ -53,16 +53,17 @@ Option Private Module
 '
 ' NOTES
 '   Needs a development workbook (tools/Sync-KSFT-VBA.ps1, Development mode),
-'   whose inputs are those of the template. The cases write to two inputs of
-'   Params and restore them; they never save the workbook.
+'   whose inputs are those of the template. The cases write to one input of
+'   Params and delete one workbook name, and put both back; they never save
+'   the workbook.
 '
 ' PUBLIC SURFACE
 '   RunLifecycleTests is the documented test entry point. Option Private
 '   Module keeps it out of the workbook's external surface.
 '
 ' STATE OWNERSHIP
-'   Owns the application state at the start of the run and the original text
-'   of each input a case changes, and puts both back.
+'   Owns the application state at the start of the run, the original text of
+'   each input a case changes and the name a case deletes, and puts them back.
 '
 ' USAGE
 '   In a development workbook holding the modules of tests/modules/, type
@@ -84,7 +85,7 @@ Option Private Module
     Private Const EXPECTED_ASSERTIONS       As Long = 30                    'Assertions a complete run evaluates
 
     'Names of the workbook cells the cases read and change
-    Private Const NAME_AS_OF                As String = "AsOfDate"          'Reporting date of the run
+    Private Const NAME_CHECKS               As String = "Checks_Header"     'First header cell of Checks
     Private Const NAME_REGIME               As String = "Regime"            'Regime of the run
     Private Const NAME_RESULTS              As String = "Results_Header"    'First header cell of Results
     Private Const HEADER_E_STAR             As String = "E* (EAD)"          'Header of the exposure column
@@ -98,6 +99,8 @@ Option Private Module
     Private mStartScreen                    As Boolean          'ScreenUpdating when the suite started
     Private mOriginalNames                  As Collection       'Names of the inputs a case changed
     Private mOriginalTexts                  As Collection       'Their text before the change
+    Private mRemovedName                    As String           'Workbook name a case deleted; empty for none
+    Private mRemovedRefersTo                As String           'What the deleted name referred to
 
 
 '
@@ -658,9 +661,10 @@ Private Sub CaseFailedRunRestoresState()
 '                        CHECK A RUN THAT ENDS IN ERROR
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   A text for the reporting date ends the run with error 13, withdraws the
-'   results of the run before, leaves the application state as it found it,
-'   and the next run with the date put back completes. 6 assertions.
+'   A missing workbook name for the Checks table ends the run with the error
+'   of a Checks sheet that cannot be written, withdraws the results of the
+'   run before, leaves the application state as it found it, and the next run
+'   with the name put back completes. 6 assertions.
 '
 ' WHY THIS EXISTS
 '   A failure is the path on which a restoration is most likely to be
@@ -674,10 +678,10 @@ Private Sub CaseFailedRunRestoresState()
 '   Nothing
 '
 ' BEHAVIOR
-'   Runs the engine so that Results holds rows, puts a text in the reporting
-'   date, sets automatic calculation, events and screen updating on and runs
-'   RunSFT_Silent, which raises. Compares the error, the three settings and
-'   Results, puts the date back and runs again.
+'   Runs the engine so that Results holds rows, deletes the name of the
+'   Checks table, sets automatic calculation, events and screen updating on
+'   and runs RunSFT_Silent, which raises. Compares the error, the three
+'   settings and Results, puts the name back and runs again.
 '
 ' ERROR POLICY
 '   The error of the run is captured and asserted, not raised. Any other
@@ -685,12 +689,14 @@ Private Sub CaseFailedRunRestoresState()
 '   and the inputs are put back.
 '
 ' DEPENDENCIES
-'   M_Main.RunSFT_Silent; ChangeInput; TEST_Harness.
+'   M_Main.RunSFT_Silent; RemoveName; CORE_Config.ERR_CHECKS_WRITE;
+'   TEST_Harness.
 '
 ' NOTES
-'   Error 13 is what the engine raises today for a text in the date
-'   (#351 asks for a message that names the cell, which would change this
-'   case).
+'   The engine cannot report on Checks without the name, so the run ends in
+'   a raised error, the documented path of a run that fails: it is the one
+'   failure that can be caused from outside the engine. A text in a date does
+'   not do it (#351): it stops the run with a message.
 '
 ' UPDATED
 '   2026-12-04
@@ -713,18 +719,18 @@ Private Sub CaseFailedRunRestoresState()
 '------------------------------------------------------------------------------
 ' RUN CASE
 '------------------------------------------------------------------------------
-    'Start the case, fill Results, then break the date and set the default state
+    'Start the case, fill Results, then delete the Checks name and set the default state
         TEST_Harness.BeginCase "failed-run-restores-state"
         M_Main.RunSFT_Silent
-        ChangeInput NAME_AS_OF, "tomorrow"
+        RemoveName NAME_CHECKS
         StartState xlCalculationAutomatic, True, True
     'Run the engine and capture the error it raises
         On Error Resume Next
         ResultLine = M_Main.RunSFT_Silent()
         RaisedError = Err.Number
         On Error GoTo CaseFailed
-    'The text for the date raised a type mismatch
-        TEST_Harness.AssertRaised "error-13-raised", 13, RaisedError
+    'The run raised the error of a Checks sheet that cannot be written
+        TEST_Harness.AssertRaised "checks-write-error-raised", CORE_Config.ERR_CHECKS_WRITE, RaisedError
     'Calculation mode is back to automatic
         TEST_Harness.AssertTrue "calculation-restored", _
             Application.Calculation = xlCalculationAutomatic, "Calculation differs after the failed run"
@@ -736,11 +742,11 @@ Private Sub CaseFailedRunRestoresState()
             "ScreenUpdating differs after the failed run"
     'Nothing of the earlier run is left on Results
         TEST_Harness.AssertTrue "results-withdrawn", ResultsEmpty(), "Results still holds a row"
-    'Put the date and the application state back, then run again
+    'Put the name and the application state back, then run again
         RestoreInputs
         RestoreApplication
         ResultLine = M_Main.RunSFT_Silent()
-    'The run with the date put back completes
+    'The run with the name put back completes
         TEST_Harness.AssertTrue "recovers-after-error", VBA.Left$(ResultLine, 2) = "OK", _
             "The run returned: " & ResultLine
 
@@ -1077,6 +1083,53 @@ Private Sub ChangeInput( _
 
 End Sub
 
+Private Sub RemoveName( _
+    ByVal NameText As String)
+'
+'------------------------------------------------------------------------------
+'                            DELETE A WORKBOOK NAME
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Delete the workbook name NameText and keep what it referred to, so that
+'   RestoreInputs can add it back.
+'
+' WHY THIS EXISTS
+'   A missing name is a failure that can be caused from outside the engine.
+'
+' INPUTS
+'   NameText
+'     Name of a workbook name, such as Checks_Header.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Stores the name and its reference in the module state, then deletes it.
+'
+' ERROR POLICY
+'   An error of the object model propagates to the case.
+'
+' DEPENDENCIES
+'   The Excel object model.
+'
+' NOTES
+'   One name at a time: a second call replaces the stored one.
+'
+' UPDATED
+'   2026-12-05
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DELETE
+'------------------------------------------------------------------------------
+    'Keep the name and what it referred to
+        mRemovedName = NameText
+        mRemovedRefersTo = ThisWorkbook.Names(NameText).RefersTo
+    'Delete it
+        ThisWorkbook.Names(NameText).Delete
+
+End Sub
+
 Private Sub RestoreInputs()
 
 '
@@ -1084,8 +1137,8 @@ Private Sub RestoreInputs()
 '                         PUT THE CHANGED INPUTS BACK
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Write back the text of each input ChangeInput changed, newest first, and
-'   forget them.
+'   Write back the text of each input ChangeInput changed, newest first, add
+'   the name RemoveName deleted, and forget them.
 '
 ' UPDATED
 '   2026-12-04
@@ -1099,7 +1152,13 @@ Private Sub RestoreInputs()
 '------------------------------------------------------------------------------
 ' RESTORE
 '------------------------------------------------------------------------------
-    'Nothing to put back before the first run
+    'Add the deleted name back first, so that the next run can write Checks
+        If VBA.LenB(mRemovedName) > 0 Then
+            ThisWorkbook.Names.Add Name:=mRemovedName, RefersTo:=mRemovedRefersTo
+            mRemovedName = vbNullString
+            mRemovedRefersTo = vbNullString
+        End If
+    'Nothing else to put back before the first run
         If mOriginalNames Is Nothing Then
             Exit Sub
         End If

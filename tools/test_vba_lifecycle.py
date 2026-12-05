@@ -71,7 +71,7 @@ class LifecycleSuiteTest(unittest.TestCase):
 
     def test_the_suite_changes_only_the_inputs_it_puts_back(self) -> None:
         for name, body in self.cases.items():
-            if "ChangeInput" in body:
+            if "ChangeInput" in body or "RemoveName" in body:
                 self.assertIn("RestoreInputs", body.split("CaseFailed:", 1)[0], name)
 
 

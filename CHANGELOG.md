@@ -324,8 +324,9 @@ to v1.0.0.
   change; not Excel evidence.
 - A lifecycle suite for Excel exists (#176): `TEST_Lifecycle.RunLifecycleTests`
   in the development workbook runs a run from the default and from a manual
-  state, a validation, a clearing, a run that ends in error 13 and a run that
-  stops on a regime other than CRR, and a rerun, and checks that calculation
+  state, a validation, a clearing, a run that fails for want of the workbook
+  name of the Checks table and a run that stops on a regime other than CRR,
+  and a rerun, and checks that calculation
   mode, events and screen updating are as they were, that a failed or stopped
   run leaves no result of an earlier run, and that a rerun gives the same
   total and rows. It is in the development manifest and checked statically by

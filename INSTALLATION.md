@@ -274,11 +274,12 @@ more entry points show the failure paths and are expected to fail:
 - **Lifecycle suite.** In the same development workbook,
   `TEST_Lifecycle.RunLifecycleTests` runs the operations of the workbook
   (a run from the default and from a manual state, a validation, a clearing, a
-  run that fails on a text for the reporting date and a run that stops on a
-  regime other than CRR, and a rerun) and checks that calculation mode, events
+  run that fails because the workbook name of the Checks table is missing and
+  a run that stops on a regime other than CRR, and a rerun) and checks that calculation mode, events
   and screen updating are as they were, that a failed or stopped run leaves no
-  earlier result and that a rerun gives the same results. It changes two inputs
-  of `Params` and puts them back, and never saves the workbook. A passing run
+  earlier result and that a rerun gives the same results. It changes one input
+  of `Params` and deletes one workbook name, puts both back, and never saves
+  the workbook. A passing run
   ends with `RESULT=PASS; suite=lifecycle; operation=PASS;
   completeness=COMPLETE; cases=7; assertions=30; failures=0; cleanup=PASS;
   recovery=NONE`. Its evidence is not yet part of `SaveExampleEvidence` and
