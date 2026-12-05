@@ -463,7 +463,7 @@
   },
   {
    "id": "params-asof-text",
-   "description": "A text for the reporting date does not produce figures: the run ends with an error on Checks",
+   "description": "A text for the reporting date is read as a missing date: the run stops and says so, naming Params, with no figure",
    "base": "illustrative-single-reverse-repo-bund",
    "steps": [
     {
@@ -473,12 +473,13 @@
     }
    ],
    "expect": {
-    "line": "",
+    "line": "STOPPED",
     "results_empty": true,
     "checks": [
      {
       "severity": "ERROR",
-      "contains": "Run stopped by error"
+      "contains": "Reporting date missing or not a date",
+      "sheet": "Params"
      }
     ]
    }

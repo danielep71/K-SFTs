@@ -54,7 +54,7 @@ PARAMETERS = Path("tests/derivations/prototype/demo-portfolio.json")
 DEFAULT_REPORT = Path("test-results/scenario-run.json")
 ERROR_CODES = {"#NUM!": 2036, "#VALUE!": 2015, "#REF!": 2023, "#DIV/0!": 2007, "#N/A": 2042}
 TOLERANCE = {"absolute": 1e-9, "relative": 1e-9}
-OPERATIONS = {"set", "set_name", "clear", "delete_sheet", "delete_name", "reload"}
+OPERATIONS = {"set", "set_name", "clear", "delete_sheet", "delete_name", "restore_names", "reload"}
 SEVERITIES = {"ERROR", "WARNING", "INFO"}
 CASE_ID = re.compile(r"^[A-Z]{2}-\d{2}$")
 SCENARIO_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -186,7 +186,7 @@ def check_step(scenario_id: str, step: Mapping[str, Any]) -> list[str]:
     op = step.get("op")
     if op not in OPERATIONS:
         return [f"{scenario_id}: unknown step {op!r}"]
-    needs = {"set": ("table", "column", "row", "value"), "set_name": ("name", "value"), "reload": (),
+    needs = {"set": ("table", "column", "row", "value"), "set_name": ("name", "value"), "reload": (), "restore_names": (),
              "clear": ("table", "first_column", "last_column", "first_row", "last_row"),
              "delete_sheet": ("sheet",), "delete_name": ("name",)}[op]
     return [f"{scenario_id}: step {op} lacks {key!r}" for key in needs if key not in step]
@@ -685,6 +685,10 @@ def main(argv: Sequence[str] | None = None,
 class ScenarioEngine(run_fixtures.LibreOfficeEngine):
     """One fresh document per scenario, damaged by the steps after the inputs are written."""
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.deleted: dict[str, tuple[str, Any, int]] = {}  # names a step deleted, for restore_names
+
     def run_functions(self, cases: Sequence[FunctionCase]) -> str:
         doc = self._lo.open_engine_document(self._desktop, self._root)
         try:
@@ -703,6 +707,7 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
     def run_scenario(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
                      steps: Sequence[Mapping[str, Any]]) -> ScenarioRun:
         doc = self._lo.open_engine_document(self._desktop, self._root)
+        self.deleted.clear()
         try:
             self.write_inputs(doc, inputs, mapping)
             self.apply_all(doc, steps, inputs, mapping)
@@ -723,6 +728,7 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
         fresh run, a new document given the steps of every phase up to it and run once."""
         runs: list[ScenarioRun] = []
         doc = self._lo.open_engine_document(self._desktop, self._root)
+        self.deleted.clear()
         try:
             self.write_inputs(doc, inputs, mapping)
             for phase in phases:
@@ -735,6 +741,7 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
             if not phase.matches_fresh:
                 continue
             doc = self._lo.open_engine_document(self._desktop, self._root)
+            self.deleted.clear()
             try:
                 self.write_inputs(doc, inputs, mapping)
                 for earlier in phases[:number]:
@@ -769,7 +776,13 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
         if op == "delete_sheet":
             doc.Sheets.removeByName(step["sheet"])
         elif op == "delete_name":
+            named = doc.NamedRanges.getByName(step["name"])
+            self.deleted[step["name"]] = (named.getContent(), named.getReferencePosition(), named.getType())
             doc.NamedRanges.removeByName(step["name"])
+        elif op == "restore_names":
+            for name, (content, position, kind) in self.deleted.items():
+                doc.NamedRanges.addNewByName(name, content, position, kind)
+            self.deleted.clear()
         elif op == "set_name":
             sheet, column, row = self.origin(doc, step["name"])
             self.put(self.unlocked(sheet).getCellByPosition(column, row), step["value"])
