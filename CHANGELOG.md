@@ -328,6 +328,15 @@ to v1.0.0.
   commits behind it, what was run in Excel and what only in LibreOffice, what
   is not validated, and the open findings, among them the Excel suite of
   #176 and #351. Documentation only.
+- The LibreOffice harness no longer raises error 13 for a text where a date
+  is expected (#351): LibreOffice reads `Not Text Like Pattern`, in
+  `CORE_Util.ToSerial`, as `(Not Text) Like Pattern` and fails, VBA reads
+  `Not (Text Like Pattern)` and returns "missing". The harness now writes the
+  parentheses in its in-memory copy, so a text in the reporting date stops the
+  run with "Reporting date missing or not a date." as it does in Excel; the
+  scenario of the reporting date and a seventh lifecycle say so, and the
+  lifecycle of a failed run now deletes the workbook name of the Checks table
+  instead. No VBA or template change.
 - `python tools/run_tests.py` runs the gates, the numerical fixtures and the
   scenarios from one command and reads their exit status the same way: 0 pass,
   1 a failure, 2 a suite that could not run (for example without
