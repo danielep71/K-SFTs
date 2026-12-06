@@ -76,7 +76,7 @@ Option Private Module
 ' COMMON LAYOUT
 '------------------------------------------------------------------------------
     'Every sheet has two narrow margin columns (A:B); rows 1:2 hold the
-    'title (K-SFTs in B1, the sheet title in B2). Every table starts in
+    'title (K-SFTs in C1, the sheet title in C2). Every table starts in
     'column C and is located through the workbook name of its first header
     'cell, with data from the next row (CORE_Util.TableHeaderRow,
     'TableFirstRow and, for the output tables, OutputFirstRow), so its rows
