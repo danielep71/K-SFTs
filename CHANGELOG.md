@@ -322,6 +322,18 @@ to v1.0.0.
   sheet did nothing there and a second run showed the first run's rows; the
   harness now unprotects the sheets, as Excel lets a macro do. No VBA or template
   change; not Excel evidence.
+- A lifecycle suite for Excel exists (#176): `TEST_Lifecycle.RunLifecycleTests`
+  in the development workbook runs a run from the default and from a manual
+  state, a validation, a clearing, a run that fails for want of the workbook
+  name of the Checks table and a run that stops on a regime other than CRR,
+  and a rerun, and checks that calculation
+  mode, events and screen updating are as they were, that a failed or stopped
+  run leaves no result of an earlier run, and that a rerun gives the same
+  total and rows. It is in the development manifest and checked statically by
+  `test_vba_lifecycle.py`. Run in Excel 16.0 (build 20527, 64-bit) on
+  2026-12-06 at `f07605f`: 7 cases, 30 assertions, 0 failures, state restored;
+  its evidence is not part of `check_excel_run.py`. No change to the production
+  modules or the template.
 - The v0.3.0 assurance index exists (#176): `docs/methodology/ASSURANCE.md`
   lists, for each issue of the milestone that assures something (#172, #248,
   #220, #173, #337, #174, #175, #176), what it assures, the pull requests and
@@ -344,6 +356,15 @@ to v1.0.0.
   suites. No VBA or template change.
 
 ### Fixed
+
+- The workflow *Keep milestones issue-only* runs on `pull_request` instead of
+  `pull_request_target`, which GitHub blocks by default on public repositories:
+  from 2026-12-04 every run of the pull request events ended in a startup
+  failure, while the daily scan kept removing milestones. A pull request from
+  a fork has a read-only token, so only the scan clears its milestone. The
+  gate `workflow-invariants` fixes the event, the fork guard and the
+  condition, and its tests break each of them. The workflow's own run on this
+  change is its first test.
 
 - Label reconciliation never deletes a label still in use (#277): before
   any change it checks every label planned for deletion against issues and
@@ -375,6 +396,12 @@ setup*, the SFT prototype with the robustness fixes of its audit (#131,
 #141).
 
 ### Added
+
+- `tools/Build-KSFT.cmd` builds an `.xlsm` from
+  `src/workbook/SFT_Template.xlsx` and imports the repository's VBA, the
+  worksheet and `ThisWorkbook` code included, in one step: Development by
+  default (`src/` and `tests/modules/`), or Production. It runs no test and
+  records no Excel run (`Record-KSFT-ExcelRun.cmd` does). Not run in Excel yet.
 
 - Three SFT visual references in editable SVG and high-resolution PNG:
   netting-set aggregation, EU CRR uses and exposure calculation formulas

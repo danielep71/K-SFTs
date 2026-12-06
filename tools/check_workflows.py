@@ -50,11 +50,14 @@ RUNNERS = (FIXTURE_RUNNER, SCENARIO_RUNNER)
 MILESTONES_FILE = "pr-milestones.yml"
 MILESTONES_EVENTS: dict[str, Any] = {
     "push": {"branches": ["main"], "paths": [".github/workflows/pr-milestones.yml"]},
-    "pull_request_target": {"types": ["opened", "reopened", "edited", "milestoned"]},
+    "pull_request": {"types": ["opened", "reopened", "edited", "milestoned"]},
     "schedule": [{"cron": "17 3 * * *"}],
     "workflow_dispatch": None,
 }
-MILESTONES_IF = ("github.event_name == 'pull_request_target' || "
+# pull_request, not pull_request_target (blocked by default on public repositories). A fork's
+# pull request has a read-only token, so only a pull request of this repository is handled.
+MILESTONES_IF = ("(github.event_name == 'pull_request' && "
+                 "github.event.pull_request.head.repo.full_name == github.repository) || "
                  "github.event_name == 'schedule' || " + DEFAULT_BRANCH_REF)
 SCRIPT = re.compile(r"<<'PY'\n(.*)\nPY\s*$", re.S)
 
