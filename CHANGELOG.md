@@ -77,20 +77,31 @@ to v1.0.0.
   checks a text for every sheet. Checked with the static gates, the fixtures,
   the scenarios and the LibreOffice regression; the click of each button is
   not yet run in Excel (#340).
+- A click on a button now looks like a press (#340): the shape moves 2 pixels
+  down and to the right and changes colour (lighter for the dark Run SFT and
+  Validate inputs, darker for the light Clear outputs and Help) for about a
+  tenth of a second, then goes back, before the operation starts, so a long
+  run never leaves a button pressed. `PressFeedback` is the first statement of
+  `RunSFT`, `ValidateInputs`, `ClearOutputs` and `ShowSheetHelp`; it finds the
+  shape through `Application.Caller`, does nothing in silent mode or when the
+  macro was not started by a shape (Alt+F8, a test) and never stops the
+  operation if it fails. Not yet run in Excel (#340).
 - A button suite for Excel exists (#340): `TEST_Buttons.RunButtonTests` checks
   that every sheet has its Help button at the fixed place with `ShowSheetHelp`
   assigned, that NettingSets, Transactions and Results each hold their group
-  of three commands with their macros, and clicks them the way Excel does (the
-  macro assigned to the shape is run by name, in this workbook, with its sheet
-  active, in silent mode):
-  Run SFT fills Results, Validate inputs empties Results and lists the
+  of three commands with their macros, and clicks them (the macro assigned to
+  the shape is run by name, in this workbook, with its sheet active, in silent
+  mode): Run SFT fills Results, Validate inputs empties Results and lists the
   findings on Checks, Clear outputs empties Results, and Help raises nothing
-  on the 18 sheets. The calculation mode, events, screen updating and the
-  active sheet are put back; the suite never saves the workbook. A passing
-  run ends with `RESULT=PASS; suite=buttons; cases=6; assertions=11`.
+  on the 18 sheets. It also presses Help and the three commands of Results and
+  checks that each moves 2 pixels down and to the right, changes colour and
+  goes back when released. The calculation mode, events, screen updating and
+  the active sheet are put back; the suite never saves the workbook. A
+  passing run ends with
+  `RESULT=PASS; suite=buttons; cases=7; assertions=14`.
   `tools/test_vba_buttons.py` checks its counts, its order, its cleanup and
   that the sheets, shapes and macros it names are those the template builder
-  writes. The mouse and the look of a shape are not simulated. Run in Excel on
+  writes. The mouse is not simulated. The first six cases ran in Excel on
   2026-12-06: PASS (6 cases, 11 assertions, 0 failures). A shape bound to
   another workbook fails the suite instead of being clicked as this
   workbook's macro (#340).

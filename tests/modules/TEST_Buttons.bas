@@ -26,7 +26,7 @@ Option Private Module
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   Runs six cases in a fixed order between TEST_Harness.BeginRun and
+'   Runs seven cases in a fixed order between TEST_Harness.BeginRun and
 '   TEST_Harness.EndRun, on the inputs of the workbook it is run in:
 '     - help-on-every-sheet: btn_Help exists on all 18 sheets, runs
 '       ShowSheetHelp and is at the same place
@@ -36,6 +36,8 @@ Option Private Module
 '       the click of the shape, made as Excel makes it (Application.Run of
 '       the shape's OnAction, the sheet active), does what the button says
 '     - click-help-button: the click of Help on every sheet raises nothing
+'     - press-feedback: a pressed button moves 2 pixels down and to the right
+'       and changes colour, and goes back to its place and colour when released
 '   A click is made in silent mode, so no message box opens. The mouse itself,
 '   the look of a shape and the protection of the sheet are not simulated.
 '
@@ -81,8 +83,8 @@ Option Private Module
 '------------------------------------------------------------------------------
     'A complete run starts every case and evaluates every assertion once
     Private Const SUITE_NAME                As String = "buttons"           'Suite name written to the log
-    Private Const EXPECTED_CASES            As Long = 6                     'Cases a complete run starts
-    Private Const EXPECTED_ASSERTIONS       As Long = 11                    'Assertions a complete run evaluates
+    Private Const EXPECTED_CASES            As Long = 7                     'Cases a complete run starts
+    Private Const EXPECTED_ASSERTIONS       As Long = 14                    'Assertions a complete run evaluates
 
     'The sheets of the template, in tab order, and the three that carry commands
     Private Const HELP_SHEETS               As String = "Home,Params,NettingSets,Transactions,Dashboard," & _
@@ -96,6 +98,10 @@ Option Private Module
     Private Const GROUP_NAME                As String = "btn_Group"         'Group of the commands of a sheet
     Private Const COMMAND_BUTTONS           As String = "btn_RunSFT,btn_ValidateInputs,btn_ClearOutputs"
     Private Const COMMAND_MACROS            As String = "RunSFT,ValidateInputs,ClearOutputs"
+
+    'The press of a button: how far it moves and how far it may differ from that
+    Private Const PRESS_OFFSET_POINTS       As Double = 1.5                 'Distance of a pressed shape, in points
+    Private Const PRESS_TOLERANCE_POINTS    As Double = 0.05                'Distance counted as the same distance
 
     'The fixed place of Help from the top left corner of the sheet, in points
     '(1,256 px and 33 px at 96 dpi), and the distance that still counts as the place
@@ -136,7 +142,7 @@ Public Sub RunButtonTests()
 ' PURPOSE
 '   Run the button suite. A passing run ends with
 '   RESULT=PASS; suite=buttons; operation=PASS; completeness=COMPLETE;
-'   cases=6; assertions=11; failures=0; cleanup=PASS; recovery=NONE.
+'   cases=7; assertions=14; failures=0; cleanup=PASS; recovery=NONE.
 '
 ' WHY THIS EXISTS
 '   It is the documented test entry point of the suite.
@@ -207,7 +213,7 @@ Private Sub RunSuite()
 '
 ' BEHAVIOR
 '   1. Captures Calculation, EnableEvents, ScreenUpdating and the active sheet.
-'   2. Starts the run and runs the six cases.
+'   2. Starts the run and runs the seven cases.
 '   3. Puts silent mode, the application state and the active sheet back, and
 '      ends the run.
 '
@@ -257,6 +263,7 @@ Private Sub RunSuite()
         CaseClickValidateButton
         CaseClickClearButton
         CaseClickHelpButton
+        CasePressFeedback
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -889,6 +896,124 @@ CaseFailed:
 
 End Sub
 
+Private Sub CasePressFeedback()
+
+'
+'------------------------------------------------------------------------------
+'                     CHECK THE PRESS OF THE BUTTONS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   A pressed button moves 2 pixels down and to the right and changes colour,
+'   and goes back to its place and colour when it is released. 3 assertions.
+'
+' WHY THIS EXISTS
+'   The press is what shows the user that a click was taken; it is drawn by
+'   changing the shape, which only Excel can show.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Presses Help and the three commands of Results one after the other with
+'   M_Main.PressShape, compares each with its place and colour before the
+'   press, releases it with M_Main.ReleaseShape and compares it again. The
+'   lists name the shapes that failed; an empty list passes.
+'
+' ERROR POLICY
+'   An unexpected error is recorded as an error of the case, then a pressed
+'   shape, silent mode, the application state and the active sheet are put
+'   back.
+'
+' DEPENDENCIES
+'   M_Main.PressShape and ReleaseShape; FindSheet, RequireButton;
+'   TEST_Harness.
+'
+' NOTES
+'   The click itself is not simulated here: M_Main.PressFeedback does nothing
+'   unless the macro was started by a shape, which Application.Run is not.
+'   Only the look of a press is checked, not its timing.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "TEST_Buttons.CasePressFeedback"
+
+    Dim Sheet           As Object   'Results
+    Dim ButtonName      As Variant  'Each shape name
+    Dim GroupOf         As String   'Group of the shape, empty for Help
+    Dim Button          As Object   'The shape
+    Dim StartLeft       As Double   'Left before the press
+    Dim StartTop        As Double   'Top before the press
+    Dim StartFill       As Long     'Fill colour before the press
+    Dim NotMoved        As String   'Shapes that did not move by the offset
+    Dim NotColoured     As String   'Shapes whose colour did not change
+    Dim NotRestored     As String   'Shapes that did not go back
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Record an unexpected error as an error of the case
+        On Error GoTo CaseFailed
+
+'------------------------------------------------------------------------------
+' RUN CASE
+'------------------------------------------------------------------------------
+    'Start the case
+        TEST_Harness.BeginCase "press-feedback"
+        Set Sheet = FindSheet("Results")
+    'Press, look at and release each shape
+        For Each ButtonName In VBA.Split(HELP_BUTTON & "," & COMMAND_BUTTONS, ",")
+            GroupOf = vbNullString
+            If VBA.StrComp(VBA.CStr(ButtonName), HELP_BUTTON, vbBinaryCompare) <> 0 Then GroupOf = GROUP_NAME
+            Set Button = RequireButton(Sheet, VBA.CStr(ButtonName), GroupOf, PROC_NAME)
+            StartLeft = Button.Left
+            StartTop = Button.Top
+            StartFill = Button.Fill.ForeColor.RGB
+            M_Main.PressShape Button
+            If VBA.Abs(Button.Left - StartLeft - PRESS_OFFSET_POINTS) > PRESS_TOLERANCE_POINTS Or _
+                VBA.Abs(Button.Top - StartTop - PRESS_OFFSET_POINTS) > PRESS_TOLERANCE_POINTS Then
+                NotMoved = NotMoved & ButtonName & " (" & Button.Left - StartLeft & ", " & Button.Top - StartTop & "); "
+            End If
+            If Button.Fill.ForeColor.RGB = StartFill Then NotColoured = NotColoured & ButtonName & "; "
+            M_Main.ReleaseShape
+            If VBA.Abs(Button.Left - StartLeft) > PRESS_TOLERANCE_POINTS Or _
+                VBA.Abs(Button.Top - StartTop) > PRESS_TOLERANCE_POINTS Or _
+                Button.Fill.ForeColor.RGB <> StartFill Then
+                NotRestored = NotRestored & ButtonName & "; "
+            End If
+        Next ButtonName
+    'Each shape moved down and to the right by the offset
+        TEST_Harness.AssertEqualText "press-moves-down-right", vbNullString, NotMoved
+    'Each shape changed colour
+        TEST_Harness.AssertEqualText "press-changes-colour", vbNullString, NotColoured
+    'Each shape went back to its place and colour
+        TEST_Harness.AssertEqualText "release-restores-shape", vbNullString, NotRestored
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+CaseFailed:
+    'Record the unexpected error first, while the error is still the live one
+        TEST_Harness.RecordCaseError
+    'Put the shape, silent mode, the application state and the sheet back, ignoring a failure
+        On Error Resume Next
+        RestoreWorkbook
+
+End Sub
+
 '
 '------------------------------------------------------------------------------
 '
@@ -941,7 +1066,8 @@ Private Sub RestoreWorkbook()
 '------------------------------------------------------------------------------
 ' RESTORE
 '------------------------------------------------------------------------------
-    'Messages go to message boxes again
+    'A shape left pressed goes back; messages go to message boxes again
+        M_Main.ReleaseShape
         M_Main.gSilent = False
     'Set the three settings
         Application.Calculation = mStartCalculation

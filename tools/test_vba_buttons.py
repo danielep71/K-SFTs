@@ -149,6 +149,60 @@ class ButtonSuiteTest(unittest.TestCase):
             assert match is not None
             self.assertAlmostEqual(float(match.group(1)), pixels * 0.75, places=2, msg=name)
 
+    def test_every_button_macro_shows_the_press_before_its_operation(self) -> None:
+        main = procedures(source(MAIN))
+        for name, operation in (
+            ("RunSFT", "ExecuteOperation OP_RUN"),
+            ("ValidateInputs", "ExecuteOperation OP_VALIDATE"),
+            ("ClearOutputs", "ExecuteOperation OP_CLEAR"),
+            ("ShowSheetHelp", "Notify "),
+        ):
+            code = [
+                line.strip() for line in main[name].splitlines() if not line.strip().startswith("'")
+            ]
+            self.assertIn("PressFeedback", code, name)
+            self.assertLess(
+                code.index("PressFeedback"),
+                next(i for i, c in enumerate(code) if c.startswith(operation)),
+                name,
+            )
+
+    def test_the_press_is_two_pixels_and_is_skipped_in_silent_mode(self) -> None:
+        main_text = source(MAIN)
+        main = procedures(main_text)
+        offset = re.search(r"Const PRESS_OFFSET_POINTS\s+As Double\s*=\s*([\d.]+)", main_text)
+        assert offset is not None
+        self.assertAlmostEqual(float(offset.group(1)), 2 * 0.75)  # 2 px at 96 dpi
+        self.assertEqual(
+            float(offset.group(1)),
+            float(
+                re.search(r"Const PRESS_OFFSET_POINTS\s+As Double\s*=\s*([\d.]+)", self.text).group(
+                    1
+                )
+            ),
+        )
+        feedback = main["PressFeedback"]
+        self.assertIn("If Not gSilent Then", feedback)
+        self.assertIn(
+            "On Error GoTo FeedbackFailed", feedback
+        )  # the feedback never stops an operation
+        self.assertLess(
+            feedback.index("ReleaseShape"), feedback.index("FeedbackFailed:")
+        )  # normal path releases
+        self.assertIn(
+            "ReleaseShape", feedback.split("FeedbackFailed:", 1)[1]
+        )  # the failure path releases too
+        self.assertIn("Application.Caller", main["ClickedShape"])
+
+    def test_the_press_case_looks_at_help_and_the_three_commands(self) -> None:
+        body = self.cases["CasePressFeedback"]
+        self.assertIn("        M_Main.PressShape Button", body)
+        self.assertLess(
+            body.index("            M_Main.PressShape Button"),
+            body.index("            M_Main.ReleaseShape"),
+        )
+        self.assertIn('HELP_BUTTON & "," & COMMAND_BUTTONS', body)
+
     def test_the_clicked_buttons_are_on_the_sheets_the_template_gives_them(self) -> None:
         for case, sheet, button in (
             ("CaseClickRunButton", "Results", "btn_RunSFT"),
