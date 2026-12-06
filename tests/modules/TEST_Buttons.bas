@@ -1124,7 +1124,7 @@ Private Function BoundHere( _
 '------------------------------------------------------------------------------
     Dim Action          As String   'Macro assigned to the shape
     Dim Position        As Long     'Position of the "!" in front of the macro name
-    Dim Target          As String   'What stands in front of the "!", without quotes
+    Dim Target          As String   'What stands in front of the "!", without the quotes around it
 
 '------------------------------------------------------------------------------
 ' COMPARE
@@ -1136,7 +1136,14 @@ Private Function BoundHere( _
             BoundHere = True
         Else
             'A qualified one is this workbook's when it is "[0]" or this workbook's name
-                Target = VBA.Replace(VBA.Left$(Action, Position - 1), "'", vbNullString, 1, -1, vbBinaryCompare)
+                Target = VBA.Left$(Action, Position - 1)
+                If VBA.Len(Target) >= 2 Then
+                    If VBA.Left$(Target, 1) = "'" And VBA.Right$(Target, 1) = "'" Then
+                        'Only the quotes around the name come off; a doubled apostrophe inside it is one
+                        Target = VBA.Replace(VBA.Mid$(Target, 2, VBA.Len(Target) - 2), "''", "'", _
+                            1, -1, vbBinaryCompare)
+                    End If
+                End If
                 BoundHere = (Target = "[0]") Or (VBA.StrComp(Target, ThisWorkbook.Name, vbTextCompare) = 0)
         End If
 
