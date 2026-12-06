@@ -4,12 +4,15 @@ name: Keep milestones issue-only
 # removes a milestone set on a pull request: on each pull request event, and on
 # a daily scan of every pull request. It never checks out or runs a pull
 # request's contents; its only write permission is pull-requests: write.
+# It runs on pull_request, not pull_request_target, which GitHub blocks by
+# default on public repositories. A pull request from a fork gets a read-only
+# token, so only the scan clears the milestone of one.
 
 on:
   push:
     branches: [main]
     paths: [.github/workflows/pr-milestones.yml]
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, edited, milestoned]
   schedule:
     - cron: "17 3 * * *"
@@ -22,7 +25,7 @@ permissions: {}
 # each other while waiting.
 concurrency:
   group: >-
-    pr-milestones-${{ github.event_name == 'pull_request_target'
+    pr-milestones-${{ github.event_name == 'pull_request'
     && format('pr-{0}', github.event.pull_request.number) || 'scan' }}
   cancel-in-progress: false
 
@@ -32,7 +35,8 @@ jobs:
     # A push or a manual run may select any branch; only the default branch's
     # reviewed copy runs, so a dispatch elsewhere cannot write to pull requests.
     if: >-
-      github.event_name == 'pull_request_target' ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository) ||
       github.event_name == 'schedule' ||
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
