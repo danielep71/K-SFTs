@@ -61,13 +61,25 @@ to v1.0.0.
 
 ### Changed
 
+- The template has 18 sheets in a new tab order: Home, Params, NettingSets,
+  Transactions, Dashboard, Results, Positions, LegCalc, Checks,
+  BankNettingSets, Reconciliation, BankTransactions,
+  TransactionReconciliation, ReconSummary, TestCatalogue, FormulaTest,
+  Basel_vs_CRR and README. The seven new sheets are placeholders that hold
+  only their title and a note; #365 to #367 build them. On every sheet the
+  texts of the title bands moved from B1 and B2 to C1 and C2, without
+  indent. Sheets are still looked up by name, so a macro or formula is not
+  affected. Checked with the static gates, the fixtures, the scenarios and
+  the LibreOffice regression; not yet run in Excel (#340).
 - Traffic collection uses a repository-scoped GitHub App installation token
   instead of a personal token. Configure `TRAFFIC_APP_CLIENT_ID` and
   `TRAFFIC_APP_PRIVATE_KEY` in `analytics` before integration; retire the old
   personal token only after a successful collection. Tests enforce that the
   key and installation token stay in their respective steps (#272).
-- The active release branch is `release/0.3.0`, created from the `v0.2.0`
-  commit; task branches start from it, and Dependabot targets it (#228).
+- The active release branch is `release/1.0.0`, created from `main` on
+  2026-12-06 for the milestone v1.0.0; task branches start from it, and
+  Dependabot targets it. It follows `release/0.3.0`, which was created from the
+  `v0.2.0` commit and kept after its milestone closed without a release (#228).
   The closed `release/0.1.0` and `release/0.2.0` are deleted; `main` keeps
   their content (#232).
 - The README header follows my other engine's: a *Release 0.2.0* badge

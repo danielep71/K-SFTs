@@ -44,6 +44,15 @@ wb.set_properties({"title": "", "author": "", "company": "", "comments": ""})
 wb.formats[0].set_font_name(FONT)
 wb.formats[0].set_font_size(10)
 
+# Tab order: the entry sheet first, the inputs, the outputs, the bank
+# comparison, the tests and the documentation last. The sheets marked
+# PLACEHOLDER hold only their title and a note; the v1.0.0 issue named there
+# builds them. Every sheet is created here, in order, and filled below.
+TAB_ORDER = ["Home", "Params", "NettingSets", "Transactions", "Dashboard", "Results", "Positions", "LegCalc",
+             "Checks", "BankNettingSets", "Reconciliation", "BankTransactions", "TransactionReconciliation",
+             "ReconSummary", "TestCatalogue", "FormulaTest", "Basel_vs_CRR", "README"]
+SHEETS = {sheet_name: wb.add_worksheet(sheet_name) for sheet_name in TAB_ORDER}
+
 _cache: dict[tuple[tuple[str, Any], ...], Any] = {}
 
 
@@ -61,9 +70,9 @@ def fmt(**kw: Any) -> Any:
 
 
 F: dict[str, Any] = {
-    "brand": fmt(font_size=14, font_color=GOLD, bg_color="#000000", align="left", indent=1),
+    "brand": fmt(font_size=14, font_color=GOLD, bg_color="#000000", align="left"),
     "band1": fmt(bg_color="#000000"),
-    "title": fmt(font_size=18, bold=True, font_color="#FFFFFF", bg_color=BAND, align="left", indent=1),
+    "title": fmt(font_size=18, bold=True, font_color="#FFFFFF", bg_color=BAND, align="left"),
     "band2": fmt(bg_color=BAND),
     "note": fmt(font_size=10, italic=True, font_color="#595959"),
     "note_wrap": fmt(font_size=9, font_color="#595959", text_wrap=True),
@@ -136,7 +145,7 @@ F: dict[str, Any] = {
 
 
 def banner(ws: Any, title: str, last_col: int) -> None:
-    """Brand and title bands over B:last_col; one spare column, the rest hidden."""
+    """Brand and title bands over B:last_col, their texts in C1 and C2; one spare column, the rest hidden."""
     ws.hide_gridlines(2)
     ws.set_column(last_col + 2, 16383, None, None, {"hidden": True})
     ws.set_column(0, 0, 4)
@@ -146,8 +155,8 @@ def banner(ws: Any, title: str, last_col: int) -> None:
     for c in range(1, last_col + 1):
         ws.write_blank(0, c, None, F["band1"])
         ws.write_blank(1, c, None, F["band2"])
-    ws.write(0, 1, "K-SFTs", F["brand"])
-    ws.write(1, 1, title, F["title"])
+    ws.write(0, 2, "K-SFTs", F["brand"])
+    ws.write(1, 2, title, F["title"])
 
 
 def name(nm: str, ws_title: str, row: int, col: int, absolute: bool = True) -> None:
@@ -202,7 +211,7 @@ def ccy3(cell: str) -> dict[str, Any]:
 # ----------------------------------------------------------------------------
 # README
 # ----------------------------------------------------------------------------
-readme = wb.add_worksheet("README")
+readme = SHEETS["README"]
 readme.set_tab_color(TAB_DOC)
 banner(readme, "ReadMe", 5)
 readme.set_column(2, 2, 55.43)
@@ -301,6 +310,9 @@ README = [
     ("TestCatalogue", "Regression - expected values from tests/derivations/sft_reference.py against Results"),
     ("FormulaTest", "Unit tests of the SFT_* worksheet functions"),
     ("Basel_vs_CRR", "Documentation - Basel CRE22 / CRE20 vs EU CRR and workbook treatment"),
+    ("Placeholders", "Home, Dashboard, BankNettingSets, Reconciliation, BankTransactions, "
+     "TransactionReconciliation and ReconSummary are empty for now: they are built under the v1.0.0 issues "
+     "#365-#367 and hold only their title."),
     ("Worksheet functions (usable in any cell)", None),
     ("SFT_HoldingPeriod(MinimumBD, [LargeOrIlliquid], [Disputes], [OverrideBD], [LargeBD])", "Holding period T_M"),
     ("SFT_ScaledHaircut(H10, HoldingBD, [RemarginBD], [BaseBD])", "Haircut for T_M and N_R"),
@@ -450,7 +462,7 @@ PARAM_RULES: dict[str, tuple[str, str, dict[str, Any], tuple[str, str]]] = {
                      "Regulatory value 8% (RBC20.1; CRR Art. 92(1)(c); not registered, illustrative).", SHARE,
                      ("Invalid capital ratio", "Enter a percentage from 0% to 100%. Regulatory value: 8%.")),
 }
-prm = wb.add_worksheet("Params")
+prm = SHEETS["Params"]
 prm.set_tab_color(TAB_IN)
 banner(prm, "Parameters", 9)
 prm.set_paper(9)
@@ -600,7 +612,7 @@ NS_COLS = [
     ("Regime override (blank = Params)", 11, "in_ctr", "regime"),
 ]
 NS_ROWS = 200
-ns = wb.add_worksheet("NettingSets")
+ns = SHEETS["NettingSets"]
 ns.set_tab_color(TAB_IN)
 banner(ns, "Netting sets", 2 + len(NS_COLS) - 1)
 ns.set_paper(9)
@@ -706,7 +718,7 @@ TX_COLS = [
     ("Comment", 44, "in_txt", "comment"),
 ]
 TX_ROWS = 5000
-tx = wb.add_worksheet("Transactions")
+tx = SHEETS["Transactions"]
 tx.set_tab_color(TAB_IN)
 banner(tx, "Transactions", 2 + len(TX_COLS) - 1)
 tx.write(2, 2, "One row per leg: LENT = given by the bank (E), RECEIVED = received (C).", F["note"])
@@ -789,7 +801,7 @@ buttons(tx, 2, 9)
 
 def output_sheet(title: str, tab_title: str, header_row: int, columns: Sequence[tuple[str, float]], note: str | None,
                  header_name: str, freeze_col: int = 4, run_buttons: bool = False) -> Any:
-    ws = wb.add_worksheet(tab_title)
+    ws = SHEETS[tab_title]
     ws.set_tab_color(TAB_OUT)
     banner(ws, title, 2 + len(columns) - 1)
     if note:
@@ -876,7 +888,7 @@ MEASURES: dict[str, tuple[str, str, float | None]] = {  # measure: (Results head
     "Risk weight key": ("Risk weight key", "rw_key", None),
 }
 assert all(header in [h for h, _ in RS_COLS] for header, _, _ in MEASURES.values())
-tc = wb.add_worksheet("TestCatalogue")
+tc = SHEETS["TestCatalogue"]
 tc.set_tab_color(TAB_TEST)
 banner(tc, "Test catalogue", 10)
 for c, w in enumerate([12, 20.57, 8, 18.71, 23.57, 18, 12.57, 14.86, 64.86]):
@@ -942,7 +954,7 @@ tc.freeze_panes(6, 4)
 # ----------------------------------------------------------------------------
 # FORMULA TEST
 # ----------------------------------------------------------------------------
-ft = wb.add_worksheet("FormulaTest")
+ft = SHEETS["FormulaTest"]
 ft.set_tab_color(TAB_TEST)
 banner(ft, "Formula tests", 7)
 for c, w in enumerate([10, 60, 20, 20, 15, 72.29]):
@@ -1013,7 +1025,7 @@ ft.freeze_panes(6, 0)
 # ----------------------------------------------------------------------------
 # BASEL VS CRR
 # ----------------------------------------------------------------------------
-bc = wb.add_worksheet("Basel_vs_CRR")
+bc = SHEETS["Basel_vs_CRR"]
 bc.set_tab_color(TAB_DOC)
 banner(bc, "Basel vs CRR", 7)
 BVC_WIDTHS = [22, 46, 46, 30, 46, 26]
@@ -1092,13 +1104,47 @@ for row in BVC:
     r += 1
 bc.freeze_panes(5, 0)
 
+# ----------------------------------------------------------------------------
+# PLACEHOLDERS
+# ----------------------------------------------------------------------------
+# Sheets of the v1.0.0 plan (#365-#367) that hold only their title and a note
+# for now, so that the tab order is final. No macro reads or writes them.
+PLACEHOLDERS = [
+    ("Home", "Home", TAB_DOC, "#367", "Start page: what the workbook calculates, the steps of a run and a link to "
+     "every sheet."),
+    ("Dashboard", "Dashboard", TAB_OUT, "#367", "One-page summary of the last run."),
+    ("BankNettingSets", "Bank netting-set results", TAB_IN, "#365", "The bank's own figures per netting set, "
+     "to compare with Results."),
+    ("Reconciliation", "Reconciliation", TAB_OUT, "#365", "Netting sets of the bank file against Results, with "
+     "the difference and its class."),
+    ("BankTransactions", "Bank transaction results", TAB_IN, "#365", "The bank's own figures per transaction."),
+    ("TransactionReconciliation", "Transaction reconciliation", TAB_OUT, "#365", "Transactions of the bank "
+     "file against LegCalc."),
+    ("ReconSummary", "Reconciliation summary", TAB_OUT, "#365", "Counts and totals by result class, following "
+     "the filters of the reconciliation sheets."),
+]
+for tab, title, colour, issue, purpose in PLACEHOLDERS:
+    ph_ws = SHEETS[tab]
+    ph_ws.set_tab_color(colour)
+    banner(ph_ws, title, 5)
+    ph_ws.set_column(2, 2, 55)
+    ph_ws.set_column(3, 3, 60)
+    ph_ws.set_row(2, 30)
+    ph_ws.write(2, 2, f"Placeholder: empty until it is built under {issue} (milestone v1.0.0). {purpose}",
+                F["note"])
+
 # Code names, sh + noun (docs/VBA_HOUSE_STYLE.md). Without them Excel assigns
 # defaults when the VBA project is first opened, which the import script
 # reports as a changed sheet structure.
-CODE_NAMES = {"README": "shReadme", "Params": "shParams", "NettingSets": "shNettingSets",
-              "Transactions": "shTransactions", "Results": "shResults", "Positions": "shPositions",
-              "LegCalc": "shLegCalc", "Checks": "shChecks", "TestCatalogue": "shTestCatalogue",
-              "FormulaTest": "shFormulaTest", "Basel_vs_CRR": "shBaselVsCRR"}
+CODE_NAMES = {"Home": "shHome", "Params": "shParams", "NettingSets": "shNettingSets",
+              "Transactions": "shTransactions", "Dashboard": "shDashboard", "Results": "shResults",
+              "Positions": "shPositions", "LegCalc": "shLegCalc", "Checks": "shChecks",
+              "BankNettingSets": "shBankNettingSets", "Reconciliation": "shReconciliation",
+              "BankTransactions": "shBankTransactions",
+              "TransactionReconciliation": "shTransactionReconciliation", "ReconSummary": "shReconSummary",
+              "TestCatalogue": "shTestCatalogue", "FormulaTest": "shFormulaTest", "Basel_vs_CRR": "shBaselVsCRR",
+              "README": "shReadme"}
+assert list(CODE_NAMES) == TAB_ORDER
 wb.set_vba_name("ThisWorkbook")
 for sheet in wb.worksheets():
     sheet.set_vba_name(CODE_NAMES[sheet.get_name()])
