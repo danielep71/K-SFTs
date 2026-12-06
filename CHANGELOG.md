@@ -77,6 +77,20 @@ to v1.0.0.
   checks a text for every sheet. Checked with the static gates, the fixtures,
   the scenarios and the LibreOffice regression; the click of each button is
   not yet run in Excel (#340).
+- A button suite for Excel exists (#340): `TEST_Buttons.RunButtonTests` checks
+  that every sheet has its Help button at the fixed place with `ShowSheetHelp`
+  assigned, that NettingSets, Transactions and Results each hold their group
+  of three commands with their macros, and clicks them the way Excel does (the
+  macro assigned to the shape is run with its sheet active, in silent mode):
+  Run SFT fills Results, Validate inputs empties Results and lists the
+  findings on Checks, Clear outputs empties Results, and Help raises nothing
+  on the 18 sheets. The calculation mode, events, screen updating and the
+  active sheet are put back; the suite never saves the workbook. A passing
+  run ends with `RESULT=PASS; suite=buttons; cases=6; assertions=11`.
+  `tools/test_vba_buttons.py` checks its counts, its order, its cleanup and
+  that the sheets, shapes and macros it names are those the template builder
+  writes. The mouse and the look of a shape are not simulated; not yet run in
+  Excel (#340).
 - The template has 18 sheets in a new tab order: Home, Params, NettingSets,
   Transactions, Dashboard, Results, Positions, LegCalc, Checks,
   BankNettingSets, Reconciliation, BankTransactions,
