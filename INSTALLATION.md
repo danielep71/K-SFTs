@@ -296,7 +296,7 @@ more entry points show the failure paths and are expected to fail:
   sheet has its **Help** button at the fixed place with `ShowSheetHelp`
   assigned, NettingSets, Transactions and Results each hold their three
   commands with their macros, and a click of each does what it says. A click
-  is simulated by running the macro assigned to the shape with its sheet
+  is simulated by running the macro assigned to the shape, by name, with its sheet
   active, in silent mode, so no message box opens; the mouse and the look of
   a shape are not simulated. Run SFT fills Results, Validate inputs empties
   Results and lists the findings on Checks, Clear outputs empties Results and

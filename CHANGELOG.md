@@ -81,7 +81,8 @@ to v1.0.0.
   that every sheet has its Help button at the fixed place with `ShowSheetHelp`
   assigned, that NettingSets, Transactions and Results each hold their group
   of three commands with their macros, and clicks them the way Excel does (the
-  macro assigned to the shape is run with its sheet active, in silent mode):
+  macro assigned to the shape is run by name, in this workbook, with its sheet
+  active, in silent mode):
   Run SFT fills Results, Validate inputs empties Results and lists the
   findings on Checks, Clear outputs empties Results, and Help raises nothing
   on the 18 sheets. The calculation mode, events, screen updating and the
