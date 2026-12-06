@@ -277,6 +277,19 @@ more entry points show the failure paths and are expected to fail:
 | `TEST_Examples.RunExampleTestsWithInjectedFailure` | `RESULT=FAIL`, `operation=FAIL`, `completeness=COMPLETE`, `failures=1`, then *Suite examples did not pass* |
 | `TEST_Examples.RunExampleTestsWithSkippedCase` | `RESULT=FAIL`, `operation=PASS`, `completeness=INCOMPLETE`, `cases=8`, `assertions=16`, `failures=1`, then *Suite examples did not pass* |
 
+- **Lifecycle suite.** In the same development workbook,
+  `TEST_Lifecycle.RunLifecycleTests` runs the operations of the workbook
+  (a run from the default and from a manual state, a validation, a clearing, a
+  run that fails because the workbook name of the Checks table is missing and
+  a run that stops on a regime other than CRR, and a rerun) and checks that calculation mode, events
+  and screen updating are as they were, that a failed or stopped run leaves no
+  earlier result and that a rerun gives the same results. It changes one input
+  of `Params` and deletes one workbook name, puts both back, and never saves
+  the workbook. A passing run
+  ends with `RESULT=PASS; suite=lifecycle; operation=PASS;
+  completeness=COMPLETE; cases=7; assertions=30; failures=0; cleanup=PASS;
+  recovery=NONE`. Its evidence is not yet part of `SaveExampleEvidence` and
+  `check_excel_run.py`: copy the last lines into the issue or pull request.
 - **Complete log.** The Immediate window keeps only its last 200 lines. To
   keep the whole run, type
   `TEST_Harness.SaveLog "<folder>\examples.log"` after it, with a folder

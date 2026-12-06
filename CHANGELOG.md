@@ -322,6 +322,18 @@ to v1.0.0.
   sheet did nothing there and a second run showed the first run's rows; the
   harness now unprotects the sheets, as Excel lets a macro do. No VBA or template
   change; not Excel evidence.
+- A lifecycle suite for Excel exists (#176): `TEST_Lifecycle.RunLifecycleTests`
+  in the development workbook runs a run from the default and from a manual
+  state, a validation, a clearing, a run that fails for want of the workbook
+  name of the Checks table and a run that stops on a regime other than CRR,
+  and a rerun, and checks that calculation
+  mode, events and screen updating are as they were, that a failed or stopped
+  run leaves no result of an earlier run, and that a rerun gives the same
+  total and rows. It is in the development manifest and checked statically by
+  `test_vba_lifecycle.py`. Run in Excel 16.0 (build 20527, 64-bit) on
+  2026-12-06 at `f07605f`: 7 cases, 30 assertions, 0 failures, state restored;
+  its evidence is not part of `check_excel_run.py`. No change to the production
+  modules or the template.
 - The v0.3.0 assurance index exists (#176): `docs/methodology/ASSURANCE.md`
   lists, for each issue of the milestone that assures something (#172, #248,
   #220, #173, #337, #174, #175, #176), what it assures, the pull requests and
