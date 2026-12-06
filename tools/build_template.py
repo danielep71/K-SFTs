@@ -6,7 +6,7 @@ src/core/CORE_Config.bas describes: every table in column C, located through
 the workbook name of its first header cell; every parameter read through the
 workbook name equal to its code. The template holds no VBA: save it as .xlsm
 and import the modules of src/ (see INSTALLATION.md). The sheet buttons call
-RunSFT, ValidateInputs and ClearOutputs by name.
+RunSFT, ValidateInputs and ClearOutputs by name, and Help calls ShowSheetHelp.
 
 Usage: python tools/build_template.py
 """
@@ -15,6 +15,9 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import posixpath
+import re
+import zipfile
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -144,6 +147,10 @@ F: dict[str, Any] = {
 }
 
 
+TITLES: dict[str, str] = {}  # sheet name: the title of C2, which the shapes of the title row must clear
+BAND_LAST_COL: dict[str, int] = {}  # sheet name: the last column of its title bands
+
+
 def banner(ws: Any, title: str, last_col: int) -> None:
     """Brand and title bands over B:last_col, their texts in C1 and C2; one spare column, the rest hidden."""
     ws.hide_gridlines(2)
@@ -157,17 +164,12 @@ def banner(ws: Any, title: str, last_col: int) -> None:
         ws.write_blank(1, c, None, F["band2"])
     ws.write(0, 2, "K-SFTs", F["brand"])
     ws.write(1, 2, title, F["title"])
+    TITLES[ws.get_name()] = title
+    BAND_LAST_COL[ws.get_name()] = last_col
 
 
 def name(nm: str, ws_title: str, row: int, col: int, absolute: bool = True) -> None:
     wb.define_name(nm, f"='{ws_title}'!" + xl_rowcol_to_cell(row, col, row_abs=absolute, col_abs=absolute))
-
-
-def buttons(ws: Any, row: int, col: int) -> None:
-    for i, (caption, macro) in enumerate([("Run SFT", "RunSFT"), ("Validate inputs", "ValidateInputs"),
-                                          ("Clear outputs", "ClearOutputs")]):
-        ws.insert_button(row, col, {"macro": macro, "caption": caption, "width": 112, "height": 24,
-                                    "x_offset": 4 + i * 122, "y_offset": 6})
 
 
 def date(text: str) -> dt.datetime | None:
@@ -692,7 +694,6 @@ validate(ns, rng(15), "Regime override", "CRR for this netting set; blank = the 
          "refused.", REGIME, ("Invalid regime", "Choose CRR, or leave blank."))
 ns.autofilter(HDR_NS, 2, last_ns, 2 + len(NS_COLS) - 1)
 ns.freeze_panes(HDR_NS + 1, 3)
-buttons(ns, 3, 4)
 ns.set_row(3, 33.95)
 
 # ----------------------------------------------------------------------------
@@ -792,7 +793,6 @@ validate(tx, rng(17), "Currency", "Three-letter code of the leg's currency. It m
 validate(tx, rng(18), "Comment", "Free text, not read by the engine.")
 tx.autofilter(HDR_TX, 2, last_tx, 2 + len(TX_COLS) - 1)
 tx.freeze_panes(HDR_TX + 1, 4)
-buttons(tx, 2, 9)
 
 # ----------------------------------------------------------------------------
 # OUTPUT SHEETS
@@ -800,7 +800,7 @@ buttons(tx, 2, 9)
 
 
 def output_sheet(title: str, tab_title: str, header_row: int, columns: Sequence[tuple[str, float]], note: str | None,
-                 header_name: str, freeze_col: int = 4, run_buttons: bool = False) -> Any:
+                 header_name: str, freeze_col: int = 4) -> Any:
     ws = SHEETS[tab_title]
     ws.set_tab_color(TAB_OUT)
     banner(ws, title, 2 + len(columns) - 1)
@@ -813,8 +813,6 @@ def output_sheet(title: str, tab_title: str, header_row: int, columns: Sequence[
         ws.write(header_row, 2 + c, h, F["hdr_out_l"] if c < 2 else F["hdr_out"])
     name(header_name, tab_title, header_row, 2)
     ws.freeze_panes(header_row + 1, freeze_col)
-    if run_buttons:
-        buttons(ws, 2, 9)
     return ws
 
 
@@ -825,7 +823,7 @@ RS_COLS = [("NettingSetID", 16), ("Counterparty", 64), ("Regime", 8), ("MNA", 6)
            ("Exposure class", 9), ("Risk weight key", 16), ("Risk weight (illustrative)", 11),
            ("RWA (illustrative)", 15), ("Own funds requirement (illustrative)", 15), ("Status", 40)]
 HDR_RS = 5
-res = output_sheet("Results", "Results", HDR_RS, RS_COLS, None, "Results_Header", run_buttons=True)
+res = output_sheet("Results", "Results", HDR_RS, RS_COLS, None, "Results_Header")
 res.write(3, 2, "No results yet: press Run SFT.", F["runinfo"])
 name("Results_RunInfo", "Results", 3, 2)
 res.write(4, 2, "Withheld netting sets (INVALID, INCOMPLETE) are shaded; totals add VALID netting sets. "
@@ -1128,8 +1126,9 @@ for tab, title, colour, issue, purpose in PLACEHOLDERS:
     ph_ws.set_tab_color(colour)
     banner(ph_ws, title, 5)
     ph_ws.set_column(2, 2, 55)
-    ph_ws.set_column(3, 3, 60)
+    ph_ws.set_column(3, 3, 115)
     ph_ws.set_row(2, 30)
+    ph_ws.freeze_panes(3, 0)
     ph_ws.write(2, 2, f"Placeholder: empty until it is built under {issue} (milestone v1.0.0). {purpose}",
                 F["note"])
 
@@ -1161,4 +1160,166 @@ for sheet in wb.worksheets():
         sheet.protect()
 
 wb.close()
+
+# ----------------------------------------------------------------------------
+# BUTTONS: SHAPES WITH A MACRO
+# ----------------------------------------------------------------------------
+# Every command is a rounded-rectangle shape with its macro assigned, in the
+# title row (row 2); the template holds no form control. The commands of a
+# sheet form one group (btn_Group), anchored to a cell, right of the title and
+# of the frozen columns. Help is a shape of its own, on every sheet, with an
+# absolute anchor: the same place from the left edge of every sheet, at the
+# far right of the title row, 8 px right of the commands. xlsxwriter cannot
+# write a shape with a macro, a group or an absolute anchor, so the package is
+# edited as XML after it is written.
+COMMANDS = [("btn_RunSFT", "RunSFT", "Run SFT", NAVY), ("btn_ValidateInputs", "ValidateInputs", "Validate inputs", NAVY),
+            ("btn_ClearOutputs", "ClearOutputs", "Clear outputs", "#DDEBF7")]
+BUTTONS = {"NettingSets": COMMANDS, "Transactions": COMMANDS, "Results": COMMANDS}
+HELP = ("btn_Help", "ShowSheetHelp", "Help", "#DDEBF7")
+EMU, GAP_PX, HEIGHT_PX = 9525, 8, 26
+HELP_LEFT_PX, TOP_PX = 1256, 33  # TOP_PX: 1 px into row 2, under the 24 pt (32 px) row 1
+PX_PER_UNIT = 8  # width of a column unit, in the 11 pt metrics the layout is checked with
+TITLE_PX_PER_CHARACTER = 16  # the 18 pt bold title, rounded up
+TITLE_CLEARANCE_PX = 64
+NS_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+NS_PKG_REL = "http://schemas.openxmlformats.org/package/2006/relationships"
+NS_DRAWING = "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
+NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
+DRAWING_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing"
+DRAWING_CT = "application/vnd.openxmlformats-officedocument.drawing+xml"
+
+
+def button_width_px(label: str) -> int:
+    return max(80, 9 * len(label) + 36)
+
+
+def shape_xml(shape_id: int, name_: str, macro: str, label: str, fill: str, x: int, width_px: int) -> str:
+    """One button: a rounded rectangle at x EMU in its group (or in the sheet, for Help)."""
+    dark = fill == NAVY
+    line = "172B4D" if dark else NAVY.lstrip("#")
+    text = "FFFFFF" if dark else NAVY.lstrip("#")
+    return (f'<xdr:sp macro="[0]!{macro}" textlink=""><xdr:nvSpPr><xdr:cNvPr id="{shape_id}" name="{name_}"/>'
+            f'<xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x="{x}" y="0"/><a:ext cx="{width_px * EMU}" '
+            f'cy="{HEIGHT_PX * EMU}"/></a:xfrm><a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" '
+            f'fmla="val 28000"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="{fill.lstrip("#")}"/>'
+            f'</a:solidFill><a:ln w="9525"><a:solidFill><a:srgbClr val="{line}"/></a:solidFill></a:ln></xdr:spPr>'
+            f'<xdr:txBody><a:bodyPr vertOverflow="clip" horzOverflow="clip" wrap="none" lIns="72000" tIns="0" '
+            f'rIns="72000" bIns="0" rtlCol="0" anchor="ctr"/><a:lstStyle/><a:p><a:pPr algn="ctr"/><a:r>'
+            f'<a:rPr lang="en-US" sz="1100" b="1"><a:solidFill><a:srgbClr val="{text}"/></a:solidFill>'
+            f'<a:latin typeface="{FONT}"/></a:rPr><a:t>{label}</a:t></a:r></a:p></xdr:txBody></xdr:sp>')
+
+
+def column_lefts(sheet_xml: str, count: int = 60) -> list[int]:
+    """Left edge in pixels of columns 1 to count (index 0 is column A), at 8 px a width unit."""
+    match = re.search(r'<sheetFormatPr[^>]*defaultColWidth="([\d.]+)"', sheet_xml)
+    default = int(float(match.group(1)) * PX_PER_UNIT) if match else 72
+    widths: dict[int, int] = {}
+    for low, high, attributes in re.findall(r'<col min="(\d+)" max="(\d+)"([^>]*)/>', sheet_xml):
+        width = re.search(r'width="([\d.]+)"', attributes)
+        pixels = 0 if 'hidden="1"' in attributes or width is None else int(float(width.group(1)) * PX_PER_UNIT)
+        for column in range(int(low), min(int(high), count) + 1):
+            widths[column] = pixels
+    lefts = [0]
+    for column in range(1, count):
+        lefts.append(lefts[-1] + widths.get(column, default))
+    return lefts
+
+
+def anchors_xml(sheet_name: str, sheet_xml: str, first_id: int) -> str:
+    """The anchors of a sheet: its group of commands, if any, and its Help button."""
+    out = ""
+    commands = BUTTONS.get(sheet_name, [])
+    if commands:
+        lefts = column_lefts(sheet_xml)
+        frozen = re.search(r'<pane xSplit="(\d+)"', sheet_xml)
+        after_frozen = lefts[int(frozen.group(1))] if frozen else 0
+        start = max(after_frozen, lefts[2] + TITLE_PX_PER_CHARACTER * len(TITLES[sheet_name]) + TITLE_CLEARANCE_PX)
+        column = max(i for i, left in enumerate(lefts) if left <= start)
+        offset = start - lefts[column]
+        widths = [button_width_px(label) for _, _, label, _ in commands]
+        total = sum(widths) + GAP_PX * (len(widths) - 1)
+        if start + total + GAP_PX > HELP_LEFT_PX:
+            raise ValueError(f"the commands of {sheet_name} reach the Help button")
+        shapes, x = "", 0
+        for i, ((name_, macro, label, fill), width) in enumerate(zip(commands, widths, strict=True)):
+            shapes += shape_xml(first_id + 1 + i, name_, macro, label, fill, x * EMU, width)
+            x += width + GAP_PX
+        out += (f'<xdr:oneCellAnchor><xdr:from><xdr:col>{column}</xdr:col><xdr:colOff>{offset * EMU}</xdr:colOff>'
+                f'<xdr:row>1</xdr:row><xdr:rowOff>{EMU}</xdr:rowOff></xdr:from><xdr:ext cx="{total * EMU}" '
+                f'cy="{HEIGHT_PX * EMU}"/><xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id="{first_id}" name="btn_Group"/>'
+                f'<xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm><a:off x="{start * EMU}" '
+                f'y="{TOP_PX * EMU}"/><a:ext cx="{total * EMU}" cy="{HEIGHT_PX * EMU}"/><a:chOff x="0" y="0"/>'
+                f'<a:chExt cx="{total * EMU}" cy="{HEIGHT_PX * EMU}"/></a:xfrm></xdr:grpSpPr>{shapes}</xdr:grpSp>'
+                f'<xdr:clientData fPrintsWithSheet="0"/></xdr:oneCellAnchor>')
+    name_, macro, label, fill = HELP
+    width = button_width_px(label)
+    help_shape = shape_xml(first_id + 20, name_, macro, label, fill, HELP_LEFT_PX * EMU, width)
+    help_shape = help_shape.replace(f'<a:off x="{HELP_LEFT_PX * EMU}" y="0"/>',
+                                    f'<a:off x="{HELP_LEFT_PX * EMU}" y="{TOP_PX * EMU}"/>')
+    out += (f'<xdr:absoluteAnchor><xdr:pos x="{HELP_LEFT_PX * EMU}" y="{TOP_PX * EMU}"/><xdr:ext '
+            f'cx="{width * EMU}" cy="{HEIGHT_PX * EMU}"/>{help_shape}<xdr:clientData fPrintsWithSheet="0"/>'
+            f'</xdr:absoluteAnchor>')
+    return out
+
+
+def add_shapes(path: Path) -> None:
+    """Add the shapes of the title row to every sheet of the written package, keeping every other part."""
+    with zipfile.ZipFile(path) as package:
+        parts = {info.filename: package.read(info.filename) for info in package.infolist()}
+        order = [info.filename for info in package.infolist()]
+    workbook_xml = parts["xl/workbook.xml"].decode("utf-8")
+    book_rels = parts["xl/_rels/workbook.xml.rels"].decode("utf-8")
+    targets = dict(re.findall(r'<Relationship Id="(rId\d+)"[^>]*Target="([^"]+)"', book_rels)) | {
+        rid: target for target, rid in re.findall(r'<Relationship [^>]*Target="([^"]+)"[^>]*Id="(rId\d+)"', book_rels)}
+    sheets = re.findall(r'<sheet name="([^"]+)" sheetId="\d+" r:id="(rId\d+)"', workbook_xml)
+    assert [name_ for name_, _ in sheets] == TAB_ORDER, sheets
+    content_types = parts["[Content_Types].xml"].decode("utf-8")
+    drawing_count = len([n for n in order if re.fullmatch(r"xl/drawings/drawing\d+\.xml", n)])
+    for index, (sheet_name, rid) in enumerate(sheets):
+        sheet_part = "xl/" + targets[rid].lstrip("/").removeprefix("xl/")
+        sheet_xml = parts[sheet_part].decode("utf-8")
+        rels_part = posixpath.join(posixpath.dirname(sheet_part), "_rels", posixpath.basename(sheet_part) + ".rels")
+        first_id = 20000 + 100 * index
+        anchors = anchors_xml(sheet_name, sheet_xml, first_id)
+        existing = re.search(r'<drawing r:id="(rId\d+)"/>', sheet_xml)
+        if existing:  # the README sheet: its picture's drawing takes the anchors too
+            rels = parts[rels_part].decode("utf-8")
+            target = re.search(rf'<Relationship Id="{existing.group(1)}"[^>]*Target="([^"]+)"', rels) or \
+                re.search(rf'<Relationship [^>]*Target="([^"]+)"[^>]*Id="{existing.group(1)}"', rels)
+            assert target is not None
+            drawing_part = posixpath.normpath(posixpath.join(posixpath.dirname(sheet_part), target.group(1)))
+            drawing = parts[drawing_part].decode("utf-8")
+            parts[drawing_part] = drawing.replace("</xdr:wsDr>", anchors + "</xdr:wsDr>").encode("utf-8")
+            continue
+        drawing_count += 1
+        drawing_part = f"xl/drawings/drawing{drawing_count}.xml"
+        parts[drawing_part] = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr '
+                               f'xmlns:xdr="{NS_DRAWING}" xmlns:a="{NS_A}">{anchors}</xdr:wsDr>').encode("utf-8")
+        order.append(drawing_part)
+        content_types = content_types.replace("</Types>", f'<Override PartName="/{drawing_part}" '
+                                              f'ContentType="{DRAWING_CT}"/></Types>')
+        link = f'<Relationship Id="rId900" Type="{DRAWING_TYPE}" Target="../drawings/drawing{drawing_count}.xml"/>'
+        if rels_part in parts:
+            parts[rels_part] = parts[rels_part].decode("utf-8").replace("</Relationships>", link + "</Relationships>"
+                                                                       ).encode("utf-8")
+        else:
+            parts[rels_part] = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships '
+                                f'xmlns="{NS_PKG_REL}">{link}</Relationships>').encode("utf-8")
+            order.append(rels_part)
+        # The drawing element follows the page setup and precedes the legacy drawing, the tables and the extensions.
+        element = '<drawing r:id="rId900"/>'
+        match = re.search(r"<legacyDrawing |<tableParts |<extLst>|</worksheet>", sheet_xml)
+        assert match is not None
+        parts[sheet_part] = (sheet_xml[:match.start()] + element + sheet_xml[match.start():]).encode("utf-8")
+    parts["[Content_Types].xml"] = content_types.encode("utf-8")
+    temporary = path.with_suffix(".tmp")
+    with zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as package:
+        for filename in order:
+            package.writestr(zipfile.ZipInfo(filename, (1980, 1, 1, 0, 0, 0)), parts[filename],
+                             compress_type=zipfile.ZIP_DEFLATED)
+    temporary.replace(path)
+
+
+add_shapes(OUT)
 print("written", OUT.relative_to(ROOT), "-", len(rows), "catalogue tests,", len(TESTS), "formula tests")
