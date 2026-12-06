@@ -284,10 +284,13 @@ The workflow *Keep milestones issue-only*
 ([.github/workflows/pr-milestones.yml](../.github/workflows/pr-milestones.yml))
 removes a milestone set on a pull request: when a pull request is opened,
 reopened, edited or given a milestone, and on a daily scan of every pull
-request, closed and merged ones included. It runs only its own inline code,
-as committed on the pull request's base branch for pull request events and
-on the default branch for the schedule, a push and a manual run, never a pull
-request's contents. Its only permission is `pull-requests: write`, and it
+request, closed and merged ones included. It runs on `pull_request`, which
+gives a pull request from a fork a read-only token: the milestone of such a
+pull request is removed by the daily scan, not by the event. It runs only its
+own inline code, as committed on the pull request's merge commit for pull
+request events of this repository and on the default branch for the
+schedule, a push and a manual run, and never checks out a pull request's
+contents. Its only permission is `pull-requests: write`, and it
 refuses to change an issue. After each removal it reads the pull request back
 and fails if the milestone is still set, and its job summary lists each pull
 request and the title of the milestone removed. `tools/check.py` (gate `workflow-invariants`)

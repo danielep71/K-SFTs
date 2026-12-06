@@ -526,9 +526,11 @@ its last value and could hide, say, a second `issues:` entry.
   same pull request, while every push or manual run has a group of its own.
 - **Default-branch writes:** the condition of `labels-sync.yml`'s
   `reconcile` job must check the default branch.
-- **`pr-milestones.yml`:** its events, its `permissions: {}`, its single
-  `reconcile` job with `pull-requests: write` and its default-branch
-  condition are fixed; the job has one inline `run` step and no `${{` in its
+- **`pr-milestones.yml`:** its events (`pull_request`, never
+  `pull_request_target`, which GitHub blocks by default on public
+  repositories), its `permissions: {}`, its single `reconcile` job with
+  `pull-requests: write` and its condition (a pull request of this
+  repository, the schedule, or the default branch) are fixed; the job has one inline `run` step and no `${{` in its
   code. Its concurrency queues each pull request's events separately from
   the scans, and never cancels.
 - **`link-check.yml`:** its only events are `schedule` and
