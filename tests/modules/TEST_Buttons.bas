@@ -1275,6 +1275,36 @@ Private Function BoundHere( _
 
 End Function
 
+Private Function ProcedureOf( _
+    ByVal Button As Object) _
+    As String
+'
+'------------------------------------------------------------------------------
+'               GIVE THE PROCEDURE ASSIGNED TO A SHAPE, WITH ITS MODULE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return what Excel runs when the shape is clicked, without the workbook
+'   that stands in front of it: the macro name, with its module when the
+'   assignment names one ("RunSFT" or "M_Main.RunSFT").
+'
+' WHY THIS EXISTS
+'   A click runs the assignment as it is. Running only the macro name would
+'   pass a shape assigned to a module that does not exist (MissingModule.RunSFT)
+'   although its click fails in Excel.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' READ
+'------------------------------------------------------------------------------
+    'The text after the "!" in front of the procedure, module included
+        ProcedureOf = Button.OnAction
+        ProcedureOf = VBA.Mid$(ProcedureOf, VBA.InStrRev(ProcedureOf, "!", -1, vbBinaryCompare) + 1)
+
+End Function
+
 Private Function AtHelpPlace( _
     ByVal Button As Object) _
     As Boolean
@@ -1316,7 +1346,9 @@ Private Sub ClickButton( _
 '   "[0]!Macro", where [0] is this workbook for a click; Application.Run takes
 '   it for a workbook "0.xlsx", so the macro is run by its name, qualified
 '   with the name of this workbook, after BoundHere has shown that the shape
-'   points at this workbook.
+'   points at this workbook. The module named by the assignment, if any, is
+'   kept, so that a shape assigned to a module that does not exist fails here
+'   as its click fails in Excel.
 '
 ' ERROR POLICY
 '   An error of the macro propagates to the case; so does the error of a
@@ -1337,7 +1369,8 @@ Private Sub ClickButton( _
                 "The macro of the shape is bound to another workbook: " & Button.OnAction
         End If
     'Run the assigned macro by name, in this workbook
-        Application.Run "'" & VBA.Replace(ThisWorkbook.Name, "'", "''", 1, -1, vbBinaryCompare) & "'!" & MacroOf(Button)
+        Application.Run "'" & VBA.Replace(ThisWorkbook.Name, "'", "''", 1, -1, vbBinaryCompare) & "'!" & _
+            ProcedureOf(Button)
 
 End Sub
 

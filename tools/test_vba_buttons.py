@@ -104,7 +104,10 @@ class ButtonSuiteTest(unittest.TestCase):
         # OnAction reads "[0]!Macro", which Application.Run takes for a workbook "0.xlsx": run the name, qualified
         self.assertNotIn("        Application.Run Button.OnAction", click)
         self.assertIn("ThisWorkbook.Name", click)
-        self.assertIn("MacroOf(Button)", click)
+        self.assertIn(
+            "ProcedureOf(Button)", click
+        )  # the module of the assignment is kept, not stripped
+        self.assertNotIn("MacroOf(Button)", click)
         # a shape bound to another workbook is refused, never run as this workbook's macro
         self.assertLess(
             click.index("Not BoundHere(Button)"), click.index("        Application.Run ")
