@@ -379,6 +379,7 @@ Collateral Simple Method, and other prudential measures
 | [`docs/methodology/sources/`](docs/methodology/sources/README.md) | Copies of the regulatory texts relied on, with hashes and terms of use |
 | [`docs/methodology/TEST_CASES.md`](docs/methodology/TEST_CASES.md) | Test-case files, tolerances, reference classes, completeness |
 | [`docs/REPOSITORY_STRUCTURE.md`](docs/REPOSITORY_STRUCTURE.md) | Scope, profile, layout, dependency direction, public API boundary, open decisions |
+| [`docs/RIBBON.md`](docs/RIBBON.md) | The K-SFTs Ribbon tab: groups, commands, navigation, packaging and the checks that keep the source and the callbacks in step |
 | [`docs/VBA_HOUSE_STYLE.md`](docs/VBA_HOUSE_STYLE.md) | VBA naming, contracts, errors, cleanup, encoding |
 | [`INSTALLATION.md`](INSTALLATION.md) | Supported hosts, developer setup, building a workbook, the harness, recording an Excel run |
 | [`tests/README.md`](tests/README.md) | The harness and its log format |

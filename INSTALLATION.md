@@ -184,6 +184,12 @@ The gates and modes are described in [tools/README.md](tools/README.md).
    error.
 7. **Save**, and close and reopen when a clean session is needed.
 
+The workbook saved from the template has a **K-SFTs** tab on the Ribbon
+(Run, Navigate, Help), whose commands are the macros of `M_Main`; it works
+once `M_Main` and `M_Ribbon` are imported ([docs/RIBBON.md](docs/RIBBON.md)).
+With macros disabled the tab shows but does nothing, and the sheets stay
+reachable through the navigation bar.
+
 Import by hand needs no change to Excel's security settings: neither *Trust
 access to the VBA project object model* nor a lower macro-security level.
 Enable macros in the built workbook only as your organization's policy
@@ -302,14 +308,17 @@ more entry points show the failure paths and are expected to fail:
   the findings on Checks, Clear outputs empties Results and Help raises
   nothing on the 18 sheets. A pressed button moves 2 pixels down and to the
   right and changes colour, then goes back; the suite checks that look, not
-  its timing. A last case checks the navigation bar: the shapes on every
+  its timing. A case checks the navigation bar: the shapes on every
   sheet, the macro of its two triangles, and that the click of one hides
   column A and the shapes of the bar on every sheet and the click of the
-  other shows them again. The suite puts calculation mode, events, screen updating and
+  other shows them again. A last case checks the maps of the Ribbon: every
+  Go to control maps to a sheet of the workbook and every command control to
+  the macro of its sheet button; Excel does not let VBA read the Ribbon, so
+  the tab itself is looked at by hand. The suite puts calculation mode, events, screen updating and
   the active sheet back and never saves the workbook; the outputs stay cleared.
   A passing run ends with
   `RESULT=PASS; suite=buttons; operation=PASS; completeness=COMPLETE;
-  cases=8; assertions=18; failures=0; cleanup=PASS; recovery=NONE`. Its
+  cases=9; assertions=20; failures=0; cleanup=PASS; recovery=NONE`. Its
   evidence is not yet part of `SaveExampleEvidence` and `check_excel_run.py`:
   copy the last lines into the issue or pull request.
 - **Complete log.** The Immediate window keeps only its last 200 lines. To

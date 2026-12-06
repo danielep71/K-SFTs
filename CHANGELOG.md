@@ -83,6 +83,23 @@ to v1.0.0.
   static gates and the LibreOffice regression, and in Excel: the hide and the
   show of the bar, with its shapes, passed on every sheet (the
   `navigation-bar` case of `TEST_Buttons`, 2026-12-06).
+- A **K-SFTs** tab on the Ribbon of the macro-enabled workbook (#342), with
+  three groups: Run (Run SFT, with Validate inputs in its menu, and Clear
+  outputs), Navigate (Dashboard, a Go to menu of the 18 sheets in the
+  sections of the navigation bar, and a button that shows or hides the bar
+  of every sheet) and Help (the help of the sheet you are on, README and
+  Checks). Every command runs the macro its sheet button runs, so the
+  protection, the busy guard and the messages are the same; the sheet
+  buttons stay. The tab is defined by `src/workbook/customUI14.xml`, answered
+  by `M_Ribbon` (`RibbonAction` and `RibbonGoTo`, a host-only surface, not
+  listed in `docs/PUBLIC_API.txt`) and embedded with its twenty icons in the
+  template by `tools/build_template.py`, so a workbook saved from the
+  template as .xlsm has it. `tools/test_ribbon_contract.py` checks that the
+  XML, the contract of [docs/RIBBON.md](docs/RIBBON.md), the callbacks and
+  the sheets agree, and `TEST_Buttons` has a ninth case for the maps (20
+  assertions). The `ribbon` case and the tab itself have not been run in
+  Excel yet; with macros disabled the tab shows but does nothing, and the
+  sheets stay reachable through the navigation bar.
 
 ### Changed
 

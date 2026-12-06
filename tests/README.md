@@ -17,7 +17,7 @@ The repository tooling has its own tests in [tools/](../tools/README.md).
 
 | Location | Holds |
 | --- | --- |
-| `modules/` | VBA test modules: the harness `TEST_Harness` and the neutral example suite `TEST_Examples`, the lifecycle suite `TEST_Lifecycle` (application state and results of the workbook's operations, Excel only), the button suite `TEST_Buttons` (the Help and command buttons of the template and the click of each, Excel only); the case runner and the SFT suites come with the methodology of record; the prototype's tests are the template's TestCatalogue and FormulaTest sheets |
+| `modules/` | VBA test modules: the harness `TEST_Harness` and the neutral example suite `TEST_Examples`, the lifecycle suite `TEST_Lifecycle` (application state and results of the workbook's operations, Excel only), the button suite `TEST_Buttons` (the Help and command buttons of the template and the click of each, the navigation bar and the maps of the Ribbon, Excel only); the case runner and the SFT suites come with the methodology of record; the prototype's tests are the template's TestCatalogue and FormulaTest sheets |
 | `fixtures/` | Synthetic inputs: transactions, collateral, netting sets |
 | `scenarios/` | `functions.json`: calls of the eight `SFT_*` functions with VBA arguments and the outcome each must have; `workbook.json`: a fixture damaged by one step and what the engine must then do; `lifecycle.json`: one document run several times with the inputs changed between the runs, compared with the earlier runs and with a fresh run; run by `tools/run_scenarios.py` |
 | `expected/` | Expected results, each with its provenance |

@@ -10,7 +10,8 @@
         "src/core/CORE_Engine.bas",
         "src/core/CORE_Util.bas",
         "src/modules/SFT_Formulas.bas",
-        "src/workbook/M_Main.bas"
+        "src/workbook/M_Main.bas",
+        "src/workbook/M_Ribbon.bas"
       ]
     },
     "development": {
@@ -21,6 +22,7 @@
         "src/core/CORE_Util.bas",
         "src/modules/SFT_Formulas.bas",
         "src/workbook/M_Main.bas",
+        "src/workbook/M_Ribbon.bas",
         "tests/modules/TEST_Buttons.bas",
         "tests/modules/TEST_Examples.bas",
         "tests/modules/TEST_Harness.bas",
