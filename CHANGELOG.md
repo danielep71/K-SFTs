@@ -91,6 +91,13 @@ to v1.0.0.
   that the sheets, shapes and macros it names are those the template builder
   writes. The mouse and the look of a shape are not simulated; not yet run in
   Excel (#340).
+- The buttons of a workbook built from the template now run their macros:
+  `tools/Sync-KSFT-VBA.ps1` opens the template without a VBA project, so Excel
+  could not resolve the `[0]!` in front of each shape's macro and a click
+  asked for a file `0.xlsx`. After the modules are imported and before the
+  save, the script assigns the macro of every button again, qualified with
+  the name of the workbook (`Set-ShapeMacros`). `TEST_Buttons` also fails a
+  shape bound to another workbook (#340).
 - The template has 18 sheets in a new tab order: Home, Params, NettingSets,
   Transactions, Dashboard, Results, Positions, LegCalc, Checks,
   BankNettingSets, Reconciliation, BankTransactions,

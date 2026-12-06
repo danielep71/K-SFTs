@@ -28,6 +28,7 @@ from test_vba_harness import CASE_ID, constant, procedures, source
 ROOT = Path(__file__).resolve().parents[1]
 BUTTONS = ROOT / "tests/modules/TEST_Buttons.bas"
 MAIN = ROOT / "src/workbook/M_Main.bas"
+SYNC = ROOT / "tools/Sync-KSFT-VBA.ps1"
 ASSERT = re.compile(r"TEST_Harness\.Assert\w+ ")
 
 
@@ -140,6 +141,23 @@ class ButtonSuiteTest(unittest.TestCase):
             self.assertIsNotNone(match, name)
             assert match is not None
             self.assertAlmostEqual(float(match.group(1)), pixels * 0.75, places=2, msg=name)
+
+    def test_the_build_binds_the_shapes_to_the_workbook_before_it_saves(self) -> None:
+        # The template is opened without a VBA project, so "[0]!Macro" stays an unresolved reference to "0.xlsx"
+        # until the modules are in: the sync script assigns every macro again, qualified, before the save
+        sync = SYNC.read_text(encoding="utf-8-sig")
+        self.assertIn("function Set-ShapeMacros", sync)
+        self.assertIn("$shape.GroupItems", sync)
+        main = sync[sync.index("foreach ($file in $sourceFiles)") :]
+        self.assertLess(
+            main.index("Set-ShapeMacros -Workbook $workbook"), main.index("$workbook.Save()")
+        )
+        self.assertLess(
+            main.index("Sync-VbaSource -VBProject $vbProject"),
+            main.index("Set-ShapeMacros -Workbook"),
+        )
+        for case in ("CaseHelpOnEverySheet", "CaseCommandsInGroups"):
+            self.assertIn("BoundHere(Button)", self.cases[case], case)
 
     def test_the_clicked_buttons_are_on_the_sheets_the_template_gives_them(self) -> None:
         for case, sheet, button in (
