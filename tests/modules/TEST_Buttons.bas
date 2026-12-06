@@ -317,15 +317,16 @@ Private Sub CaseHelpOnEverySheet()
 '
 ' BEHAVIOR
 '   Visits the 18 sheets and collects the ones that lack the sheet, the
-'   shape or the macro, and the ones whose shape is more than the tolerance
-'   away from the fixed place. An empty list passes.
+'   shape or the macro, the ones whose macro is bound to another workbook,
+'   and the ones whose shape is more than the tolerance away from the fixed
+'   place. An empty list passes.
 '
 ' ERROR POLICY
 '   An unexpected error is recorded as an error of the case, then silent mode,
 '   the application state and the active sheet are put back.
 '
 ' DEPENDENCIES
-'   FindSheet, FindButton, MacroOf; TEST_Harness.
+'   FindSheet, FindButton, MacroOf, BoundHere; TEST_Harness.
 '
 ' NOTES
 '   The lists name the sheets, so a failure says which sheet to look at.
@@ -367,6 +368,8 @@ Private Sub CaseHelpOnEverySheet()
                     Unassigned = Unassigned & SheetName & " (no Help); "
                 ElseIf MacroOf(Button) <> HELP_MACRO Then
                     Unassigned = Unassigned & SheetName & " (macro " & Button.OnAction & "); "
+                ElseIf Not BoundHere(Button) Then
+                    Unassigned = Unassigned & SheetName & " (bound to " & Button.OnAction & "); "
                 ElseIf Not AtHelpPlace(Button) Then
                     Misplaced = Misplaced & SheetName & " (" & Button.Left & ", " & Button.Top & "); "
                 End If
@@ -418,14 +421,14 @@ Private Sub CaseCommandsInGroups()
 ' BEHAVIOR
 '   Visits the three sheets and collects the ones without the group or with
 '   a group of another size, and the members whose macro is not the one
-'   named for them. An empty list passes.
+'   named for them or is bound to another workbook. An empty list passes.
 '
 ' ERROR POLICY
 '   An unexpected error is recorded as an error of the case, then silent mode,
 '   the application state and the active sheet are put back.
 '
 ' DEPENDENCIES
-'   FindSheet, FindButton, MacroOf; TEST_Harness.
+'   FindSheet, FindButton, MacroOf, BoundHere; TEST_Harness.
 '
 ' NOTES
 '   The lists name the sheets and the shapes.
@@ -481,6 +484,9 @@ Private Sub CaseCommandsInGroups()
                     ElseIf MacroOf(Button) <> Macros(Index) Then
                         WrongMacro = WrongMacro & SheetName & "." & Buttons(Index) & _
                             " (macro " & Button.OnAction & "); "
+                    ElseIf Not BoundHere(Button) Then
+                        WrongMacro = WrongMacro & SheetName & "." & Buttons(Index) & _
+                            " (bound to " & Button.OnAction & "); "
                     End If
                 Next Index
             End If
@@ -1087,6 +1093,55 @@ Private Function MacroOf( _
 
 End Function
 
+Private Function BoundHere( _
+    ByVal Button As Object) _
+    As Boolean
+'
+'------------------------------------------------------------------------------
+'               TELL WHETHER A SHAPE RUNS A MACRO OF THIS WORKBOOK
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Tell whether the macro assigned to a shape belongs to this workbook: a
+'   plain name, the "[0]!" that Excel writes for this workbook, or the name of
+'   this workbook in front of the macro.
+'
+' WHY THIS EXISTS
+'   MacroOf drops whatever stands in front of the macro name, so a shape
+'   still tied to another workbook (an older build, an add-in) would be
+'   accepted, and its click would run another macro or fail. Clicks run the
+'   macro by its name in this workbook, so they are only a faithful
+'   simulation for a shape that passes this test.
+'
+' RETURNS
+'   True when the macro is a macro of this workbook.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Action          As String   'Macro assigned to the shape
+    Dim Position        As Long     'Position of the "!" in front of the macro name
+    Dim Target          As String   'What stands in front of the "!", without quotes
+
+'------------------------------------------------------------------------------
+' COMPARE
+'------------------------------------------------------------------------------
+    'A plain name is this workbook's
+        Action = Button.OnAction
+        Position = VBA.InStrRev(Action, "!", -1, vbBinaryCompare)
+        If Position = 0 Then
+            BoundHere = True
+        Else
+            'A qualified one is this workbook's when it is "[0]" or this workbook's name
+                Target = VBA.Replace(VBA.Left$(Action, Position - 1), "'", vbNullString, 1, -1, vbBinaryCompare)
+                BoundHere = (Target = "[0]") Or (VBA.StrComp(Target, ThisWorkbook.Name, vbTextCompare) = 0)
+        End If
+
+End Function
+
 Private Function AtHelpPlace( _
     ByVal Button As Object) _
     As Boolean
@@ -1127,10 +1182,12 @@ Private Sub ClickButton( _
 '   set. The mouse is not simulated. OnAction of a shape of the template reads
 '   "[0]!Macro", where [0] is this workbook for a click; Application.Run takes
 '   it for a workbook "0.xlsx", so the macro is run by its name, qualified
-'   with the name of this workbook.
+'   with the name of this workbook, after BoundHere has shown that the shape
+'   points at this workbook.
 '
 ' ERROR POLICY
-'   An error of the macro propagates to the case.
+'   An error of the macro propagates to the case; so does the error of a
+'   shape bound to another workbook.
 '
 ' UPDATED
 '   2026-12-06
@@ -1141,6 +1198,11 @@ Private Sub ClickButton( _
 '------------------------------------------------------------------------------
     'The sheet of the shape is the active one, as it is for a click
         Sheet.Activate
+    'Refuse a macro of another workbook: its click would not run what is run here
+        If Not BoundHere(Button) Then
+            Err.Raise vbObjectError + ERR_BUTTON_MISSING, "TEST_Buttons.ClickButton", _
+                "The macro of the shape is bound to another workbook: " & Button.OnAction
+        End If
     'Run the assigned macro by name, in this workbook
         Application.Run "'" & VBA.Replace(ThisWorkbook.Name, "'", "''", 1, -1, vbBinaryCompare) & "'!" & MacroOf(Button)
 
