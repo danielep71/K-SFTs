@@ -61,6 +61,22 @@ to v1.0.0.
 
 ### Changed
 
+- The commands are shapes, not form controls. Run SFT, Validate inputs and
+  Clear outputs are rounded rectangles with their macro assigned, in the title
+  row of NettingSets, Transactions and Results, right of the title and of the
+  frozen columns; the dark ones run the calculation, the light one clears.
+  **Help** is a button on every sheet, a shape of its own with a fixed place:
+  1,256 px from the left edge of the sheet, at the far right of the title row
+  and 8 px right of the commands, and it never moves with the cells. It runs
+  the new `ShowSheetHelp`, which shows what the sheet is for, how to fill or
+  read it and its rules, in a message box (under 1,000 characters; the
+  placeholders say which issue builds them). The placeholders freeze their
+  title rows, like every sheet, so that the buttons never scroll away.
+  `tools/test_template_buttons.py` checks the tab order, the title texts, the
+  shapes, their macros, the place of Help and the gaps; `tools/test_sheet_help.py`
+  checks a text for every sheet. Checked with the static gates, the fixtures,
+  the scenarios and the LibreOffice regression; the click of each button is
+  not yet run in Excel (#340).
 - The template has 18 sheets in a new tab order: Home, Params, NettingSets,
   Transactions, Dashboard, Results, Positions, LegCalc, Checks,
   BankNettingSets, Reconciliation, BankTransactions,
