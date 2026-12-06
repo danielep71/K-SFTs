@@ -173,14 +173,9 @@ class ButtonSuiteTest(unittest.TestCase):
         offset = re.search(r"Const PRESS_OFFSET_POINTS\s+As Double\s*=\s*([\d.]+)", main_text)
         assert offset is not None
         self.assertAlmostEqual(float(offset.group(1)), 2 * 0.75)  # 2 px at 96 dpi
-        self.assertEqual(
-            float(offset.group(1)),
-            float(
-                re.search(r"Const PRESS_OFFSET_POINTS\s+As Double\s*=\s*([\d.]+)", self.text).group(
-                    1
-                )
-            ),
-        )
+        text_offset = re.search(r"Const PRESS_OFFSET_POINTS\s+As Double\s*=\s*([\d.]+)", self.text)
+        assert text_offset is not None
+        self.assertEqual(float(offset.group(1)), float(text_offset.group(1)))
         feedback = main["PressFeedback"]
         self.assertIn("If Not gSilent Then", feedback)
         self.assertIn(
