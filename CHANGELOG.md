@@ -86,9 +86,11 @@ to v1.0.0.
   shape through `Application.Caller`, does nothing in silent mode or when the
   macro was not started by a shape (Alt+F8, a test) and never stops the
   operation if it fails. The released shape is redrawn before the operation
-  starts, so that the message box of Help does not open over a button still
-  drawn pressed. All four buttons were seen reacting in Excel; that redraw
-  is not yet seen there (#340).
+  starts. Help opens its message box after the macro has returned
+  (`ShowSheetHelpNow`, run by `Application.OnTime`; at once in silent mode),
+  because a message box opened inside the macro stayed over a button still
+  drawn pressed. All four buttons were seen reacting in Excel; the Help
+  change is not yet seen there (#340).
 - A button suite for Excel exists (#340): `TEST_Buttons.RunButtonTests` checks
   that every sheet has its Help button at the fixed place with `ShowSheetHelp`
   assigned, that NettingSets, Transactions and Results each hold their group
