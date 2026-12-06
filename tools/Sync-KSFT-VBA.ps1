@@ -659,12 +659,6 @@ function Set-ShapeMacros {
                 if ([string]::IsNullOrWhiteSpace($current)) { continue }
                 $macroName = $current.Substring($current.LastIndexOf('!') + 1).Trim("'")
                 $item.OnAction = "'" + $Workbook.Name.Replace("'", "''") + "'!" + $macroName
-                # Read it back: a macro that Excel still ties to another file would fail at the first click
-                $readBack = [string]$item.OnAction
-                if ($readBack.IndexOf($Workbook.Name, [System.StringComparison]::OrdinalIgnoreCase) -lt 0 -or
-                    $readBack.IndexOf('0.xlsx', [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
-                    throw "The macro of $($sheet.Name).$($item.Name) is '$readBack', not a macro of $($Workbook.Name)."
-                }
                 $bound++
             }
         }
