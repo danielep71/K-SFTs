@@ -637,35 +637,6 @@ function New-WorkbookFromTemplate {
     }
 }
 
-function Set-ShapeMacros {
-    # Bind the macro of every button to this workbook. The template is opened
-    # without a VBA project, so Excel cannot resolve the "[0]!Macro" of a
-    # shape: it keeps it as a reference to a workbook "0.xlsx", and a click
-    # asks for that file. Once the modules are imported, the name of each
-    # macro is assigned again, qualified with the name of this workbook.
-    param(
-        [Parameter(Mandatory = $true)]$Workbook
-    )
-
-    $bound = 0
-    foreach ($sheet in $Workbook.Worksheets) {
-        foreach ($shape in $sheet.Shapes) {
-            $items = @($shape)
-            if ($shape.Type -eq 6) {
-                $items = @(foreach ($item in $shape.GroupItems) { $item })
-            }
-            foreach ($item in $items) {
-                $current = [string]$item.OnAction
-                if ([string]::IsNullOrWhiteSpace($current)) { continue }
-                $macroName = $current.Substring($current.LastIndexOf('!') + 1).Trim("'")
-                $item.OnAction = "'" + $Workbook.Name.Replace("'", "''") + "'!" + $macroName
-                $bound++
-            }
-        }
-    }
-    return $bound
-}
-
 function Export-RunEvidence {
     # Start a new evidence folder: remove what an earlier run left, then
     # export the workbook's modules for check_excel_run.py.
@@ -961,11 +932,6 @@ try {
     foreach ($file in $sourceFiles) {
         Sync-VbaSource -VBProject $vbProject -SourcePath $file.FullName
     }
-
-    # The shapes of the template point at "[0]!Macro", which only resolves
-    # once the modules are in the workbook: bind them now, before the save.
-    $boundShapes = Set-ShapeMacros -Workbook $workbook
-    Write-Host "Buttons:    $boundShapes macros bound to $($workbook.Name)"
 
     $after = Get-SheetSnapshot -Workbook $workbook
     Assert-SheetSnapshotUnchanged -Before $before -After $after
