@@ -376,6 +376,12 @@ setup*, the SFT prototype with the robustness fixes of its audit (#131,
 
 ### Added
 
+- `tools/Build_KSFT.cmd` builds an `.xlsm` from
+  `src/workbook/SFT_Template.xlsx` and imports the repository's VBA, the
+  worksheet and `ThisWorkbook` code included, in one step: Development by
+  default (`src/` and `tests/modules/`), or Production. It runs no test and
+  records no Excel run (`Record-KSFT-ExcelRun.cmd` does). Not run in Excel yet.
+
 - Three SFT visual references in editable SVG and high-resolution PNG:
   netting-set aggregation, EU CRR uses and exposure calculation formulas
   with supervisory haircut tables. Embedded in the root README with
