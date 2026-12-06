@@ -291,6 +291,27 @@ more entry points show the failure paths and are expected to fail:
   completeness=COMPLETE; cases=7; assertions=30; failures=0; cleanup=PASS;
   recovery=NONE`. Its evidence is not yet part of `SaveExampleEvidence` and
   `check_excel_run.py`: copy the last lines into the issue or pull request.
+- **Button suite.** In the same development workbook,
+  `TEST_Buttons.RunButtonTests` checks the buttons of the template: every
+  sheet has its **Help** button at the fixed place with `ShowSheetHelp`
+  assigned, NettingSets, Transactions and Results each hold their three
+  commands with their macros, and a click of each does what it says. A click
+  is simulated by running the macro assigned to the shape, by name, with its
+  sheet active, in silent mode, so no message box opens; the mouse is not
+  simulated. Run SFT fills Results, Validate inputs empties Results and lists
+  the findings on Checks, Clear outputs empties Results and Help raises
+  nothing on the 18 sheets. A pressed button moves 2 pixels down and to the
+  right and changes colour, then goes back; the suite checks that look, not
+  its timing. A last case checks the navigation bar: the shapes on every
+  sheet, the macro of its two triangles, and that the click of one hides
+  column A and the shapes of the bar on every sheet and the click of the
+  other shows them again. The suite puts calculation mode, events, screen updating and
+  the active sheet back and never saves the workbook; the outputs stay cleared.
+  A passing run ends with
+  `RESULT=PASS; suite=buttons; operation=PASS; completeness=COMPLETE;
+  cases=8; assertions=18; failures=0; cleanup=PASS; recovery=NONE`. Its
+  evidence is not yet part of `SaveExampleEvidence` and `check_excel_run.py`:
+  copy the last lines into the issue or pull request.
 - **Complete log.** The Immediate window keeps only its last 200 lines. To
   keep the whole run, type
   `TEST_Harness.SaveLog "<folder>\examples.log"` after it, with a folder
