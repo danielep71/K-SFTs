@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--
+  K-SFTs Ribbon: the K-SFTs tab (#342).
+
+  This file is the canonical RibbonX source. The contract it implements, with
+  every control, callback, macro and sheet, is docs/RIBBON.md;
+  tools/test_ribbon_contract.py checks that the two agree. Callbacks hold no
+  business logic: RibbonAction calls an existing M_Main macro and RibbonGoTo
+  activates a sheet of this workbook by its CodeName.
+-->
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
+  <ribbon>
+    <tabs>
+      <tab id="sfTab" label="K-SFTs" keytip="KS">
+
+        <group id="sfGrpRun" label="Run">
+          <splitButton id="sfRunSplit" size="large" keytip="R">
+            <button id="sfRun" label="Run SFT" image="sfiRunLarge"
+                    screentip="Run SFT"
+                    supertip="Validate every input, calculate the exposure of every netting set and write Results, Positions, LegCalc and Checks."
+                    onAction="RibbonAction"/>
+            <menu id="sfRunMenu" itemSize="normal">
+              <menuSeparator id="sfRunSepRun" title="Run"/>
+              <button id="sfRunMenuRun" label="Run SFT" image="sfiRunSmall" keytip="R"
+                      supertip="Validate every input and calculate."
+                      onAction="RibbonAction"/>
+              <button id="sfValidateInputs" label="Validate inputs" image="sfiChecklistSmall" keytip="V"
+                      supertip="Clear the outputs and check every input; the findings are listed on Checks. Nothing is calculated."
+                      onAction="RibbonAction"/>
+            </menu>
+          </splitButton>
+          <button id="sfClearOutputs" label="Clear outputs" size="large" image="sfiClearLarge" keytip="C"
+                  screentip="Clear outputs"
+                  supertip="Empty the output sheets. The inputs and Params stay."
+                  onAction="RibbonAction"/>
+        </group>
+
+        <group id="sfGrpNavigate" label="Navigate">
+          <button id="sfDashboard" label="Dashboard" size="large" image="sfiChartLarge" keytip="D"
+                  screentip="Dashboard"
+                  supertip="Open the Dashboard: the last run in one page."
+                  onAction="RibbonGoTo"/>
+          <splitButton id="sfGoSplit" size="large" keytip="G">
+            <button id="sfGo" label="Go to" image="sfiHomeLarge"
+                    screentip="Go to"
+                    supertip="Open Home. The arrow lists every sheet."
+                    onAction="RibbonGoTo"/>
+            <menu id="sfGoMenu" itemSize="normal">
+              <menuSeparator id="sfGoSepStart" title="Start"/>
+              <button id="sfGoHome" label="Home" image="sfiHomeSmall" onAction="RibbonGoTo" supertip="The starting page: what the workbook calculates, the steps of a run and links."/>
+              <menuSeparator id="sfGoSepInputs" title="Inputs"/>
+              <button id="sfGoParams" label="Params" image="sfiGearSmall" onAction="RibbonGoTo" supertip="Reporting date, currency, regime, holding periods, haircut and risk-weight tables and FX rates."/>
+              <button id="sfGoNettingSets" label="NettingSets" image="sfiNettingSetsSmall" onAction="RibbonGoTo" supertip="One row per netting set."/>
+              <button id="sfGoTransactions" label="Transactions" image="sfiTransactionsSmall" onAction="RibbonGoTo" supertip="One row per leg of a transaction."/>
+              <menuSeparator id="sfGoSepOutputs" title="Outputs"/>
+              <button id="sfGoDashboard" label="Dashboard" image="sfiChartSmall" onAction="RibbonGoTo" supertip="The last run in one page."/>
+              <button id="sfGoResults" label="Results" image="sfiCalculatorSmall" onAction="RibbonGoTo" supertip="Exposure value per netting set."/>
+              <button id="sfGoPositions" label="Positions" image="sfiCalculatorSmall" onAction="RibbonGoTo" supertip="Positions per netting set and issue."/>
+              <button id="sfGoLegCalc" label="LegCalc" image="sfiCalculatorSmall" onAction="RibbonGoTo" supertip="Every leg, with its haircut and exposure, or why a transaction was rejected."/>
+              <button id="sfGoChecks" label="Checks" image="sfiChecklistSmall" onAction="RibbonGoTo" supertip="Errors, warnings and information lines of the last run."/>
+              <menuSeparator id="sfGoSepReconciliation" title="Reconciliation"/>
+              <button id="sfGoBankNettingSets" label="BankNettingSets" image="sfiBankNettingSetsSmall" onAction="RibbonGoTo" supertip="A bank's own figures per netting set."/>
+              <button id="sfGoReconciliation" label="Reconciliation" image="sfiCompareSmall" onAction="RibbonGoTo" supertip="Bank figures against Results."/>
+              <button id="sfGoBankTransactions" label="BankTransactions" image="sfiBankTransactionsSmall" onAction="RibbonGoTo" supertip="A bank's own figures per transaction."/>
+              <button id="sfGoTransactionReconciliation" label="TransactionReconciliation" image="sfiCompareSmall" onAction="RibbonGoTo" supertip="Bank figures against LegCalc."/>
+              <button id="sfGoReconSummary" label="ReconSummary" image="sfiCompareSmall" onAction="RibbonGoTo" supertip="Counts and the largest difference per measure."/>
+              <menuSeparator id="sfGoSepTests" title="Tests"/>
+              <button id="sfGoTestCatalogue" label="TestCatalogue" image="sfiTableSmall" onAction="RibbonGoTo" supertip="Results compared with independently derived values."/>
+              <button id="sfGoFormulaTest" label="FormulaTest" image="sfiTableSmall" onAction="RibbonGoTo" supertip="The SFT_* worksheet functions against test values."/>
+              <menuSeparator id="sfGoSepReference" title="Reference"/>
+              <button id="sfGoBaselvsCRR" label="Basel_vs_CRR" image="sfiBookSmall" onAction="RibbonGoTo" supertip="CRE22 and the CRR compared, with the workbook treatment."/>
+              <button id="sfGoREADME" label="README" image="sfiInfoSmall" onAction="RibbonGoTo" supertip="Conventions, methodology summary and reference card."/>
+            </menu>
+          </splitButton>
+          <button id="sfNavigationBar" label="Navigation bar" size="large" image="sfiNavigationBarLarge" keytip="B"
+                  screentip="Navigation bar"
+                  supertip="Show or hide the bar of sheet links on the left of every sheet. The workbook is saved with the bar as it is."
+                  onAction="RibbonAction"/>
+        </group>
+
+        <group id="sfGrpHelp" label="Help">
+          <button id="sfHelp" label="Sheet help" size="large" image="sfiInfoLarge" keytip="H"
+                  screentip="Sheet help"
+                  supertip="Show the help of the sheet you are on."
+                  onAction="RibbonAction"/>
+          <button id="sfHelpReadme" label="README" image="sfiBookSmall" keytip="M"
+                  supertip="Open README: conventions, methodology summary and reference card."
+                  onAction="RibbonGoTo"/>
+          <button id="sfHelpChecks" label="Checks" image="sfiChecklistSmall" keytip="K"
+                  supertip="Open Checks: the errors, warnings and information lines of the last run."
+                  onAction="RibbonGoTo"/>
+        </group>
+
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

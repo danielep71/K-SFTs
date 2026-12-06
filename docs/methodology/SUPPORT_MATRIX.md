@@ -175,7 +175,9 @@ The prototype breaks both rules. By my decision of 2026-10-30:
 
 None of these is planned; each needs its own issue and my decision:
 
-- a ribbon or other custom user interface;
+- a custom user interface beyond the K-SFTs Ribbon tab, the navigation bar and the sheet buttons: a task pane or a
+  user form (the Ribbon was brought into v1.0.0 by my decision of 2026-12-06,
+  [#342](https://github.com/danielep71/K-SFTs/issues/342), [RIBBON.md](../RIBBON.md));
 - advanced CSV import;
 - a standalone Python engine;
 - new prudential methods: internal models (CRR Art. 221, CRE32, CRE53), the

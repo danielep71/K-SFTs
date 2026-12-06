@@ -26,7 +26,7 @@ Option Private Module
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   Runs eight cases in a fixed order between TEST_Harness.BeginRun and
+'   Runs nine cases in a fixed order between TEST_Harness.BeginRun and
 '   TEST_Harness.EndRun, on the inputs of the workbook it is run in:
 '     - help-on-every-sheet: btn_Help exists on all 18 sheets, runs
 '       ShowSheetHelp and is at the same place
@@ -41,6 +41,11 @@ Option Private Module
 '     - navigation-bar: every sheet has the shapes of the navigation bar, its two
 '       triangles run ToggleNavigationBar, and the clicks hide and show column A
 '       and every shape of the bar on every sheet
+'     - ribbon: every Go to control of the K-SFTs Ribbon tab maps to the
+'       code name of a sheet of this workbook, and the command controls map
+'       to the macros of the sheet buttons (M_Ribbon.RibbonSheet and
+'       RibbonMacro); Excel does not let VBA read the Ribbon itself, so the
+'       tab and its clicks are looked at by hand
 '   A click is made in silent mode, so no message box opens. The mouse itself,
 '   the look of a shape and the protection of the sheet are not simulated.
 '
@@ -53,8 +58,8 @@ Option Private Module
 '
 ' DEPENDENCIES
 '   TEST_Harness; M_Main (RunSFT, ValidateInputs, ClearOutputs,
-'   ShowSheetHelp, ToggleNavigationBar, NavigationBarShown, RunSFT_Silent and gSilent)
-'   and the sheets of the template;
+'   ShowSheetHelp, ToggleNavigationBar, NavigationBarShown, RunSFT_Silent and gSilent),
+'   M_Ribbon (RibbonSheet, RibbonMacro) and the sheets of the template;
 '   the VBA and Excel object models.
 '
 ' NOTES
@@ -87,8 +92,8 @@ Option Private Module
 '------------------------------------------------------------------------------
     'A complete run starts every case and evaluates every assertion once
     Private Const SUITE_NAME                As String = "buttons"           'Suite name written to the log
-    Private Const EXPECTED_CASES            As Long = 8                     'Cases a complete run starts
-    Private Const EXPECTED_ASSERTIONS       As Long = 18                    'Assertions a complete run evaluates
+    Private Const EXPECTED_CASES            As Long = 9                     'Cases a complete run starts
+    Private Const EXPECTED_ASSERTIONS       As Long = 20                    'Assertions a complete run evaluates
 
     'The sheets of the template, in tab order, and the three that carry commands
     Private Const HELP_SHEETS               As String = "Home,Params,NettingSets,Transactions,Dashboard," & _
@@ -118,6 +123,17 @@ Option Private Module
     Private Const NAV_TOGGLE_MACRO          As String = "ToggleNavigationBar"   'Macro of both triangles
     Private Const NAV_TOGGLE_HIDE           As String = "NavBarHide"        'Triangle that hides the bar
     Private Const NAV_TOGGLE_SHOW           As String = "NavBarShow"        'Triangle that shows the bar
+
+    'The controls of the K-SFTs Ribbon tab (src/workbook/customUI14.xml) and the macros of the commands
+    Private Const RIBBON_GO_CONTROLS        As String = "sfGo,sfGoHome,sfDashboard,sfGoDashboard,sfHelpReadme,sfGoREADME," & _
+        "sfHelpChecks,sfGoChecks,sfGoParams,sfGoNettingSets,sfGoTransactions," & _
+        "sfGoResults,sfGoPositions,sfGoLegCalc,sfGoBankNettingSets," & _
+        "sfGoReconciliation,sfGoBankTransactions,sfGoTransactionReconciliation," & _
+        "sfGoReconSummary,sfGoTestCatalogue,sfGoFormulaTest,sfGoBaselvsCRR"
+    Private Const RIBBON_COMMAND_CONTROLS   As String = "sfRun,sfRunMenuRun,sfValidateInputs,sfClearOutputs," & _
+        "sfNavigationBar,sfHelp"
+    Private Const RIBBON_COMMAND_MACROS     As String = "RunSFT,RunSFT,ValidateInputs,ClearOutputs," & _
+        "ToggleNavigationBar,ShowSheetHelp"
 
     'Names of the workbook cells the cases read
     Private Const NAME_CHECKS               As String = "Checks_Header"     'First header cell of Checks
@@ -152,7 +168,7 @@ Public Sub RunButtonTests()
 ' PURPOSE
 '   Run the button suite. A passing run ends with
 '   RESULT=PASS; suite=buttons; operation=PASS; completeness=COMPLETE;
-'   cases=8; assertions=18; failures=0; cleanup=PASS; recovery=NONE.
+'   cases=9; assertions=20; failures=0; cleanup=PASS; recovery=NONE.
 '
 ' WHY THIS EXISTS
 '   It is the documented test entry point of the suite.
@@ -223,7 +239,7 @@ Private Sub RunSuite()
 '
 ' BEHAVIOR
 '   1. Captures Calculation, EnableEvents, ScreenUpdating and the active sheet.
-'   2. Starts the run and runs the eight cases.
+'   2. Starts the run and runs the nine cases.
 '   3. Puts silent mode, the application state and the active sheet back, and
 '      ends the run.
 '
@@ -275,6 +291,7 @@ Private Sub RunSuite()
         CaseClickHelpButton
         CasePressFeedback
         CaseNavigationBar
+        CaseRibbon
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -1133,6 +1150,100 @@ CaseFailed:
 
 End Sub
 
+Private Sub CaseRibbon()
+
+'
+'------------------------------------------------------------------------------
+'                        CHECK THE MAPS OF THE RIBBON
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Every Go to control of the K-SFTs Ribbon tab maps to the code name of a
+'   sheet of this workbook, and every command control maps to the macro of
+'   the sheet buttons it stands for. 2 assertions.
+'
+' WHY THIS EXISTS
+'   tools/test_ribbon_contract.py checks the Ribbon source against the maps
+'   of M_Ribbon without Excel; only Excel can show that the code names of
+'   the imported workbook are the ones the maps give. Excel does not let VBA
+'   read the Ribbon itself, so that the tab appears and that a click runs
+'   its command are looked at by hand, in the Excel run.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Lists the Go to controls whose code name is no sheet of this workbook,
+'   and compares the macros of the command controls with the expected ones.
+'
+' ERROR POLICY
+'   An unexpected error is recorded as an error of the case, then silent
+'   mode, the application state and the active sheet are put back.
+'
+' DEPENDENCIES
+'   M_Ribbon.RibbonSheet, RibbonMacro; HasCodeName; TEST_Harness.
+'
+' NOTES
+'   The control lists are constants of this module; the static tests check
+'   that they are the controls of src/workbook/customUI14.xml.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "TEST_Buttons.CaseRibbon"
+
+    Dim ControlId       As Variant  'Each control of the lists
+    Dim Unknown         As String   'Go to controls whose sheet this workbook lacks
+    Dim Mapped          As String   'Macros of the command controls, each followed by a comma
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Record an unexpected error as an error of the case
+        On Error GoTo CaseFailed
+
+'------------------------------------------------------------------------------
+' RUN CASE
+'------------------------------------------------------------------------------
+    'Start the case
+        TEST_Harness.BeginCase "ribbon"
+    'Every Go to control opens a sheet of this workbook
+        For Each ControlId In VBA.Split(RIBBON_GO_CONTROLS, ",")
+            If Not HasCodeName(M_Ribbon.RibbonSheet(VBA.CStr(ControlId))) Then
+                Unknown = Unknown & ControlId & "; "
+            End If
+        Next ControlId
+        TEST_Harness.AssertEqualText "ribbon-go-to-controls-open-a-sheet", vbNullString, Unknown
+    'Every command control runs the macro of its sheet button
+        For Each ControlId In VBA.Split(RIBBON_COMMAND_CONTROLS, ",")
+            Mapped = Mapped & M_Ribbon.RibbonMacro(VBA.CStr(ControlId)) & ","
+        Next ControlId
+        TEST_Harness.AssertEqualText "ribbon-commands-run-the-button-macros", RIBBON_COMMAND_MACROS & ",", Mapped
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+CaseFailed:
+    'Record the unexpected error first, while the error is still the live one
+        TEST_Harness.RecordCaseError
+    'Put silent mode, the application state and the sheet back, ignoring a failure
+        On Error Resume Next
+        RestoreWorkbook
+
+End Sub
+
 '
 '------------------------------------------------------------------------------
 '
@@ -1140,6 +1251,42 @@ End Sub
 '
 '------------------------------------------------------------------------------
 '
+
+Private Function HasCodeName( _
+    ByVal CodeName As String) _
+    As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                 TELL WHETHER A SHEET HAS A CODE NAME
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Tell whether a worksheet of this workbook has the code name, which is
+'   how M_Ribbon finds the sheet of a Go to control.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Sheet           As Object   'Each worksheet of this workbook
+
+'------------------------------------------------------------------------------
+' LOOK
+'------------------------------------------------------------------------------
+    'An empty code name is no sheet
+        If VBA.LenB(CodeName) = 0 Then Exit Function
+    'Compare with the code name of each worksheet
+        For Each Sheet In ThisWorkbook.Worksheets
+            If VBA.StrComp(Sheet.CodeName, CodeName, vbTextCompare) = 0 Then
+                HasCodeName = True
+                Exit Function
+            End If
+        Next Sheet
+
+End Function
 
 Private Function BarMissing( _
     ByVal Sheet As Object) _

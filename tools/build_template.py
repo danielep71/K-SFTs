@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import navigation_bar
+import ribbon_template
 import xlsxwriter  # type: ignore[import-untyped,import-not-found,unused-ignore]
 from xlsxwriter.utility import (  # type: ignore[import-untyped,import-not-found,unused-ignore]
     xl_col_to_name,
@@ -1331,4 +1332,5 @@ def add_shapes(path: Path) -> None:
 
 add_shapes(OUT)
 navigation_bar.draw(OUT, TITLES)
+ribbon_template.write(ROOT)
 print("written", OUT.relative_to(ROOT), "-", len(rows), "catalogue tests,", len(TESTS), "formula tests")

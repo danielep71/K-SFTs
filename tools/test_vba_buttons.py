@@ -16,6 +16,7 @@ import unittest
 from pathlib import Path
 
 import navigation_bar
+import test_ribbon_contract as ribbon
 from test_template_buttons import (
     COMMAND_SHEETS,
     COMMANDS,
@@ -260,6 +261,19 @@ class ButtonSuiteTest(unittest.TestCase):
         self.assertLess(body.index("BarProblems(False)"), body.index("BarProblems(True)"))
         self.assertIn("M_Main.NavigationBarShown", self.bodies["RestoreWorkbook"])
         self.assertIn("M_Main.ToggleNavigationBar", self.bodies["RestoreWorkbook"])
+
+    def test_the_ribbon_case_checks_the_controls_of_the_ribbon_source(self) -> None:
+        go = set(string_constant(self.text, "RIBBON_GO_CONTROLS").split(","))
+        self.assertEqual(go, set(ribbon.vba_map("RibbonSheet")))
+        commands = string_constant(self.text, "RIBBON_COMMAND_CONTROLS").split(",")
+        macros = string_constant(self.text, "RIBBON_COMMAND_MACROS").split(",")
+        self.assertEqual(dict(zip(commands, macros, strict=True)), ribbon.vba_map("RibbonMacro"))
+        # The macros are those the sheet buttons run, plus the toggle and Help.
+        sheet_buttons = {macro for _, macro, _, _ in COMMANDS} | {HELP[1], navigation_bar.TOGGLE_MACRO[4:]}
+        self.assertEqual(set(macros), sheet_buttons)
+        body = self.cases["CaseRibbon"]
+        for needed in ("M_Ribbon.RibbonSheet(", "M_Ribbon.RibbonMacro(", "HasCodeName("):
+            self.assertIn(needed, body)
 
 
 if __name__ == "__main__":
