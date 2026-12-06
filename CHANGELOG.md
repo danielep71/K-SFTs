@@ -89,8 +89,8 @@ to v1.0.0.
   starts. Help opens its message box after the macro has returned
   (`ShowSheetHelpNow`, run by `Application.OnTime`; at once in silent mode),
   because a message box opened inside the macro stayed over a button still
-  drawn pressed. All four buttons were seen reacting in Excel; the Help
-  change is not yet seen there (#340).
+  drawn pressed. All four buttons were seen reacting in Excel, and Help was
+  seen showing its message box with the button released (#340).
 - A button suite for Excel exists (#340): `TEST_Buttons.RunButtonTests` checks
   that every sheet has its Help button at the fixed place with `ShowSheetHelp`
   assigned, that NettingSets, Transactions and Results each hold their group
