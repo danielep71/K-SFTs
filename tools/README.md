@@ -413,7 +413,9 @@ log format, not a recorded run.
 `Sync-KSFT-VBA.ps1` imports the repository's VBA into a workbook built from
 `src/workbook/SFT_Template.xlsx`, by Excel's VBA object model, in the mode
 and with the components that `vba-projects.json` lists. The `.cmd` files
-run it for a workbook dragged onto them. A development synchronization
+run it for a workbook dragged onto them; `Build-KSFT.cmd` builds the
+workbook from the template first (`-FromTemplate`, `-IncludeSheets`) and takes
+the mode and the path as arguments. A development synchronization
 also prepares an Excel run's evidence folder: it removes an earlier run's
 files and exports the workbook's modules. With `-RecordRun`, or
 `Record-KSFT-ExcelRun.cmd`, it also runs `SaveExampleEvidence` in the saved
