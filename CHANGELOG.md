@@ -330,9 +330,25 @@ to v1.0.0.
   mode, events and screen updating are as they were, that a failed or stopped
   run leaves no result of an earlier run, and that a rerun gives the same
   total and rows. It is in the development manifest and checked statically by
-  `test_vba_lifecycle.py`; it has not been run in Excel yet, and its evidence
-  is not part of `check_excel_run.py`. No change to the production modules or
-  the template.
+  `test_vba_lifecycle.py`. Run in Excel 16.0 (build 20527, 64-bit) on
+  2026-12-06 at `f07605f`: 7 cases, 30 assertions, 0 failures, state restored;
+  its evidence is not part of `check_excel_run.py`. No change to the production
+  modules or the template.
+- The v0.3.0 assurance index exists (#176): `docs/methodology/ASSURANCE.md`
+  lists, for each issue of the milestone that assures something (#172, #248,
+  #220, #173, #337, #174, #175, #176), what it assures, the pull requests and
+  commits behind it, what was run in Excel and what only in LibreOffice, what
+  is not validated, and the open findings, among them the Excel suite of
+  #176 and #351. Documentation only.
+- The LibreOffice harness no longer raises error 13 for a text where a date
+  is expected (#351): LibreOffice reads `Not Text Like Pattern`, in
+  `CORE_Util.ToSerial`, as `(Not Text) Like Pattern` and fails, VBA reads
+  `Not (Text Like Pattern)` and returns "missing". The harness now writes the
+  parentheses in its in-memory copy, so a text in the reporting date stops the
+  run with "Reporting date missing or not a date." as it does in Excel; the
+  scenario of the reporting date and a seventh lifecycle say so, and the
+  lifecycle of a failed run now deletes the workbook name of the Checks table
+  instead. No VBA or template change.
 - `python tools/run_tests.py` runs the gates, the numerical fixtures and the
   scenarios from one command and reads their exit status the same way: 0 pass,
   1 a failure, 2 a suite that could not run (for example without
@@ -371,6 +387,12 @@ setup*, the SFT prototype with the robustness fixes of its audit (#131,
 #141).
 
 ### Added
+
+- `tools/Build-KSFT.cmd` builds an `.xlsm` from
+  `src/workbook/SFT_Template.xlsx` and imports the repository's VBA, the
+  worksheet and `ThisWorkbook` code included, in one step: Development by
+  default (`src/` and `tests/modules/`), or Production. It runs no test and
+  records no Excel run (`Record-KSFT-ExcelRun.cmd` does). Not run in Excel yet.
 
 - Three SFT visual references in editable SVG and high-resolution PNG:
   netting-set aggregation, EU CRR uses and exposure calculation formulas

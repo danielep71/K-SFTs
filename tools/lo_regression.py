@@ -18,7 +18,10 @@ a library name; the bare name calls the same function), and the `Sheet.Protect`
 statement of M_Main is left out while every sheet is unprotected at load:
 Excel's `UserInterfaceOnly` lets the macros change a protected sheet, which
 LibreOffice does not, so without this the engine could not clear an output
-sheet and a second run would show the first run's rows.
+sheet and a second run would show the first run's rows. `Not Text Like Pattern`
+is written `Not (Text Like Pattern)`: VBA evaluates the comparison before
+`Not`, LibreOffice reads `(Not Text) Like Pattern` and raises error 13 for a
+text (CORE_Util.ToSerial, #351).
 
 launch_office, open_engine_document, run_macro and close_office are the harness that
 tools/run_fixtures.py reuses to run the numerical fixtures.
@@ -53,6 +56,7 @@ ERROR_CODES = {"#NUM!": 2036, "#VALUE!": 2015}  # CVErr numbers of the worksheet
 
 
 SHEET_PROTECT = re.compile(r"^[ \t]*Sheet\.Protect\b(?:[^\n]*_\n)*[^\n]*", re.M)
+NOT_LIKE = re.compile(r'\bNot (\w+) Like ("(?:[^"\n]|"")*")')
 STRING_LITERAL = re.compile(r'("(?:[^"\n]|"")*")')
 VBA_QUALIFIER = re.compile(r"(?<![\w.])VBA\.(?=[A-Za-z])")
 
@@ -68,6 +72,7 @@ def shim(source: str) -> str:
     source = "\n".join(line for line in lines if not line.startswith("Attribute VB_"))
     source = re.sub(r"vbObjectError \+ (\d+)", lambda m: str(-2147221504 + int(m.group(1))), source)
     source = source.replace("Option Private Module", "")
+    source = NOT_LIKE.sub(r"Not (\1 Like \2)", source)
     source = SHEET_PROTECT.sub("        'Sheet.Protect left out: LibreOffice does not honour UserInterfaceOnly", source)
     source = source.replace("Application.CalculationState <> xlDone", "False")
     source = re.sub(r"^\s*Debug\.Print .*$", "", source, flags=re.M)

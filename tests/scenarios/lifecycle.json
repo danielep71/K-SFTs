@@ -148,7 +148,7 @@
   },
   {
    "id": "valid-raised-valid",
-   "description": "A run that ends in a VBA error withdraws the earlier results and says so on Checks, and the next valid run restores the first run's tables",
+   "description": "A run that ends in a VBA error (the name of the Checks table is missing, so Checks cannot be written) withdraws the earlier results, and the next valid run, with the name put back, restores the first run's tables",
    "base": "illustrative-mna-mixed-products",
    "phases": [
     {
@@ -163,9 +163,8 @@
     {
      "steps": [
       {
-       "op": "set_name",
-       "name": "AsOfDate",
-       "value": "tomorrow"
+       "op": "delete_name",
+       "name": "Checks_Header"
       }
      ],
      "expect": {
@@ -174,19 +173,14 @@
       "transaction_rows": {
        "CRR-MNA": 0
       },
-      "checks": [
-       {
-        "severity": "ERROR",
-        "contains": "results withdrawn"
-       }
-      ]
+      "checks_unreadable": true
      },
      "matches_fresh": true
     },
     {
      "steps": [
       {
-       "op": "reload"
+       "op": "restore_names"
       }
      ],
      "expect": {
@@ -289,6 +283,61 @@
      "expect": {
       "line": "OK"
      },
+     "matches_fresh": true
+    }
+   ]
+  },
+  {
+   "id": "valid-text-date-valid",
+   "description": "A text for the reporting date stops the next run with the message of a missing date and withdraws the earlier results; the run with the date written again restores the first run's tables",
+   "base": "illustrative-mna-mixed-products",
+   "phases": [
+    {
+     "steps": [],
+     "expect": {
+      "line": "OK",
+      "statuses": {
+       "CRR-MNA": "VALID"
+      }
+     }
+    },
+    {
+     "steps": [
+      {
+       "op": "set_name",
+       "name": "AsOfDate",
+       "value": "tomorrow"
+      }
+     ],
+     "expect": {
+      "line": "STOPPED",
+      "results_empty": true,
+      "transaction_rows": {
+       "CRR-MNA": 0
+      },
+      "checks": [
+       {
+        "severity": "ERROR",
+        "contains": "Reporting date missing or not a date",
+        "sheet": "Params"
+       }
+      ]
+     },
+     "matches_fresh": true
+    },
+    {
+     "steps": [
+      {
+       "op": "reload"
+      }
+     ],
+     "expect": {
+      "line": "OK",
+      "statuses": {
+       "CRR-MNA": "VALID"
+      }
+     },
+     "same_as": 1,
      "matches_fresh": true
     }
    ]
