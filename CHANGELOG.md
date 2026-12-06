@@ -357,6 +357,15 @@ to v1.0.0.
 
 ### Fixed
 
+- The workflow *Keep milestones issue-only* runs on `pull_request` instead of
+  `pull_request_target`, which GitHub blocks by default on public repositories:
+  from 2026-12-04 every run of the pull request events ended in a startup
+  failure, while the daily scan kept removing milestones. A pull request from
+  a fork has a read-only token, so only the scan clears its milestone. The
+  gate `workflow-invariants` fixes the event, the fork guard and the
+  condition, and its tests break each of them. The workflow's own run on this
+  change is its first test.
+
 - Label reconciliation never deletes a label still in use (#277): before
   any change it checks every label planned for deletion against issues and
   pull requests, open or closed, and fails with nothing changed if one is in
