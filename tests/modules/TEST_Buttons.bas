@@ -1124,7 +1124,10 @@ Private Sub ClickButton( _
 ' WHY THIS EXISTS
 '   The macros of the buttons read the active sheet (ShowSheetHelp) or the
 '   workbook; none reads Application.Caller, which Application.Run does not
-'   set. The mouse is not simulated.
+'   set. The mouse is not simulated. OnAction of a shape of the template reads
+'   "[0]!Macro", where [0] is this workbook for a click; Application.Run takes
+'   it for a workbook "0.xlsx", so the macro is run by its name, qualified
+'   with the name of this workbook.
 '
 ' ERROR POLICY
 '   An error of the macro propagates to the case.
@@ -1138,8 +1141,8 @@ Private Sub ClickButton( _
 '------------------------------------------------------------------------------
     'The sheet of the shape is the active one, as it is for a click
         Sheet.Activate
-    'Run the assigned macro
-        Application.Run Button.OnAction
+    'Run the assigned macro by name, in this workbook
+        Application.Run "'" & VBA.Replace(ThisWorkbook.Name, "'", "''", 1, -1, vbBinaryCompare) & "'!" & MacroOf(Button)
 
 End Sub
 

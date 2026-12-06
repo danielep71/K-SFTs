@@ -100,9 +100,11 @@ class ButtonSuiteTest(unittest.TestCase):
 
     def test_every_click_is_made_in_silent_mode_with_the_sheet_active(self) -> None:
         click = self.bodies["ClickButton"]
-        self.assertLess(
-            click.index("Sheet.Activate"), click.index("Application.Run Button.OnAction")
-        )
+        self.assertLess(click.index("Sheet.Activate"), click.index("        Application.Run "))
+        # OnAction reads "[0]!Macro", which Application.Run takes for a workbook "0.xlsx": run the name, qualified
+        self.assertNotIn("        Application.Run Button.OnAction", click)
+        self.assertIn("ThisWorkbook.Name", click)
+        self.assertIn("MacroOf(Button)", click)
         for name in (
             "CaseClickRunButton",
             "CaseClickValidateButton",
