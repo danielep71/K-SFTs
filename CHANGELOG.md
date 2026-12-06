@@ -66,8 +66,10 @@ to v1.0.0.
   `TRAFFIC_APP_PRIVATE_KEY` in `analytics` before integration; retire the old
   personal token only after a successful collection. Tests enforce that the
   key and installation token stay in their respective steps (#272).
-- The active release branch is `release/0.3.0`, created from the `v0.2.0`
-  commit; task branches start from it, and Dependabot targets it (#228).
+- The active release branch is `release/1.0.0`, created from `main` on
+  2026-12-06 for the milestone v1.0.0; task branches start from it, and
+  Dependabot targets it. It follows `release/0.3.0`, which was created from the
+  `v0.2.0` commit and kept after its milestone closed without a release (#228).
   The closed `release/0.1.0` and `release/0.2.0` are deleted; `main` keeps
   their content (#232).
 - The README header follows my other engine's: a *Release 0.2.0* badge

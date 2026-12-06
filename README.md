@@ -158,7 +158,7 @@ should be relied on.
 ```sh
 git clone https://github.com/danielep71/K-SFTs.git
 cd K-SFTs
-git switch release/0.3.0
+git switch release/1.0.0
 python tools/check.py
 ```
 
