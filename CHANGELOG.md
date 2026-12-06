@@ -80,8 +80,9 @@ to v1.0.0.
   room for the wider margin the Help button moved from 1,256 px to 1,368 px
   from the left edge of the sheet; the last frozen row of Home and the
   placeholders is a little taller, to hold the top block. Checked with the
-  static gates and the LibreOffice regression; the hide and the show are not
-  yet run in Excel.
+  static gates and the LibreOffice regression, and in Excel: the hide and the
+  show of the bar, with its shapes, passed on every sheet (the
+  `navigation-bar` case of `TEST_Buttons`, 2026-12-06).
 
 ### Changed
 
@@ -134,9 +135,8 @@ to v1.0.0.
   `RESULT=PASS; suite=buttons; cases=8; assertions=18`.
   `tools/test_vba_buttons.py` checks its counts, its order, its cleanup and
   that the sheets, shapes and macros it names are those the template builder
-  writes. The mouse is not simulated. The first seven cases ran in Excel on
-  2026-12-06: PASS (7 cases, 14 assertions, 0 failures); the navigation-bar
-  case is not yet run in Excel. A shape bound to
+  writes. The mouse is not simulated. The suite ran in Excel on 2026-12-06:
+  PASS (8 cases, 18 assertions, 0 failures). A shape bound to
   another workbook fails the suite instead of being clicked as this
   workbook's macro (#340).
 - The template has 18 sheets in a new tab order: Home, Params, NettingSets,
