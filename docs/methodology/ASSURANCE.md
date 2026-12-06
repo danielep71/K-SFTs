@@ -12,13 +12,16 @@ nothing that the linked records do not show, and it lists the open findings,
 because a material finding blocks the acceptance of the milestone.
 
 > [!IMPORTANT]
-> **Status on 2026-12-06: not accepted.** No rule is validated: every expected
+> **Status on 2026-12-06: accepted with the limits below, by my decision of the
+> same day.** The milestone is closed; no version, tag or release is made from
+> it. Accepted does not mean validated: no rule is validated, every expected
 > value is `illustrative`, produced by my own Python reference, and no
 > `published` or `independent` case exists
 > ([TEST_CASES.md](TEST_CASES.md#completeness-policy)). The lifecycle suite for
 > Excel ([#353](https://github.com/danielep71/K-SFTs/pull/353)) was run on
 > 2026-12-06 and passed. The calculation is as in the 0.2.0 prototype, with
-> the refusals and labels of #248.
+> the refusals and labels of #248. The one open finding that touches the
+> workbook, #351, moved to v1.0.0 by the same decision.
 
 ## Contents
 
@@ -41,7 +44,7 @@ because a material finding blocks the acceptance of the milestone.
 | [#337](https://github.com/danielep71/K-SFTs/issues/337) Citations | The VBA comments and the template cite what RULES.md shows; none left open | [#338](https://github.com/danielep71/K-SFTs/pull/338) | As #173 | As #173 |
 | [#174](https://github.com/danielep71/K-SFTs/issues/174) Fixtures | 19 numerical fixtures (the demo portfolio's 11 netting sets, 8 targeted cases and the three refusals) with expected values from the Python reference only, a runner and a required CI step | [#339](https://github.com/danielep71/K-SFTs/pull/339), `ae90ec0` | No VBA or template change | LibreOffice, not Excel; `illustrative` |
 | [#175](https://github.com/danielep71/K-SFTs/issues/175) Tests | 19 more fixtures on the edges of the rules and the regressions of #141 (38 in all), 94 calls of the `SFT_*` functions, 33 workbook scenarios, the reconciliation of every fixture's outputs, one command for all suites | [#345](https://github.com/danielep71/K-SFTs/pull/345), [#346](https://github.com/danielep71/K-SFTs/pull/346), [#347](https://github.com/danielep71/K-SFTs/pull/347), [#350](https://github.com/danielep71/K-SFTs/pull/350) | My run at `15ce2f3` covers the unchanged `src/`; no new run | The Boolean fix of #141 item 4 shows only in Excel (FormulaTest F-18, F-22) |
-| [#176](https://github.com/danielep71/K-SFTs/issues/176) Lifecycle | Seven lifecycles in one document (reruns, valid, INCOMPLETE, stopped, raised, damaged header, fewer rows, a text date): no earlier run leaves a row, figure or message behind. In Excel, `TEST_Lifecycle` shows that a run, a validation, a clearing, a failed run and a stopped run leave calculation mode, events and screen updating as they were, and that a rerun gives the same results | [#352](https://github.com/danielep71/K-SFTs/pull/352), `bb12031`; [#357](https://github.com/danielep71/K-SFTs/pull/357); [#353](https://github.com/danielep71/K-SFTs/pull/353) | My run at `f07605f` on 2026-12-06: `TEST_Lifecycle.RunLifecycleTests` PASS (7 cases, 30 assertions, 0 failures, cleanup PASS) and `check_excel_run.py` PASS (compile PASS) | The suite's evidence is copied here, not recorded by `check_excel_run.py`; one host and one build; it runs on the template's inputs only |
+| [#176](https://github.com/danielep71/K-SFTs/issues/176) Lifecycle | Seven lifecycles in one document (reruns, valid, INCOMPLETE, stopped, raised, damaged header, fewer rows, a text date): no earlier run leaves a row, figure or message behind. In Excel, `TEST_Lifecycle` shows that a run, a validation, a clearing, a failed run and a stopped run leave calculation mode, events and screen updating as they were, and that a rerun gives the same results | [#352](https://github.com/danielep71/K-SFTs/pull/352), `bb12031`; [#357](https://github.com/danielep71/K-SFTs/pull/357), `e6b2dc3`; [#353](https://github.com/danielep71/K-SFTs/pull/353), `8f6ba53` | My run at `f07605f` on 2026-12-06: `TEST_Lifecycle.RunLifecycleTests` PASS (7 cases, 30 assertions, 0 failures, cleanup PASS) and `check_excel_run.py` PASS (compile PASS) | The suite's evidence is copied here, not recorded by `check_excel_run.py`; one host and one build; it runs on the template's inputs only |
 
 <a id="what-was-run-and-where"></a>
 
@@ -69,7 +72,7 @@ their Git blob ids are those of `f07605f` (`TEST_Lifecycle.bas` is
 
 | Finding | Where | Effect | Status |
 | --- | --- | --- | --- |
-| A text in a date cell stops the run with error 13 and no figure, instead of naming the cell | [#351](https://github.com/danielep71/K-SFTs/issues/351) | No wrong figure: the results are withdrawn; the message is unclear | Open, P3, v0.3.0: the premise was corrected (error 13 is LibreOffice's, not Excel's, #357); my check in Excel of the message and of the single rejected transaction is still to do |
+| A text in a date cell stops the run with error 13 and no figure, instead of naming the cell | [#351](https://github.com/danielep71/K-SFTs/issues/351) | No wrong figure: the results are withdrawn; the message is unclear | Open, P3, **moved to v1.0.0** on 2026-12-06: the premise was corrected (error 13 is LibreOffice's, not Excel's, #357); the reporting-date cell refuses a typed text; a pasted text stops the run in Excel (seen on 2026-12-06: "Errors 1", Results empty), but the text on Checks and the case of a transaction date are not yet seen. Not a blocker: no wrong figure |
 | The total row of a run in which every netting set is withheld shows 0 | [PROTOTYPE.md](PROTOTYPE.md#status) | Disclosed by the status text ("0 of n netting set(s) VALID; n withheld"); the reconciliation asserts it | Kept by my decision of 2026-12-04 |
 | No rule is validated | [TEST_CASES.md](TEST_CASES.md#completeness-policy) | Every output is implemented and traced, none validated | By design until a `published` or `independent` case exists |
 
