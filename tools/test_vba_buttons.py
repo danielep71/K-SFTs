@@ -105,6 +105,12 @@ class ButtonSuiteTest(unittest.TestCase):
         self.assertNotIn("        Application.Run Button.OnAction", click)
         self.assertIn("ThisWorkbook.Name", click)
         self.assertIn("MacroOf(Button)", click)
+        # a shape bound to another workbook is refused, never run as this workbook's macro
+        self.assertLess(
+            click.index("Not BoundHere(Button)"), click.index("        Application.Run ")
+        )
+        for case in ("CaseHelpOnEverySheet", "CaseCommandsInGroups"):
+            self.assertIn("BoundHere(Button)", self.cases[case], case)
         for name in (
             "CaseClickRunButton",
             "CaseClickValidateButton",
