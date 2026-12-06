@@ -22,7 +22,8 @@
         "src/modules/SFT_Formulas.bas",
         "src/workbook/M_Main.bas",
         "tests/modules/TEST_Examples.bas",
-        "tests/modules/TEST_Harness.bas"
+        "tests/modules/TEST_Harness.bas",
+        "tests/modules/TEST_Lifecycle.bas"
       ]
     }
   }

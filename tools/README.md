@@ -413,7 +413,9 @@ log format, not a recorded run.
 `Sync-KSFT-VBA.ps1` imports the repository's VBA into a workbook built from
 `src/workbook/SFT_Template.xlsx`, by Excel's VBA object model, in the mode
 and with the components that `vba-projects.json` lists. The `.cmd` files
-run it for a workbook dragged onto them. A development synchronization
+run it for a workbook dragged onto them; `Build-KSFT.cmd` builds the
+workbook from the template first (`-FromTemplate`, `-IncludeSheets`) and takes
+the mode and the path as arguments. A development synchronization
 also prepares an Excel run's evidence folder: it removes an earlier run's
 files and exports the workbook's modules. With `-RecordRun`, or
 `Record-KSFT-ExcelRun.cmd`, it also runs `SaveExampleEvidence` in the saved
@@ -524,9 +526,11 @@ its last value and could hide, say, a second `issues:` entry.
   same pull request, while every push or manual run has a group of its own.
 - **Default-branch writes:** the condition of `labels-sync.yml`'s
   `reconcile` job must check the default branch.
-- **`pr-milestones.yml`:** its events, its `permissions: {}`, its single
-  `reconcile` job with `pull-requests: write` and its default-branch
-  condition are fixed; the job has one inline `run` step and no `${{` in its
+- **`pr-milestones.yml`:** its events (`pull_request`, never
+  `pull_request_target`, which GitHub blocks by default on public
+  repositories), its `permissions: {}`, its single `reconcile` job with
+  `pull-requests: write` and its condition (a pull request of this
+  repository, the schedule, or the default branch) are fixed; the job has one inline `run` step and no `${{` in its
   code. Its concurrency queues each pull request's events separately from
   the scans, and never cancels.
 - **`link-check.yml`:** its only events are `schedule` and

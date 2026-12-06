@@ -235,6 +235,18 @@ class WorkflowInvariantTests(unittest.TestCase):
         self.repo.on("pr-milestones.yml")["pull_request"] = None
         self.assertFinding("pr-milestones.yml: events changed")
 
+    def test_milestones_does_not_use_pull_request_target(self) -> None:
+        # GitHub blocks pull_request_target on public repositories by default.
+        events = self.repo.on("pr-milestones.yml")
+        events["pull_request_target"] = events.pop("pull_request")
+        self.assertFinding("pr-milestones.yml: events changed")
+
+    def test_milestones_condition_keeps_the_fork_guard(self) -> None:
+        job = self.repo.job("pr-milestones.yml", "reconcile")
+        job["if"] = job["if"].replace(
+            " && github.event.pull_request.head.repo.full_name == github.repository", "")
+        self.assertFinding("pr-milestones.yml: reconcile's condition must be")
+
     def test_milestones_workflow_permissions(self) -> None:
         self.repo.workflows["pr-milestones.yml"]["permissions"] = {"contents": "read"}
         self.assertFinding("pr-milestones.yml: workflow-level permissions must be {}")
