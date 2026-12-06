@@ -59,6 +59,30 @@ Use only the categories an entry needs.
 Work of *v0.3.0 - Methodology and numerical assurance*. Later milestones lead
 to v1.0.0.
 
+### Added
+
+- A navigation bar in column A of every sheet, and a triangle that hides and
+  shows it (#341). The bar lists the 18 sheets in six sections (Start,
+  Inputs, Outputs, Reconciliation, Tests, Reference), each sheet a button with
+  a link to it, the current sheet highlighted and not linked, and the tab
+  colour of each sheet on its button. Start and Inputs sit in the frozen rows,
+  so they never scroll; the other sections sit below them and scroll with the
+  rows. Columns A (18 wide, in the colour of the brand band) and B (a 2-wide
+  gutter) are frozen on every sheet, so the bar stays in view when a sheet
+  scrolls sideways; no table, header or input column moved. The small
+  triangle in B1 of every sheet runs `ToggleNavigationBar`: it hides column A
+  and all the shapes of the bar on every sheet at once, and shows them
+  again; the links need no macro, so the bar works with macros disabled. The
+  bar is drawn into the template by `tools/navigation_bar.py`, which
+  `tools/build_template.py` calls, and `tools/test_navigation_bar.py` checks
+  that every sheet holds both blocks and both triangles, links every other
+  sheet in order and that `M_Main` names them as the tool draws them. To make
+  room for the wider margin the Help button moved from 1,256 px to 1,368 px
+  from the left edge of the sheet; the last frozen row of Home and the
+  placeholders is a little taller, to hold the top block. Checked with the
+  static gates and the LibreOffice regression; the hide and the show are not
+  yet run in Excel.
+
 ### Changed
 
 - The commands are shapes, not form controls. Run SFT, Validate inputs and
@@ -66,7 +90,7 @@ to v1.0.0.
   row of NettingSets, Transactions and Results, right of the title and of the
   frozen columns; the dark ones run the calculation, the light one clears.
   **Help** is a button on every sheet, a shape of its own with a fixed place:
-  1,256 px from the left edge of the sheet, at the far right of the title row
+  1,368 px from the left edge of the sheet, at the far right of the title row
   and 8 px right of the commands, and it never moves with the cells. It runs
   the new `ShowSheetHelp`, which shows what the sheet is for, how to fill or
   read it and its rules, in a message box (under 1,000 characters; the

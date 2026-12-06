@@ -56,6 +56,9 @@ Option Explicit
 '   ClearOutputs: empty every output sheet.
 '   ShowSheetHelp: show the help of the active sheet; the Help button of
 '   every sheet calls it.
+'   ToggleNavigationBar: hide the navigation bar of every sheet when it is
+'   shown, show it when it is hidden; the two triangles in B1 of every sheet
+'   call it.
 '   RunSFT_Silent: RunSFT for automation. Returns a machine-readable result
 '   line and raises errors instead of showing them.
 '   gSilent: Public flag for silent mode, set by RunSFT_Silent.
@@ -63,7 +66,7 @@ Option Explicit
 '   for the user interface only and lets the row groups of the README sheet
 '   expand and collapse.
 '   The sheet buttons call these by name (RunSFT, ValidateInputs,
-'   ClearOutputs, ShowSheetHelp). These macros are not
+'   ClearOutputs, ShowSheetHelp, ToggleNavigationBar). These macros are not
 '   listed in docs/PUBLIC_API.txt.
 '
 ' STATE OWNERSHIP
@@ -99,6 +102,12 @@ Option Explicit
 
     'Title of every message box
     Private Const MSG_TITLE             As String = "K-SFTs"    'The project name
+
+    'Shapes of the navigation bar, as tools/navigation_bar.py draws them
+    Private Const NAV_GROUP_TOP         As String = "NavBarTop"     'Block of the bar in the frozen rows
+    Private Const NAV_GROUP_REST        As String = "NavBar"        'Block of the bar below the frozen rows
+    Private Const NAV_TOGGLE_HIDE       As String = "NavBarHide"    'Triangle that hides the bar, shown with it
+    Private Const NAV_TOGGLE_SHOW       As String = "NavBarShow"    'Triangle that shows the bar, shown hidden
 
 '------------------------------------------------------------------------------
 ' PUBLIC STATE
@@ -607,6 +616,266 @@ Private Function SheetHelpText( _
 '------------------------------------------------------------------------------
     'The text built, empty for a sheet without help
         SheetHelpText = Text
+
+End Function
+
+'
+'------------------------------------------------------------------------------
+'
+'                               NAVIGATION BAR
+'
+'------------------------------------------------------------------------------
+'
+
+Public Sub ToggleNavigationBar()
+
+'
+'------------------------------------------------------------------------------
+'                 HIDE THE BAR WHEN SHOWN, SHOW IT WHEN HIDDEN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Button macro: hide the navigation bar when it is shown and show it when
+'   it is hidden, on every sheet at once: column A and all the shapes of the
+'   bar, with the triangle that does the opposite.
+'
+' WHY THIS EXISTS
+'   The two triangles in B1 of every sheet call this macro by name; the bar
+'   is drawn into the template by tools/navigation_bar.py.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Reads the state of the bar from column A of the first sheet, protects
+'   the sheets for the user interface only, then hides or shows column A
+'   and the bar's shapes on every worksheet. The workbook's Saved flag and
+'   screen updating are kept. A message is shown, or raised to the caller
+'   while gSilent is True, when an operation is running or a sheet cannot
+'   be changed.
+'
+' ERROR POLICY
+'   Reported in a message box, or raised to the caller while gSilent is
+'   True; the Saved flag and screen updating are restored first.
+'
+' DEPENDENCIES
+'   ProtectSheets, NavigationBarShown, ApplyNavigationBar, Notify
+'
+' NOTES
+'   The hyperlinks of the bar need no macro, so the bar works with macros
+'   disabled; only the triangles need them. tools/navigation_bar.py links
+'   the triangles to this name, as [0]!ToggleNavigationBar: renaming it
+'   would break them.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ToggleNavigationBar"
+
+    Dim ErrorNumber             As Long         'The error's number
+    Dim ErrorDescription        As String       'The error's description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Report an error instead of leaving it to Excel
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' REFUSE WHILE AN OPERATION RUNS
+'------------------------------------------------------------------------------
+    'Leave the bar as it is while a run is in progress
+        If mRunning Then
+            Notify "An SFT operation is already running.", vbExclamation
+            Exit Sub
+        End If
+
+'------------------------------------------------------------------------------
+' TOGGLE
+'------------------------------------------------------------------------------
+    'Protect for the user interface only, so that the macro can change the sheets
+        ProtectSheets
+    'Ask for the state the bar is not in
+        ApplyNavigationBar Not NavigationBarShown()
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error before any other call resets it
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Report it, or raise it to the caller in silent mode
+        If gSilent Then
+            Err.Raise ErrorNumber, PROC_NAME, "Navigation bar: " & ErrorDescription
+        End If
+        Notify "Navigation bar: " & ErrorDescription, vbExclamation
+
+End Sub
+
+Public Function NavigationBarShown() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                    TELL WHETHER THE BAR IS SHOWN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return True when the navigation bar is shown, that is, when column A of
+'   the first worksheet is not hidden.
+'
+' WHY THIS EXISTS
+'   The state of the bar is the one the workbook holds: it is saved with the
+'   file, and the toggle and the tests read it from here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True when the bar is shown; False when it is hidden.
+'
+' BEHAVIOR
+'   Reads Columns(1).Hidden of the first worksheet. ApplyNavigationBar sets
+'   it on every worksheet at once.
+'
+' ERROR POLICY
+'   None: a workbook without a worksheet raises Excel's own error.
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'The bar is shown while column A is visible
+        NavigationBarShown = Not ThisWorkbook.Worksheets(1).Columns(1).Hidden
+
+End Function
+
+Private Function ApplyNavigationBar( _
+    ByVal Shown As Boolean) _
+    As Long
+
+'
+'------------------------------------------------------------------------------
+'                      SHOW OR HIDE THE BAR ON EVERY SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Show or hide column A and the shapes of the navigation bar on every
+'   worksheet, and return the number of worksheets changed.
+'
+' INPUTS
+'   Shown
+'      True to show the bar, False to hide it.
+'
+' RETURNS
+'   The number of worksheets changed.
+'
+' BEHAVIOR
+'   On each worksheet: column A is hidden unless Shown; the two blocks of
+'   the bar and the triangle that hides it follow Shown; the triangle that
+'   shows it does the opposite. Keeps the workbook's Saved flag and screen
+'   updating.
+'
+' ERROR POLICY
+'   The first error is copied, the Saved flag and screen updating are
+'   restored, and the error is raised again.
+'
+' DEPENDENCIES
+'   None
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ApplyNavigationBar"
+
+    Dim Sheet                   As Worksheet    'Each worksheet
+    Dim Item                    As Shape        'Each shape of a sheet
+    Dim WasSaved                As Boolean      'The workbook's Saved flag before
+    Dim SavedScreen             As Boolean      'Screen updating before
+    Dim Changed                 As Long         'Worksheets changed
+    Dim ErrorNumber             As Long         'The error's number
+    Dim ErrorDescription        As String       'The error's description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Keep the Saved flag and screen updating, and change the sheets at once
+        WasSaved = ThisWorkbook.Saved
+        SavedScreen = Application.ScreenUpdating
+        On Error GoTo ErrorHandler
+        Application.ScreenUpdating = False
+
+'------------------------------------------------------------------------------
+' APPLY
+'------------------------------------------------------------------------------
+    'Column A, the two blocks and the triangle that hides the bar follow the
+    'state; the triangle that shows it does the opposite
+        For Each Sheet In ThisWorkbook.Worksheets
+            Sheet.Columns(1).Hidden = Not Shown
+            For Each Item In Sheet.Shapes
+                Select Case Item.Name
+                    Case NAV_GROUP_TOP, NAV_GROUP_REST, NAV_TOGGLE_HIDE
+                        Item.Visible = IIf(Shown, msoTrue, msoFalse)
+                    Case NAV_TOGGLE_SHOW
+                        Item.Visible = IIf(Shown, msoFalse, msoTrue)
+                    Case Else
+                        'Not a shape of the bar
+                End Select
+            Next Item
+            Changed = Changed + 1
+        Next Sheet
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Restore screen updating and the Saved flag, and return the count
+        Application.ScreenUpdating = SavedScreen
+        ThisWorkbook.Saved = WasSaved
+        ApplyNavigationBar = Changed
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error before the cleanup resets it
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Restore screen updating and the Saved flag
+        On Error Resume Next
+        Application.ScreenUpdating = SavedScreen
+        ThisWorkbook.Saved = WasSaved
+        On Error GoTo 0
+    'Raise the error again
+        Err.Raise ErrorNumber, PROC_NAME, "A sheet could not be changed: " & ErrorDescription
 
 End Function
 
