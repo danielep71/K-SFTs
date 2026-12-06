@@ -15,6 +15,7 @@ import re
 import unittest
 from pathlib import Path
 
+import navigation_bar
 from test_template_buttons import (
     COMMAND_SHEETS,
     COMMANDS,
@@ -227,6 +228,38 @@ class ButtonSuiteTest(unittest.TestCase):
             self.assertIn(f'FindSheet("{sheet}")', self.cases[case], case)
             self.assertIn(f'"{button}"', self.cases[case], case)
             self.assertIn(button, string_constant(self.text, "COMMAND_BUTTONS"))
+
+    def test_the_navigation_case_names_the_shapes_the_bar_draws_and_the_toggle_macro(self) -> None:
+        self.assertEqual(
+            string_constant(self.text, "NAV_SHAPES").split(","),
+            [
+                navigation_bar.GROUP_TOP,
+                navigation_bar.GROUP_REST,
+                navigation_bar.TOGGLE_HIDE,
+                navigation_bar.TOGGLE_SHOW,
+            ],
+        )
+        self.assertEqual(string_constant(self.text, "NAV_TOGGLE_HIDE"), navigation_bar.TOGGLE_HIDE)
+        self.assertEqual(string_constant(self.text, "NAV_TOGGLE_SHOW"), navigation_bar.TOGGLE_SHOW)
+        self.assertEqual(
+            "[0]!" + string_constant(self.text, "NAV_TOGGLE_MACRO"), navigation_bar.TOGGLE_MACRO
+        )
+        main = source(MAIN)
+        self.assertRegex(main, r"Public Sub ToggleNavigationBar\(\)")
+        self.assertRegex(main, r"Public Function NavigationBarShown\(\)")
+
+    def test_the_navigation_case_clicks_both_triangles_and_the_bar_is_shown_again(self) -> None:
+        body = self.cases["CaseNavigationBar"]
+        for needed in (
+            "ClickButton Sheet, RequireButton(Sheet, NAV_TOGGLE_HIDE",
+            "ClickButton Sheet, RequireButton(Sheet, NAV_TOGGLE_SHOW",
+            "BarProblems(False)",
+            "BarProblems(True)",
+        ):
+            self.assertIn(needed, body)
+        self.assertLess(body.index("BarProblems(False)"), body.index("BarProblems(True)"))
+        self.assertIn("M_Main.NavigationBarShown", self.bodies["RestoreWorkbook"])
+        self.assertIn("M_Main.ToggleNavigationBar", self.bodies["RestoreWorkbook"])
 
 
 if __name__ == "__main__":

@@ -26,7 +26,7 @@ Option Private Module
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   Runs seven cases in a fixed order between TEST_Harness.BeginRun and
+'   Runs eight cases in a fixed order between TEST_Harness.BeginRun and
 '   TEST_Harness.EndRun, on the inputs of the workbook it is run in:
 '     - help-on-every-sheet: btn_Help exists on all 18 sheets, runs
 '       ShowSheetHelp and is at the same place
@@ -38,6 +38,9 @@ Option Private Module
 '     - click-help-button: the click of Help on every sheet raises nothing
 '     - press-feedback: a pressed button moves 2 pixels down and to the right
 '       and changes colour, and goes back to its place and colour when released
+'     - navigation-bar: every sheet has the shapes of the navigation bar, its two
+'       triangles run ToggleNavigationBar, and the clicks hide and show column A
+'       and every shape of the bar on every sheet
 '   A click is made in silent mode, so no message box opens. The mouse itself,
 '   the look of a shape and the protection of the sheet are not simulated.
 '
@@ -50,7 +53,8 @@ Option Private Module
 '
 ' DEPENDENCIES
 '   TEST_Harness; M_Main (RunSFT, ValidateInputs, ClearOutputs,
-'   ShowSheetHelp, RunSFT_Silent and gSilent) and the sheets of the template;
+'   ShowSheetHelp, ToggleNavigationBar, NavigationBarShown, RunSFT_Silent and gSilent)
+'   and the sheets of the template;
 '   the VBA and Excel object models.
 '
 ' NOTES
@@ -83,8 +87,8 @@ Option Private Module
 '------------------------------------------------------------------------------
     'A complete run starts every case and evaluates every assertion once
     Private Const SUITE_NAME                As String = "buttons"           'Suite name written to the log
-    Private Const EXPECTED_CASES            As Long = 7                     'Cases a complete run starts
-    Private Const EXPECTED_ASSERTIONS       As Long = 14                    'Assertions a complete run evaluates
+    Private Const EXPECTED_CASES            As Long = 8                     'Cases a complete run starts
+    Private Const EXPECTED_ASSERTIONS       As Long = 18                    'Assertions a complete run evaluates
 
     'The sheets of the template, in tab order, and the three that carry commands
     Private Const HELP_SHEETS               As String = "Home,Params,NettingSets,Transactions,Dashboard," & _
@@ -104,10 +108,16 @@ Option Private Module
     Private Const PRESS_TOLERANCE_POINTS    As Double = 0.05                'Distance counted as the same distance
 
     'The fixed place of Help from the top left corner of the sheet, in points
-    '(1,256 px and 33 px at 96 dpi), and the distance that still counts as the place
-    Private Const HELP_LEFT_POINTS          As Double = 942#                'Left edge of Help
+    '(1,368 px and 33 px at 96 dpi), and the distance that still counts as the place
+    Private Const HELP_LEFT_POINTS          As Double = 1026#               'Left edge of Help
     Private Const HELP_TOP_POINTS           As Double = 24.75               'Top edge of Help
     Private Const PLACE_TOLERANCE_POINTS    As Double = 3#                  'Distance counted as the same place
+
+    'The shapes of the navigation bar and the macro of its two triangles
+    Private Const NAV_SHAPES                As String = "NavBarTop,NavBar,NavBarHide,NavBarShow"
+    Private Const NAV_TOGGLE_MACRO          As String = "ToggleNavigationBar"   'Macro of both triangles
+    Private Const NAV_TOGGLE_HIDE           As String = "NavBarHide"        'Triangle that hides the bar
+    Private Const NAV_TOGGLE_SHOW           As String = "NavBarShow"        'Triangle that shows the bar
 
     'Names of the workbook cells the cases read
     Private Const NAME_CHECKS               As String = "Checks_Header"     'First header cell of Checks
@@ -142,7 +152,7 @@ Public Sub RunButtonTests()
 ' PURPOSE
 '   Run the button suite. A passing run ends with
 '   RESULT=PASS; suite=buttons; operation=PASS; completeness=COMPLETE;
-'   cases=7; assertions=14; failures=0; cleanup=PASS; recovery=NONE.
+'   cases=8; assertions=18; failures=0; cleanup=PASS; recovery=NONE.
 '
 ' WHY THIS EXISTS
 '   It is the documented test entry point of the suite.
@@ -213,7 +223,7 @@ Private Sub RunSuite()
 '
 ' BEHAVIOR
 '   1. Captures Calculation, EnableEvents, ScreenUpdating and the active sheet.
-'   2. Starts the run and runs the seven cases.
+'   2. Starts the run and runs the eight cases.
 '   3. Puts silent mode, the application state and the active sheet back, and
 '      ends the run.
 '
@@ -264,6 +274,7 @@ Private Sub RunSuite()
         CaseClickClearButton
         CaseClickHelpButton
         CasePressFeedback
+        CaseNavigationBar
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -1014,6 +1025,114 @@ CaseFailed:
 
 End Sub
 
+Private Sub CaseNavigationBar()
+
+'
+'------------------------------------------------------------------------------
+'                  CLICK THE TRIANGLES OF THE NAVIGATION BAR
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Every sheet has the four shapes of the navigation bar, both triangles run
+'   ToggleNavigationBar, the triangle that hides the bar hides column A and
+'   every shape of the bar on every sheet, and the one that shows it shows
+'   them again. 4 assertions.
+'
+' WHY THIS EXISTS
+'   tools/navigation_bar.py draws the bar as XML; only Excel can show that
+'   the triangles keep their macro after the import and that hiding column A
+'   and the shapes works on the protected sheets.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Checks the shapes and the macros of the two triangles on every sheet.
+'   Then clicks the hide triangle of the first sheet, in silent mode with that
+'   sheet active, and lists the sheets whose column A or shapes are not in the
+'   state of a hidden bar; then clicks the show triangle and lists the sheets
+'   that are not in the state of a shown bar. The bar is shown again whatever
+'   happened.
+'
+' ERROR POLICY
+'   An unexpected error is recorded as an error of the case, then the bar is
+'   shown again, silent mode, the application state and the active sheet are
+'   put back.
+'
+' DEPENDENCIES
+'   M_Main.gSilent, NavigationBarShown, ToggleNavigationBar; FindSheet,
+'   FindButton, RequireButton, BoundHere, MacroOf, ClickButton, BarMissing,
+'   BarProblems; TEST_Harness.
+'
+' NOTES
+'   Both clicks run the macro by name, as the other cases do.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "TEST_Buttons.CaseNavigationBar"
+
+    Dim SheetName       As Variant  'Each sheet name
+    Dim Sheet           As Object   'The first sheet
+    Dim Missing         As String   'Sheets without a shape of the bar
+    Dim WrongMacro      As String   'Triangles without the toggle macro
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Record an unexpected error as an error of the case
+        On Error GoTo CaseFailed
+
+'------------------------------------------------------------------------------
+' RUN CASE
+'------------------------------------------------------------------------------
+    'Start the case
+        TEST_Harness.BeginCase "navigation-bar"
+    'Every sheet has the four shapes, and its triangles run the toggle
+        For Each SheetName In VBA.Split(HELP_SHEETS, ",")
+            Missing = Missing & BarMissing(FindSheet(VBA.CStr(SheetName)))
+            If Not TriangleRunsToggle(FindSheet(VBA.CStr(SheetName)), NAV_TOGGLE_HIDE) Or _
+                Not TriangleRunsToggle(FindSheet(VBA.CStr(SheetName)), NAV_TOGGLE_SHOW) Then
+                WrongMacro = WrongMacro & SheetName & "; "
+            End If
+        Next SheetName
+        TEST_Harness.AssertEqualText "navigation-bar-on-every-sheet", vbNullString, Missing
+        TEST_Harness.AssertEqualText "triangles-run-the-toggle", vbNullString, WrongMacro
+    'Hide the bar with the triangle of the first sheet
+        Set Sheet = FindSheet(VBA.Left$(VBA.CStr(HELP_SHEETS), VBA.InStr(1, HELP_SHEETS, ",", vbBinaryCompare) - 1))
+        M_Main.gSilent = True
+        ClickButton Sheet, RequireButton(Sheet, NAV_TOGGLE_HIDE, vbNullString, PROC_NAME)
+        TEST_Harness.AssertEqualText "click-hide-hides-the-bar", vbNullString, BarProblems(False)
+    'Show it again with the other triangle, which was shown by the hide
+        ClickButton Sheet, RequireButton(Sheet, NAV_TOGGLE_SHOW, vbNullString, PROC_NAME)
+        TEST_Harness.AssertEqualText "click-show-shows-the-bar", vbNullString, BarProblems(True)
+    'Put the workbook back
+        RestoreWorkbook
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+CaseFailed:
+    'Record the unexpected error first, while the error is still the live one
+        TEST_Harness.RecordCaseError
+    'Show the bar, put silent mode, the application state and the sheet back, ignoring a failure
+        On Error Resume Next
+        RestoreWorkbook
+
+End Sub
+
 '
 '------------------------------------------------------------------------------
 '
@@ -1021,6 +1140,116 @@ End Sub
 '
 '------------------------------------------------------------------------------
 '
+
+Private Function BarMissing( _
+    ByVal Sheet As Object) _
+    As String
+
+'
+'------------------------------------------------------------------------------
+'                  LIST THE SHAPES OF THE BAR A SHEET LACKS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return the name of the sheet and of each shape of the navigation bar it
+'   lacks, or an empty text when it has them all.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim ShapeName       As Variant  'Each shape of the bar
+
+'------------------------------------------------------------------------------
+' LOOK
+'------------------------------------------------------------------------------
+    'Name each shape the sheet lacks
+        For Each ShapeName In VBA.Split(NAV_SHAPES, ",")
+            If FindButton(Sheet, VBA.CStr(ShapeName), vbNullString) Is Nothing Then
+                BarMissing = BarMissing & Sheet.Name & "/" & ShapeName & "; "
+            End If
+        Next ShapeName
+
+End Function
+
+Private Function TriangleRunsToggle( _
+    ByVal Sheet As Object, _
+    ByVal ShapeName As String) _
+    As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                 TELL WHETHER A TRIANGLE RUNS THE TOGGLE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Tell whether the triangle exists, runs ToggleNavigationBar and is bound to
+' this workbook.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Triangle        As Object   'The triangle
+
+'------------------------------------------------------------------------------
+' COMPARE
+'------------------------------------------------------------------------------
+    'A missing triangle does not run the toggle
+        Set Triangle = FindButton(Sheet, ShapeName, vbNullString)
+        If Triangle Is Nothing Then Exit Function
+    'The macro is the toggle's and belongs to this workbook
+        TriangleRunsToggle = (MacroOf(Triangle) = NAV_TOGGLE_MACRO) And BoundHere(Triangle)
+
+End Function
+
+Private Function BarProblems( _
+    ByVal Shown As Boolean) _
+    As String
+
+'
+'------------------------------------------------------------------------------
+'               LIST THE SHEETS NOT IN THE STATE OF THE BAR
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return the sheets whose column A or shapes of the navigation bar are not
+'   in the state of a shown bar (Shown True) or of a hidden one (Shown
+'   False), or an empty text when every sheet is.
+'
+' BEHAVIOR
+'   A shown bar has column A visible, both blocks and the hide triangle
+'   visible and the show triangle invisible; a hidden one the opposite.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim SheetName       As Variant  'Each sheet name
+    Dim Sheet           As Object   'The sheet
+    Dim InState         As Boolean  'True while the sheet is in the state
+
+'------------------------------------------------------------------------------
+' COMPARE
+'------------------------------------------------------------------------------
+    'Check column A and the four shapes of each sheet
+        For Each SheetName In VBA.Split(HELP_SHEETS, ",")
+            Set Sheet = FindSheet(VBA.CStr(SheetName))
+            InState = (Sheet.Columns(1).Hidden = Not Shown)
+            InState = InState And (Sheet.Shapes("NavBarTop").Visible = Shown)
+            InState = InState And (Sheet.Shapes("NavBar").Visible = Shown)
+            InState = InState And (Sheet.Shapes(NAV_TOGGLE_HIDE).Visible = Shown)
+            InState = InState And (Sheet.Shapes(NAV_TOGGLE_SHOW).Visible = Not Shown)
+            If Not InState Then BarProblems = BarProblems & SheetName & "; "
+        Next SheetName
+
+End Function
 
 Private Sub StartState( _
     ByVal StartCalculation As XlCalculation, _
@@ -1069,6 +1298,8 @@ Private Sub RestoreWorkbook()
     'A shape left pressed goes back; messages go to message boxes again
         M_Main.ReleaseShape
         M_Main.gSilent = False
+    'A navigation bar left hidden is shown again
+        If Not M_Main.NavigationBarShown() Then M_Main.ToggleNavigationBar
     'Set the three settings
         Application.Calculation = mStartCalculation
         Application.EnableEvents = mStartEvents

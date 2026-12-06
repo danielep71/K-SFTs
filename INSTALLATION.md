@@ -302,11 +302,14 @@ more entry points show the failure paths and are expected to fail:
   the findings on Checks, Clear outputs empties Results and Help raises
   nothing on the 18 sheets. A pressed button moves 2 pixels down and to the
   right and changes colour, then goes back; the suite checks that look, not
-  its timing. The suite puts calculation mode, events, screen updating and
+  its timing. A last case checks the navigation bar: the shapes on every
+  sheet, the macro of its two triangles, and that the click of one hides
+  column A and the shapes of the bar on every sheet and the click of the
+  other shows them again. The suite puts calculation mode, events, screen updating and
   the active sheet back and never saves the workbook; the outputs stay cleared.
   A passing run ends with
   `RESULT=PASS; suite=buttons; operation=PASS; completeness=COMPLETE;
-  cases=7; assertions=14; failures=0; cleanup=PASS; recovery=NONE`. Its
+  cases=8; assertions=18; failures=0; cleanup=PASS; recovery=NONE`. Its
   evidence is not yet part of `SaveExampleEvidence` and `check_excel_run.py`:
   copy the last lines into the issue or pull request.
 - **Complete log.** The Immediate window keeps only its last 200 lines. To
