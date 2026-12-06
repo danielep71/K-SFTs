@@ -109,6 +109,7 @@ Option Explicit
     'Look of a pressed button: 2 pixels (at 96 dpi) down and to the right, shown briefly
     Private Const PRESS_OFFSET_POINTS   As Double = 1.5         'Distance the shape moves, in points
     Private Const PRESS_HOLD_SECONDS    As Double = 0.12        'Time the shape stays pressed
+    Private Const PRESS_REDRAW_SECONDS  As Double = 0.08        'Time Excel gets to draw the released shape
 
 '------------------------------------------------------------------------------
 ' PUBLIC STATE
@@ -667,7 +668,9 @@ Public Sub PressFeedback()
 '   - Does nothing in silent mode, or when the macro was not started by the
 '     click of a shape (Alt+F8, another macro, a test that runs it by name)
 '   - Finds the shape that was clicked, presses it, lets Excel draw it for
-'     PRESS_HOLD_SECONDS and releases it
+'     PRESS_HOLD_SECONDS, releases it and lets Excel draw it again for
+'     PRESS_REDRAW_SECONDS, so that a message box opened at once by the
+'     operation (Help) does not appear over a button still drawn pressed
 '
 ' ERROR POLICY
 '   Never raises: the feedback must not stop the operation of the button. A
@@ -677,8 +680,9 @@ Public Sub PressFeedback()
 '   ClickedShape, PressShape, Hold, ReleaseShape
 '
 ' NOTES
-'   Every button macro calls it first. The shape is back in its place before
-'   the operation starts, so that a long run never leaves a button pressed.
+'   Every button macro calls it first. The shape is back in its place and
+'   drawn so before the operation starts, so that a long run never leaves a
+'   button pressed.
 '
 ' UPDATED
 '   2026-12-06
@@ -705,6 +709,9 @@ Public Sub PressFeedback()
                 PressShape Target
                 Hold PRESS_HOLD_SECONDS
                 ReleaseShape
+                'Draw the released shape before a message box can open over the sheet
+                Application.ScreenRefresh
+                Hold PRESS_REDRAW_SECONDS
             End If
         End If
 

@@ -193,6 +193,11 @@ class ButtonSuiteTest(unittest.TestCase):
             "ReleaseShape", feedback.split("FeedbackFailed:", 1)[1]
         )  # the failure path releases too
         self.assertIn("Application.Caller", main["ClickedShape"])
+        # a message box opened at once (Help) must not appear over a shape still drawn pressed
+        released = feedback[feedback.index("                ReleaseShape") :]
+        self.assertLess(
+            released.index("Application.ScreenRefresh"), released.index("Hold PRESS_REDRAW_SECONDS")
+        )
 
     def test_the_press_case_looks_at_help_and_the_three_commands(self) -> None:
         body = self.cases["CasePressFeedback"]
