@@ -13,7 +13,7 @@ if not exist "%SCRIPT%" (
     exit /b 1
 )
 
-rem Usage: Build_KSFT.cmd [Development^|Production] [workbook path]
+rem Usage: Build-KSFT.cmd [Development^|Production] [workbook path]
 rem Builds an .xlsm from src\workbook\SFT_Template.xlsx and imports the VBA
 rem components that tools\vba-projects.json lists for the mode, the worksheet
 rem and ThisWorkbook code included. Defaults: Development, and

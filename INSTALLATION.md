@@ -206,7 +206,7 @@ convenience, not a requirement:
 - Either route can [record an Excel run](#recording-an-excel-run).
 
 To build a workbook from the template and import every module in one step,
-run `tools/Build_KSFT.cmd` (Development by default, with
+run `tools/Build-KSFT.cmd` (Development by default, with
 `Production` as the first argument for the other; the second argument is the
 path, `test-results\K-SFT_<Mode>.xlsm` by default). It replaces a file of that
 name after asking, and runs no test.
