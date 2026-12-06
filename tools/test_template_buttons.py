@@ -36,7 +36,7 @@ COMMANDS = (("btn_RunSFT", "RunSFT", "Run SFT", NAVY), ("btn_ValidateInputs", "V
 COMMAND_SHEETS = {"NettingSets": COMMANDS, "Transactions": COMMANDS, "Results": COMMANDS}
 EMU = 9525
 GAP_PX = 8
-HELP_LEFT_PX = 1256  # the place of the Help button from the left edge of every sheet
+HELP_LEFT_PX = 1368  # the place of the Help button from the left edge of every sheet
 HELP_TOP_PX = 33  # 1 px into row 2, under the 24 pt (32 px) row 1
 TITLE_ROW_BOTTOM_PX = 32 + 35  # row 2 is 26.1 pt
 PX_PER_UNIT = 8  # 11 pt metrics, as the layout is drawn
@@ -211,8 +211,9 @@ class TemplateButtonTests(unittest.TestCase):
 
     def test_the_commands_sit_in_one_group_clear_of_the_title_the_frozen_columns_and_help(self) -> None:
         for name in TAB_ORDER:
+            # The groups of the navigation bar (tools/navigation_bar.py) are not commands.
             groups = [anchor for anchor in self.drawing(name)
-                      if anchor.find(f"{XDR}grpSp/{XDR}nvGrpSpPr/{XDR}cNvPr") is not None]
+                      if anchor.find(f"{XDR}grpSp/{XDR}nvGrpSpPr/{XDR}cNvPr[@name='btn_Group']") is not None]
             if name not in COMMAND_SHEETS:
                 self.assertEqual(groups, [], name)
                 continue

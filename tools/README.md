@@ -72,6 +72,7 @@ Not gates of `tools/check.py`:
 | Script | Does |
 | --- | --- |
 | `build_template.py` | Writes `src/workbook/SFT_Template.xlsx` from `tests/derivations/prototype/`; needs `xlsxwriter` |
+| `navigation_bar.py` | Draws the sheet navigation bar (column A) and its hide/show triangle into the template, which `build_template.py` calls; run alone, it checks that every sheet of the committed template holds both blocks and both triangles and that `M_Main` names them as drawn. Checked by `test_navigation_bar.py`, a gate of `tool-tests` |
 | `lo_regression.py` | Runs the exported VBA headless in LibreOffice (VBA compatibility mode), compares Results with the derivation and runs the `SFT_*` unit tests. Not Excel evidence; its harness-only shims are listed in its docstring |
 | `run_fixtures.py` | Runs every numerical fixture of `tests/fixtures/` through the same LibreOffice harness (it imports `lo_regression.py`) and compares each output of `tests/expected/` with its tolerance; writes `test-results/fixture-run.json`, exits 0 only if every output passes. A CI step of `Repository integrity`, not a gate of `check.py`; see [Numerical fixtures](#numerical-fixtures). Not Excel evidence |
 | `run_scenarios.py` | Runs the function cases and the workbook scenarios of `tests/scenarios/` through the same harness: calls of the eight `SFT_*` functions on the edges of their domains, and a fixture loaded into the template, damaged by one step (a bad value, a missing sheet or name) and run, with Results, Positions and Checks compared with what the design says; writes `test-results/scenario-run.json`, exits 0 only if every case and scenario passes. A CI step of `Repository integrity`, not a gate of `check.py`; see [Function cases and workbook scenarios](#scenarios). Not Excel evidence |
@@ -584,7 +585,7 @@ badge, alert and data rules are in [docs/TRAFFIC.md](../docs/TRAFFIC.md);
 | --- | --- | --- |
 | Python | 3.13.17 in CI; 3.12 or later locally | `actions/setup-python`, exact version in `repository-integrity.yml` |
 | Node.js | 22.23.4 in CI; 22 locally | `actions/setup-node`, exact version in `repository-integrity.yml` |
-| Ruff, mypy, PyYAML | 0.17.5, 2.4.1, 6.0.3 | `tools/requirements-quality-ci.txt`, hash-locked for CPython 3.13 on Linux x86_64 |
+| Ruff, mypy, PyYAML | 0.17.6, 2.4.1, 6.0.4 | `tools/requirements-quality-ci.txt`, hash-locked for CPython 3.13 on Linux x86_64 |
 | actionlint | 1.7.12 | Release archive verified by SHA-256 in the workflow |
 
 Install the same quality tools locally, on CPython 3.13 and Linux x86_64:
@@ -594,7 +595,7 @@ python -m pip install --only-binary=:all: --require-hashes -r tools/requirements
 ```
 
 On another platform, install the same versions without the lock
-(`pip install ruff==0.17.5 mypy==2.4.1 pyyaml==6.0.3`); CI remains the
+(`pip install ruff==0.17.6 mypy==2.4.1 pyyaml==6.0.4`); CI remains the
 reference run.
 actionlint is available from its
 [1.7.12 release](https://github.com/rhysd/actionlint/releases/tag/v1.7.12).

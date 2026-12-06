@@ -90,7 +90,7 @@ and from a fresh clone; on Windows they are untested, so use WSL or CI there.
 | Git | any recent | the checkout; the checks read the tracked files through `git` |
 | Python | 3.12 or later (CI uses 3.13) | `tools/check.py` and every Python gate |
 | Node.js | 22 | the label synchronizer and drift-detector self-tests |
-| Ruff, mypy, PyYAML | 0.17.5, 2.4.1, 6.0.3 | the `ruff`, `mypy` and `workflow-invariants` gates |
+| Ruff, mypy, PyYAML | 0.17.6, 2.4.1, 6.0.4 | the `ruff`, `mypy` and `workflow-invariants` gates |
 | actionlint | 1.7.12 | the `actionlint` gate |
 | shellcheck | optional | the shell scripts inside workflows, through actionlint; CI's runner has it |
 | LibreOffice, its Python UNO bridge, openpyxl | optional; run with 24.2.7.2 and openpyxl 3.1.5 | `tools/lo_regression.py`, the prototype's headless regression, and `tools/run_fixtures.py`, the numerical fixtures ([tests/README.md](tests/README.md#numerical-fixtures)); the second also runs in the `Repository integrity` workflow. Neither is Excel evidence |
@@ -118,7 +118,7 @@ python tools/check.py
   untracked file.
 - The lock in `tools/requirements-quality-ci.txt` covers CPython 3.13 on
   Linux x86_64 only. Elsewhere, install the same versions without it
-  (`pip install ruff==0.17.5 mypy==2.4.1 pyyaml==6.0.3`); CI remains the
+  (`pip install ruff==0.17.6 mypy==2.4.1 pyyaml==6.0.4`); CI remains the
   reference run. Without PyYAML, `workflow-invariants` is NOT RUN locally;
   on GitHub Actions it fails.
 - The checksum is the one the workflow verifies
@@ -291,6 +291,27 @@ more entry points show the failure paths and are expected to fail:
   completeness=COMPLETE; cases=7; assertions=30; failures=0; cleanup=PASS;
   recovery=NONE`. Its evidence is not yet part of `SaveExampleEvidence` and
   `check_excel_run.py`: copy the last lines into the issue or pull request.
+- **Button suite.** In the same development workbook,
+  `TEST_Buttons.RunButtonTests` checks the buttons of the template: every
+  sheet has its **Help** button at the fixed place with `ShowSheetHelp`
+  assigned, NettingSets, Transactions and Results each hold their three
+  commands with their macros, and a click of each does what it says. A click
+  is simulated by running the macro assigned to the shape, by name, with its
+  sheet active, in silent mode, so no message box opens; the mouse is not
+  simulated. Run SFT fills Results, Validate inputs empties Results and lists
+  the findings on Checks, Clear outputs empties Results and Help raises
+  nothing on the 18 sheets. A pressed button moves 2 pixels down and to the
+  right and changes colour, then goes back; the suite checks that look, not
+  its timing. A last case checks the navigation bar: the shapes on every
+  sheet, the macro of its two triangles, and that the click of one hides
+  column A and the shapes of the bar on every sheet and the click of the
+  other shows them again. The suite puts calculation mode, events, screen updating and
+  the active sheet back and never saves the workbook; the outputs stay cleared.
+  A passing run ends with
+  `RESULT=PASS; suite=buttons; operation=PASS; completeness=COMPLETE;
+  cases=8; assertions=18; failures=0; cleanup=PASS; recovery=NONE`. Its
+  evidence is not yet part of `SaveExampleEvidence` and `check_excel_run.py`:
+  copy the last lines into the issue or pull request.
 - **Complete log.** The Immediate window keeps only its last 200 lines. To
   keep the whole run, type
   `TEST_Harness.SaveLog "<folder>\examples.log"` after it, with a folder

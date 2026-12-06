@@ -21,6 +21,7 @@
         "src/core/CORE_Util.bas",
         "src/modules/SFT_Formulas.bas",
         "src/workbook/M_Main.bas",
+        "tests/modules/TEST_Buttons.bas",
         "tests/modules/TEST_Examples.bas",
         "tests/modules/TEST_Harness.bas",
         "tests/modules/TEST_Lifecycle.bas"

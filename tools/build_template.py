@@ -22,6 +22,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+import navigation_bar
 import xlsxwriter  # type: ignore[import-untyped,import-not-found,unused-ignore]
 from xlsxwriter.utility import (  # type: ignore[import-untyped,import-not-found,unused-ignore]
     xl_col_to_name,
@@ -147,6 +148,10 @@ F: dict[str, Any] = {
 }
 
 
+# Columns A (the navigation bar) and B (the gutter of its triangle) are frozen on every sheet.
+NAV_COL_WIDTH = navigation_bar.NAV_COL_WIDTH
+GUTTER_WIDTH = navigation_bar.GUTTER_WIDTH
+FROZEN_COLS = navigation_bar.FROZEN_COLS
 TITLES: dict[str, str] = {}  # sheet name: the title of C2, which the shapes of the title row must clear
 BAND_LAST_COL: dict[str, int] = {}  # sheet name: the last column of its title bands
 
@@ -155,8 +160,8 @@ def banner(ws: Any, title: str, last_col: int) -> None:
     """Brand and title bands over B:last_col, their texts in C1 and C2; one spare column, the rest hidden."""
     ws.hide_gridlines(2)
     ws.set_column(last_col + 2, 16383, None, None, {"hidden": True})
-    ws.set_column(0, 0, 4)
-    ws.set_column(1, 1, 2.5)
+    ws.set_column(0, 0, NAV_COL_WIDTH, F["band1"])  # the navigation bar's column (tools/navigation_bar.py)
+    ws.set_column(1, 1, GUTTER_WIDTH)  # the gutter of the hide/show triangle
     ws.set_row(0, 24)
     ws.set_row(1, 26.1)
     for c in range(1, last_col + 1):
@@ -253,6 +258,9 @@ README = [
     ("7. Regime", "CRR is the only supported regime: a BCBS value on Params, on a netting set or in a table "
      "row is refused. Basel_vs_CRR lists the differences between CRE22 / CRE20 (CRE20 not registered) and the CRR and how the "
      "workbook treats them."),
+    ("8. Navigate", "The bar in column A of every sheet lists the sheets in sections; click one to go to it, "
+     "with or without macros. The small triangle at the top of the bar hides it, with all its shapes, on "
+     "every sheet, and shows it again."),
     ("Sign and input conventions", None),
     ("Side", "LENT: cash or securities lent, sold under repo or posted as collateral (E). RECEIVED: cash or "
      "securities borrowed, bought under reverse repo or received as collateral (C). A reverse repo is "
@@ -380,7 +388,7 @@ readme.insert_image(r + 2, 2, str(CARD), {
     "x_scale": 0.85, "y_scale": 0.85, "y_offset": 10, "object_position": 2,
     "description": "K-SFTs calculation reference: SFT exposure formulas, supervisory haircuts, holding periods, "
                    "capital and prototype limits under the EU CRR and Basel CRE22"})
-readme.freeze_panes(3, 0)
+readme.freeze_panes(3, FROZEN_COLS)
 # Read-only: every cell is locked; the sheet is protected with the others, below.
 
 # ----------------------------------------------------------------------------
@@ -592,7 +600,7 @@ validate(prm, f"E{first + 1}:E{r}", "FX rate", "Units of the reporting currency 
          ("Invalid FX rate", "Enter a number above 0; the reporting currency has the rate 1."))
 prm.write(r, 3, "To add a currency, right-click a row of the table and Insert: the new row keeps the "
           "table's rules. Leave no blank row in column C.", F["ref"])
-prm.freeze_panes(3, 0)
+prm.freeze_panes(3, FROZEN_COLS)
 
 # ----------------------------------------------------------------------------
 # NETTING SETS
@@ -693,7 +701,7 @@ validate(ns, rng(14), "Risk weight override", "Optional risk weight from 0% to 1
 validate(ns, rng(15), "Regime override", "CRR for this netting set; blank = the Params Regime. BCBS is "
          "refused.", REGIME, ("Invalid regime", "Choose CRR, or leave blank."))
 ns.autofilter(HDR_NS, 2, last_ns, 2 + len(NS_COLS) - 1)
-ns.freeze_panes(HDR_NS + 1, 3)
+ns.freeze_panes(HDR_NS + 1, max(3, FROZEN_COLS))
 ns.set_row(3, 33.95)
 
 # ----------------------------------------------------------------------------
@@ -792,7 +800,7 @@ validate(tx, rng(17), "Currency", "Three-letter code of the leg's currency. It m
          ccy3(f"R{top}"), ("Invalid currency", "Enter a three-letter code from the FX table."))
 validate(tx, rng(18), "Comment", "Free text, not read by the engine.")
 tx.autofilter(HDR_TX, 2, last_tx, 2 + len(TX_COLS) - 1)
-tx.freeze_panes(HDR_TX + 1, 4)
+tx.freeze_panes(HDR_TX + 1, max(4, FROZEN_COLS))
 
 # ----------------------------------------------------------------------------
 # OUTPUT SHEETS
@@ -812,7 +820,7 @@ def output_sheet(title: str, tab_title: str, header_row: int, columns: Sequence[
         ws.set_column(2 + c, 2 + c, w)
         ws.write(header_row, 2 + c, h, F["hdr_out_l"] if c < 2 else F["hdr_out"])
     name(header_name, tab_title, header_row, 2)
-    ws.freeze_panes(header_row + 1, freeze_col)
+    ws.freeze_panes(header_row + 1, max(freeze_col, FROZEN_COLS))
     return ws
 
 
@@ -947,7 +955,7 @@ tc.write_formula(3, 2, f'=COUNTIF(J7:J{last_tc},"PASS")&" of "&COUNTA(C7:C{last_
                  fmt(font_size=11, bold=True, font_color=NAVY), "")
 tc.conditional_format(f"J7:J{last_tc}", {"type": "cell", "criteria": "==", "value": '"PASS"', "format": F["cf_pass"]})
 tc.conditional_format(f"J7:J{last_tc}", {"type": "cell", "criteria": "==", "value": '"FAIL"', "format": F["cf_fail"]})
-tc.freeze_panes(6, 4)
+tc.freeze_panes(6, max(4, FROZEN_COLS))
 
 # ----------------------------------------------------------------------------
 # FORMULA TEST
@@ -1018,7 +1026,7 @@ ft.write_formula(3, 5, f'=COUNTIF(G7:G{r},"PASS")&" of "&COUNTA(C7:C{r})&" PASS"
                  fmt(font_size=11, bold=True, font_color=NAVY, align="left"), "")
 ft.conditional_format(f"G7:G{r}", {"type": "cell", "criteria": "==", "value": '"PASS"', "format": F["cf_pass"]})
 ft.conditional_format(f"G7:G{r}", {"type": "cell", "criteria": "==", "value": '"FAIL"', "format": F["cf_fail"]})
-ft.freeze_panes(6, 0)
+ft.freeze_panes(6, FROZEN_COLS)
 
 # ----------------------------------------------------------------------------
 # BASEL VS CRR
@@ -1100,7 +1108,7 @@ for row in BVC:
     for c, v in enumerate(row):
         bc.write(r, 2 + c, v, F["rd_k"] if c == 0 else F["rd_v_c"] if c == 3 else F["rd_v"])
     r += 1
-bc.freeze_panes(5, 0)
+bc.freeze_panes(5, FROZEN_COLS)
 
 # ----------------------------------------------------------------------------
 # PLACEHOLDERS
@@ -1128,7 +1136,7 @@ for tab, title, colour, issue, purpose in PLACEHOLDERS:
     ph_ws.set_column(2, 2, 55)
     ph_ws.set_column(3, 3, 115)
     ph_ws.set_row(2, 30)
-    ph_ws.freeze_panes(3, 0)
+    ph_ws.freeze_panes(3, FROZEN_COLS)
     ph_ws.write(2, 2, f"Placeholder: empty until it is built under {issue} (milestone v1.0.0). {purpose}",
                 F["note"])
 
@@ -1177,7 +1185,7 @@ COMMANDS = [("btn_RunSFT", "RunSFT", "Run SFT", NAVY), ("btn_ValidateInputs", "V
 BUTTONS = {"NettingSets": COMMANDS, "Transactions": COMMANDS, "Results": COMMANDS}
 HELP = ("btn_Help", "ShowSheetHelp", "Help", "#DDEBF7")
 EMU, GAP_PX, HEIGHT_PX = 9525, 8, 26
-HELP_LEFT_PX, TOP_PX = 1256, 33  # TOP_PX: 1 px into row 2, under the 24 pt (32 px) row 1
+HELP_LEFT_PX, TOP_PX = 1368, 33  # TOP_PX: 1 px into row 2, under the 24 pt (32 px) row 1
 PX_PER_UNIT = 8  # width of a column unit, in the 11 pt metrics the layout is checked with
 TITLE_PX_PER_CHARACTER = 16  # the 18 pt bold title, rounded up
 TITLE_CLEARANCE_PX = 64
@@ -1322,4 +1330,5 @@ def add_shapes(path: Path) -> None:
 
 
 add_shapes(OUT)
+navigation_bar.draw(OUT, TITLES)
 print("written", OUT.relative_to(ROOT), "-", len(rows), "catalogue tests,", len(TESTS), "formula tests")

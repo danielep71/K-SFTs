@@ -26,6 +26,8 @@ Option Explicit
 ' BEHAVIOR
 '   Manages:
 '     - the four button macros and RunSFT_Silent for automation
+'     - the press of a clicked button: the shape moves 2 pixels down and to
+'       the right and changes colour for a moment, then goes back
 '     - sheet protection for the user interface only, when the workbook
 '       opens and before each operation
 '     - capture, preparation and restoration of calculation mode, events
@@ -55,7 +57,15 @@ Option Explicit
 '   ValidateInputs: validate only; findings go to the Checks sheet.
 '   ClearOutputs: empty every output sheet.
 '   ShowSheetHelp: show the help of the active sheet; the Help button of
-'   every sheet calls it.
+'   every sheet calls it. The help opens as soon as the macro has returned
+'   (ShowSheetHelpNow, which Excel runs by name), so that the released
+'   button is drawn first; in silent mode it is shown at once.
+'   PressFeedback: show the press of the shape that was clicked; every
+'   button macro calls it first. PressShape and ReleaseShape are its two
+'   halves, public so that TEST_Buttons can look at a pressed shape.
+'   ToggleNavigationBar: hide the navigation bar of every sheet when it is
+'   shown, show it when it is hidden; the two triangles in B1 of every sheet
+'   call it.
 '   RunSFT_Silent: RunSFT for automation. Returns a machine-readable result
 '   line and raises errors instead of showing them.
 '   gSilent: Public flag for silent mode, set by RunSFT_Silent.
@@ -63,7 +73,7 @@ Option Explicit
 '   for the user interface only and lets the row groups of the README sheet
 '   expand and collapse.
 '   The sheet buttons call these by name (RunSFT, ValidateInputs,
-'   ClearOutputs, ShowSheetHelp). These macros are not
+'   ClearOutputs, ShowSheetHelp, ToggleNavigationBar). These macros are not
 '   listed in docs/PUBLIC_API.txt.
 '
 ' STATE OWNERSHIP
@@ -72,7 +82,8 @@ Option Explicit
 '   mode, events and screen updating, changes them for the run, and
 '   restores the captured values on success and on failure. Owns gSilent
 '   (messages to the Immediate window instead of message boxes, and errors
-'   raised to the caller) and the re-entry flag mRunning.
+'   raised to the caller), the re-entry flag mRunning and the shape that is
+'   pressed, with its place and colour (mPressedShape and its companions).
 '
 ' KNOWN DEVIATION
 '   This module calls CORE_Engine and CORE_Util in src/core directly; the
@@ -100,6 +111,17 @@ Option Explicit
     'Title of every message box
     Private Const MSG_TITLE             As String = "K-SFTs"    'The project name
 
+    'Shapes of the navigation bar, as tools/navigation_bar.py draws them
+    Private Const NAV_GROUP_TOP         As String = "NavBarTop"     'Block of the bar in the frozen rows
+    Private Const NAV_GROUP_REST        As String = "NavBar"        'Block of the bar below the frozen rows
+    Private Const NAV_TOGGLE_HIDE       As String = "NavBarHide"    'Triangle that hides the bar, shown with it
+    Private Const NAV_TOGGLE_SHOW       As String = "NavBarShow"    'Triangle that shows the bar, shown hidden
+
+    'Look of a pressed button: 2 pixels (at 96 dpi) down and to the right, shown briefly
+    Private Const PRESS_OFFSET_POINTS   As Double = 1.5         'Distance the shape moves, in points
+    Private Const PRESS_HOLD_SECONDS    As Double = 0.12        'Time the shape stays pressed
+    Private Const PRESS_REDRAW_SECONDS  As Double = 0.08        'Time Excel gets to draw the released shape
+
 '------------------------------------------------------------------------------
 ' PUBLIC STATE
 '------------------------------------------------------------------------------
@@ -111,6 +133,15 @@ Option Explicit
 '------------------------------------------------------------------------------
     'Refuses a second operation while one is in progress
     Private mRunning                    As Boolean              'True while an operation is in progress
+
+    'The shape that is pressed, with what it needs to be put back
+    Private mPressedShape               As Object               'Pressed shape; Nothing when none is
+    Private mPressedLeft                As Double               'Its Left before the press
+    Private mPressedTop                 As Double               'Its Top before the press
+    Private mPressedFill                As Long                 'Its fill colour before the press
+
+    'The sheet whose help is shown after the click of Help has returned to Excel
+    Private mHelpCodeName               As String               'Code name of the sheet of the click
 
 
 '
@@ -141,7 +172,8 @@ Public Sub RunSFT()
 '   Nothing
 '
 ' BEHAVIOR
-'   Runs OP_RUN through ExecuteOperation, which protects the sheets,
+'   Shows the press of the button with PressFeedback, then runs OP_RUN
+'   through ExecuteOperation, which protects the sheets,
 '   prepares Excel, calculates, restores Excel and reports the outcome.
 '
 ' ERROR POLICY
@@ -149,20 +181,21 @@ Public Sub RunSFT()
 '   raised to the caller while gSilent is True.
 '
 ' DEPENDENCIES
-'   ExecuteOperation
+'   PressFeedback, ExecuteOperation
 '
 ' NOTES
 '   The result line of ExecuteOperation is discarded here; RunSFT_Silent
 '   returns it.
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Calculate and write every output sheet
+    'Show the press of the button, then calculate and write every output sheet
+        PressFeedback
         ExecuteOperation OP_RUN
 
 End Sub
@@ -276,7 +309,8 @@ Public Sub ValidateInputs()
 '   Nothing
 '
 ' BEHAVIOR
-'   Runs OP_VALIDATE through ExecuteOperation, which protects the sheets,
+'   Shows the press of the button with PressFeedback, then runs OP_VALIDATE
+'   through ExecuteOperation, which protects the sheets,
 '   prepares Excel, validates, restores Excel and reports the outcome.
 '
 ' ERROR POLICY
@@ -284,19 +318,20 @@ Public Sub ValidateInputs()
 '   raised to the caller while gSilent is True.
 '
 ' DEPENDENCIES
-'   ExecuteOperation
+'   PressFeedback, ExecuteOperation
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Validate the inputs only
+    'Show the press of the button, then validate the inputs only
+        PressFeedback
         ExecuteOperation OP_VALIDATE
 
 End Sub
@@ -320,7 +355,8 @@ Public Sub ClearOutputs()
 '   Nothing
 '
 ' BEHAVIOR
-'   Runs OP_CLEAR through ExecuteOperation, which protects the sheets,
+'   Shows the press of the button with PressFeedback, then runs OP_CLEAR
+'   through ExecuteOperation, which protects the sheets,
 '   prepares Excel, clears the outputs, restores Excel and reports the
 '   outcome.
 '
@@ -329,19 +365,20 @@ Public Sub ClearOutputs()
 '   raised to the caller while gSilent is True.
 '
 ' DEPENDENCIES
-'   ExecuteOperation
+'   PressFeedback, ExecuteOperation
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' RUN
 '------------------------------------------------------------------------------
-    'Empty every output sheet
+    'Show the press of the button, then empty every output sheet
+        PressFeedback
         ExecuteOperation OP_CLEAR
 
 End Sub
@@ -368,22 +405,25 @@ Public Sub ShowSheetHelp()
 '   Nothing
 '
 ' BEHAVIOR
-'   - Reads the help text of the active sheet, found by its code name, from
-'     SheetHelpText
-'   - Shows it with the name of the sheet on the first line, or says that
-'     the sheet has no help yet
+'   - Shows the press of the button (PressFeedback)
+'   - In silent mode shows the help of the active sheet at once
+'   - Otherwise notes the code name of the active sheet and has Excel run
+'     ShowSheetHelpNow as soon as this macro has returned, so that Excel has
+'     drawn the released button before the message box opens over it
 '
 ' ERROR POLICY
 '   An error is reported in a message box, never raised: the macro runs from
-'   a button. In silent mode the text goes to the Immediate window.
+'   a button. If the help cannot be scheduled it is shown at once.
 '
 ' DEPENDENCIES
-'   SheetHelpText, Notify
+'   PressFeedback, ShowHelpOf, ShowSheetHelpNow; Application.OnTime
 '
 ' NOTES
 '   One macro for every sheet; a sheet joins it by a Case of SheetHelpText.
 '   A message box shows about 1,000 characters, which
-'   tools/test_sheet_help.py checks for every text.
+'   tools/test_sheet_help.py checks for every text. A message box opened
+'   inside the macro that moved the button stayed over a button still drawn
+'   pressed, whatever the redraw requested before it.
 '
 ' UPDATED
 '   2026-12-06
@@ -392,9 +432,145 @@ Public Sub ShowSheetHelp()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME As String = "M_Main.ShowSheetHelp"
+    Dim CodeName            As String       'Code name of the active sheet
 
-    Dim Sheet               As Object       'The active sheet
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Report any error in a message box through ShowHelpOf; a failure here shows the help at once
+        On Error GoTo ShowAtOnce
+
+'------------------------------------------------------------------------------
+' SHOW THE HELP
+'------------------------------------------------------------------------------
+    'Show the press of the button
+        PressFeedback
+        CodeName = ActiveSheet.CodeName
+    'In silent mode, or when Excel cannot be asked to wait, show the help now
+        If gSilent Then
+            ShowHelpOf CodeName
+        Else
+            mHelpCodeName = CodeName
+            Application.OnTime Now, "'" & VBA.Replace(ThisWorkbook.Name, "'", "''", 1, -1, vbBinaryCompare) & _
+                "'!ShowSheetHelpNow"
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ShowAtOnce:
+    'The help is shown even when the press or the scheduling failed
+        On Error Resume Next
+        ShowHelpOf ActiveSheet.CodeName
+
+End Sub
+
+Public Sub ShowSheetHelpNow()
+
+'
+'------------------------------------------------------------------------------
+'                  SHOW THE HELP OF THE SHEET THAT WAS CLICKED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Show the help of the sheet noted by ShowSheetHelp.
+'
+' WHY THIS EXISTS
+'   Excel runs it after ShowSheetHelp has returned, so that the Help button
+'   has been drawn in its place before the message box opens.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Shows the help of the sheet whose code name ShowSheetHelp stored, and
+'   forgets it. Does nothing when no sheet is waiting.
+'
+' ERROR POLICY
+'   As ShowHelpOf: an error is reported in a message box, never raised.
+'
+' DEPENDENCIES
+'   ShowHelpOf
+'
+' NOTES
+'   It is public only because Application.OnTime runs a macro by name; it is
+'   not a button macro.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim CodeName            As String       'Code name of the sheet that was clicked
+
+'------------------------------------------------------------------------------
+' SHOW THE HELP
+'------------------------------------------------------------------------------
+    'Take the code name and forget it, so that a second call shows nothing
+        CodeName = mHelpCodeName
+        mHelpCodeName = vbNullString
+    'Show the help of that sheet
+        If VBA.LenB(CodeName) > 0 Then ShowHelpOf CodeName
+
+End Sub
+
+Private Sub ShowHelpOf( _
+    ByVal CodeName As String)
+
+'
+'------------------------------------------------------------------------------
+'                      SHOW THE HELP OF A SHEET BY CODE NAME
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Show the help text of the sheet with this code name, with the name of the
+'   sheet on the first line, or say that the sheet has no help yet.
+'
+' WHY THIS EXISTS
+'   The help is shown at once in silent mode and later after a click, from
+'   the same text and in the same way.
+'
+' INPUTS
+'   CodeName
+'     Code name of the sheet (shHome ... shReadme).
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Finds the sheet by code name (the active sheet when none has it), reads
+'   its text from SheetHelpText and shows it through Notify.
+'
+' ERROR POLICY
+'   An error is reported in a message box, never raised. In silent mode the
+'   text goes to the Immediate window.
+'
+' DEPENDENCIES
+'   SheetHelpText, Notify
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_Main.ShowHelpOf"
+
+    Dim Sheet               As Object       'The sheet
+    Dim Candidate           As Object       'Each sheet of the workbook
     Dim HelpText            As String       'Its help
     Dim ErrorNumber         As Long         'Error number captured in the handler
     Dim ErrorDescription    As String       'Error text captured in the handler
@@ -408,8 +584,15 @@ Public Sub ShowSheetHelp()
 '------------------------------------------------------------------------------
 ' SHOW THE HELP
 '------------------------------------------------------------------------------
-    'The help of the active sheet, by its code name
-        Set Sheet = ActiveSheet
+    'Find the sheet by its code name, the active sheet when none has it
+        For Each Candidate In ThisWorkbook.Worksheets
+            If VBA.StrComp(Candidate.CodeName, CodeName, vbBinaryCompare) = 0 Then
+                Set Sheet = Candidate
+                Exit For
+            End If
+        Next Candidate
+        If Sheet Is Nothing Then Set Sheet = ActiveSheet
+    'The help of the sheet, by its code name
         HelpText = SheetHelpText(Sheet.CodeName)
         If VBA.Len(HelpText) = 0 Then
             HelpText = "There is no help for this sheet yet."
@@ -420,16 +603,21 @@ Public Sub ShowSheetHelp()
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
-    'Release the sheet
+    'Release the sheets
+        Set Candidate = Nothing
         Set Sheet = Nothing
         Exit Sub
 
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the error number
         ErrorNumber = Err.Number
     'Capture the error description
         ErrorDescription = Err.Description
-    'Release the sheet
+    'Release the sheets
+        Set Candidate = Nothing
         Set Sheet = Nothing
     'Report it, as a button macro must not stop with an error
         Notify "The help could not be shown (" & PROC_NAME & ", error " & ErrorNumber & "): " & _
@@ -607,6 +795,605 @@ Private Function SheetHelpText( _
 '------------------------------------------------------------------------------
     'The text built, empty for a sheet without help
         SheetHelpText = Text
+
+End Function
+
+'
+'------------------------------------------------------------------------------
+'
+'                                BUTTON FEEDBACK
+'
+'------------------------------------------------------------------------------
+'
+
+Public Sub PressFeedback()
+
+'
+'------------------------------------------------------------------------------
+'                      SHOW THE PRESS OF THE CLICKED BUTTON
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Make a click on a button look like a press: the shape moves 2 pixels down
+'   and to the right and changes colour for a moment, then goes back.
+'
+' WHY THIS EXISTS
+'   A shape does not react to a click by itself, so that the user cannot see
+'   that the click was taken, least of all for a Help button that answers
+'   with a message box a moment later.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   - Does nothing in silent mode, or when the macro was not started by the
+'     click of a shape (Alt+F8, another macro, a test that runs it by name)
+'   - Finds the shape that was clicked, presses it, lets Excel draw it for
+'     PRESS_HOLD_SECONDS, releases it and lets Excel draw it again for
+'     PRESS_REDRAW_SECONDS, so that a message box opened at once by the
+'     operation (Help) does not appear over a button still drawn pressed
+'
+' ERROR POLICY
+'   Never raises: the feedback must not stop the operation of the button. A
+'   failure puts the shape back and the operation goes on.
+'
+' DEPENDENCIES
+'   ClickedShape, PressShape, Hold, ReleaseShape
+'
+' NOTES
+'   Every button macro calls it first. The shape is back in its place and
+'   drawn so before the operation starts, so that a long run never leaves a
+'   button pressed.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Target          As Object   'The shape that was clicked
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'The feedback never stops an operation
+        On Error GoTo FeedbackFailed
+
+'------------------------------------------------------------------------------
+' PRESS
+'------------------------------------------------------------------------------
+    'Press, show and release the clicked shape, if there is one
+        If Not gSilent Then
+            Set Target = ClickedShape()
+            If Not Target Is Nothing Then
+                PressShape Target
+                Hold PRESS_HOLD_SECONDS
+                ReleaseShape
+                'Draw the released shape before a message box can open over the sheet
+                Application.ScreenRefresh
+                Hold PRESS_REDRAW_SECONDS
+            End If
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release the shape and leave
+        Set Target = Nothing
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+FeedbackFailed:
+    'Put the shape back and let the operation go on
+        On Error Resume Next
+        ReleaseShape
+        Set Target = Nothing
+
+End Sub
+
+Public Sub PressShape( _
+    ByVal Target As Object)
+
+'
+'------------------------------------------------------------------------------
+'                              PRESS A SHAPE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Move a shape PRESS_OFFSET_POINTS down and to the right and give it its
+'   pressed colour, remembering where it was and what colour it had.
+'
+' WHY THIS EXISTS
+'   The press is split from the click so that a test can look at the shape
+'   while it is pressed.
+'
+' INPUTS
+'   Target
+'     The shape to press: a button of a sheet, or a member of its group.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   - Releases the shape pressed before, if one was left pressed
+'   - Stores Left, Top and the fill colour of Target
+'   - Moves Target and sets the pressed colour of its fill
+'
+' ERROR POLICY
+'   Raises the error of the object model, for instance when the shape cannot
+'   be changed. A change made before the error is undone by ReleaseShape.
+'
+' DEPENDENCIES
+'   ReleaseShape, PressedColor; the Shape object model.
+'
+' NOTES
+'   Only one shape is pressed at a time; ReleaseShape puts it back.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' PRESS
+'------------------------------------------------------------------------------
+    'A shape pressed before is released first
+        ReleaseShape
+    'Remember the shape, its place and its colour
+        Set mPressedShape = Target
+        mPressedLeft = Target.Left
+        mPressedTop = Target.Top
+        mPressedFill = Target.Fill.ForeColor.RGB
+    'Move it down and to the right, and darken or lighten it
+        Target.Left = mPressedLeft + PRESS_OFFSET_POINTS
+        Target.Top = mPressedTop + PRESS_OFFSET_POINTS
+        Target.Fill.ForeColor.RGB = PressedColor(mPressedFill)
+
+End Sub
+
+Public Sub ReleaseShape()
+
+'
+'------------------------------------------------------------------------------
+'                         PUT A PRESSED SHAPE BACK
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Put the shape pressed by PressShape back in its place with its colour.
+'
+' WHY THIS EXISTS
+'   A shape left pressed would stay 2 pixels off its place and in the wrong
+'   colour, so every way out of a press ends here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Restores Left, Top and the fill colour stored by PressShape and forgets
+'   the shape. Does nothing when no shape is pressed.
+'
+' ERROR POLICY
+'   Raises the error of the object model; the shape is forgotten first, so
+'   that a second call never repeats a failed restoration.
+'
+' DEPENDENCIES
+'   The Shape object model.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Target          As Object   'The shape that is pressed
+
+'------------------------------------------------------------------------------
+' RELEASE
+'------------------------------------------------------------------------------
+    'Nothing is pressed
+        If mPressedShape Is Nothing Then Exit Sub
+    'Forget the shape first, then put it back
+        Set Target = mPressedShape
+        Set mPressedShape = Nothing
+        Target.Left = mPressedLeft
+        Target.Top = mPressedTop
+        Target.Fill.ForeColor.RGB = mPressedFill
+
+End Sub
+
+Private Function ClickedShape() As Object
+
+'
+'------------------------------------------------------------------------------
+'                      FIND THE SHAPE THAT WAS CLICKED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return the button whose click started the macro, or Nothing.
+'
+' RETURNS
+'   The shape named by Application.Caller on the active sheet, looked for
+'   among the shapes of the sheet and then among the members of its groups.
+'   Nothing when the macro was not started by a shape, when no such shape
+'   exists, or when the name is that of a whole group, which cannot be told
+'   from a click on one of its members.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim ShapeName       As String   'Name Excel gives as the caller
+    Dim Item            As Object   'Each shape of the active sheet
+    Dim Found           As Object   'The shape with that name
+
+'------------------------------------------------------------------------------
+' FIND
+'------------------------------------------------------------------------------
+    'The caller of a macro run from the click of a shape is the name of the shape;
+    'anything else (an error value, a range) leaves the name empty
+        On Error Resume Next
+        ShapeName = VBA.CStr(Application.Caller)
+        On Error GoTo 0
+        If VBA.LenB(ShapeName) = 0 Then Exit Function
+    'A shape of the sheet itself
+        On Error Resume Next
+        Set Found = ActiveSheet.Shapes(ShapeName)
+        On Error GoTo 0
+    'A member of a group
+        If Found Is Nothing Then
+            For Each Item In ActiveSheet.Shapes
+                If Item.Type = msoGroup Then
+                    On Error Resume Next
+                    Set Found = Item.GroupItems(ShapeName)
+                    On Error GoTo 0
+                    If Not Found Is Nothing Then Exit For
+                End If
+            Next Item
+        End If
+    'A whole group is not a button
+        If Not Found Is Nothing Then
+            If Found.Type <> msoGroup Then Set ClickedShape = Found
+        End If
+
+End Function
+
+Private Function PressedColor( _
+    ByVal FillColor As Long) _
+    As Long
+'
+'------------------------------------------------------------------------------
+'                         GIVE THE COLOUR OF A PRESSED SHAPE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return the colour a fill takes while its shape is pressed: lighter for a
+'   dark fill, darker for a light one, so that the change shows on both.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Red             As Long     'Red part of the fill
+    Dim Green           As Long     'Green part of the fill
+    Dim Blue            As Long     'Blue part of the fill
+
+'------------------------------------------------------------------------------
+' COMPUTE
+'------------------------------------------------------------------------------
+    'Split the colour (RGB is stored as blue, green, red)
+        Red = FillColor And &HFF&
+        Green = (FillColor \ &H100&) And &HFF&
+        Blue = (FillColor \ &H10000) And &HFF&
+    'A dark fill goes 30% towards white, a light one 18% towards black
+        If (Red * 299 + Green * 587 + Blue * 114) \ 1000 < 128 Then
+            PressedColor = VBA.RGB(Red + (255 - Red) * 3 \ 10, Green + (255 - Green) * 3 \ 10, _
+                Blue + (255 - Blue) * 3 \ 10)
+        Else
+            PressedColor = VBA.RGB(Red * 82 \ 100, Green * 82 \ 100, Blue * 82 \ 100)
+        End If
+
+End Function
+
+Private Sub Hold( _
+    ByVal Seconds As Double)
+'
+'------------------------------------------------------------------------------
+'                      LET EXCEL DRAW FOR A FEW MOMENTS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Wait for Seconds while letting Excel redraw the sheet, so that the
+'   pressed shape is seen before the operation starts.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim StartTime       As Double   'Timer when the wait started
+
+'------------------------------------------------------------------------------
+' WAIT
+'------------------------------------------------------------------------------
+    'Wait; Timer starts again at midnight, which ends the wait
+        StartTime = VBA.Timer
+        Do While VBA.Timer >= StartTime And VBA.Timer - StartTime < Seconds
+            DoEvents
+        Loop
+
+End Sub
+
+'
+'------------------------------------------------------------------------------
+'
+'                               NAVIGATION BAR
+'
+'------------------------------------------------------------------------------
+'
+
+Public Sub ToggleNavigationBar()
+
+'
+'------------------------------------------------------------------------------
+'                 HIDE THE BAR WHEN SHOWN, SHOW IT WHEN HIDDEN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Button macro: hide the navigation bar when it is shown and show it when
+'   it is hidden, on every sheet at once: column A and all the shapes of the
+'   bar, with the triangle that does the opposite.
+'
+' WHY THIS EXISTS
+'   The two triangles in B1 of every sheet call this macro by name; the bar
+'   is drawn into the template by tools/navigation_bar.py.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Reads the state of the bar from column A of the first sheet, protects
+'   the sheets for the user interface only, then hides or shows column A
+'   and the bar's shapes on every worksheet. The workbook's Saved flag and
+'   screen updating are kept. A message is shown, or raised to the caller
+'   while gSilent is True, when an operation is running or a sheet cannot
+'   be changed.
+'
+' ERROR POLICY
+'   Reported in a message box, or raised to the caller while gSilent is
+'   True; the Saved flag and screen updating are restored first.
+'
+' DEPENDENCIES
+'   ProtectSheets, NavigationBarShown, ApplyNavigationBar, Notify
+'
+' NOTES
+'   The hyperlinks of the bar need no macro, so the bar works with macros
+'   disabled; only the triangles need them. tools/navigation_bar.py links
+'   the triangles to this name, as [0]!ToggleNavigationBar: renaming it
+'   would break them.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ToggleNavigationBar"
+
+    Dim ErrorNumber             As Long         'The error's number
+    Dim ErrorDescription        As String       'The error's description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Report an error instead of leaving it to Excel
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' REFUSE WHILE AN OPERATION RUNS
+'------------------------------------------------------------------------------
+    'Leave the bar as it is while a run is in progress
+        If mRunning Then
+            Notify "An SFT operation is already running.", vbExclamation
+            Exit Sub
+        End If
+
+'------------------------------------------------------------------------------
+' TOGGLE
+'------------------------------------------------------------------------------
+    'Protect for the user interface only, so that the macro can change the sheets
+        ProtectSheets
+    'Ask for the state the bar is not in
+        ApplyNavigationBar Not NavigationBarShown()
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error before any other call resets it
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Report it, or raise it to the caller in silent mode
+        If gSilent Then
+            Err.Raise ErrorNumber, PROC_NAME, "Navigation bar: " & ErrorDescription
+        End If
+        Notify "Navigation bar: " & ErrorDescription, vbExclamation
+
+End Sub
+
+Public Function NavigationBarShown() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                    TELL WHETHER THE BAR IS SHOWN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return True when the navigation bar is shown, that is, when column A of
+'   the first worksheet is not hidden.
+'
+' WHY THIS EXISTS
+'   The state of the bar is the one the workbook holds: it is saved with the
+'   file, and the toggle and the tests read it from here.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   True when the bar is shown; False when it is hidden.
+'
+' BEHAVIOR
+'   Reads Columns(1).Hidden of the first worksheet. ApplyNavigationBar sets
+'   it on every worksheet at once.
+'
+' ERROR POLICY
+'   None: a workbook without a worksheet raises Excel's own error.
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'The bar is shown while column A is visible
+        NavigationBarShown = Not ThisWorkbook.Worksheets(1).Columns(1).Hidden
+
+End Function
+
+Private Function ApplyNavigationBar( _
+    ByVal Shown As Boolean) _
+    As Long
+
+'
+'------------------------------------------------------------------------------
+'                      SHOW OR HIDE THE BAR ON EVERY SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Show or hide column A and the shapes of the navigation bar on every
+'   worksheet, and return the number of worksheets changed.
+'
+' INPUTS
+'   Shown
+'      True to show the bar, False to hide it.
+'
+' RETURNS
+'   The number of worksheets changed.
+'
+' BEHAVIOR
+'   On each worksheet: column A is hidden unless Shown; the two blocks of
+'   the bar and the triangle that hides it follow Shown; the triangle that
+'   shows it does the opposite. Keeps the workbook's Saved flag and screen
+'   updating.
+'
+' ERROR POLICY
+'   The first error is copied, the Saved flag and screen updating are
+'   restored, and the error is raised again.
+'
+' DEPENDENCIES
+'   None
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ApplyNavigationBar"
+
+    Dim Sheet                   As Worksheet    'Each worksheet
+    Dim Item                    As Shape        'Each shape of a sheet
+    Dim WasSaved                As Boolean      'The workbook's Saved flag before
+    Dim SavedScreen             As Boolean      'Screen updating before
+    Dim Changed                 As Long         'Worksheets changed
+    Dim ErrorNumber             As Long         'The error's number
+    Dim ErrorDescription        As String       'The error's description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Keep the Saved flag and screen updating, and change the sheets at once
+        WasSaved = ThisWorkbook.Saved
+        SavedScreen = Application.ScreenUpdating
+        On Error GoTo ErrorHandler
+        Application.ScreenUpdating = False
+
+'------------------------------------------------------------------------------
+' APPLY
+'------------------------------------------------------------------------------
+    'Column A, the two blocks and the triangle that hides the bar follow the
+    'state; the triangle that shows it does the opposite
+        For Each Sheet In ThisWorkbook.Worksheets
+            Sheet.Columns(1).Hidden = Not Shown
+            For Each Item In Sheet.Shapes
+                Select Case Item.Name
+                    Case NAV_GROUP_TOP, NAV_GROUP_REST, NAV_TOGGLE_HIDE
+                        Item.Visible = IIf(Shown, msoTrue, msoFalse)
+                    Case NAV_TOGGLE_SHOW
+                        Item.Visible = IIf(Shown, msoFalse, msoTrue)
+                    Case Else
+                        'Not a shape of the bar
+                End Select
+            Next Item
+            Changed = Changed + 1
+        Next Sheet
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Restore screen updating and the Saved flag, and return the count
+        Application.ScreenUpdating = SavedScreen
+        ThisWorkbook.Saved = WasSaved
+        ApplyNavigationBar = Changed
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error before the cleanup resets it
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Restore screen updating and the Saved flag
+        On Error Resume Next
+        Application.ScreenUpdating = SavedScreen
+        ThisWorkbook.Saved = WasSaved
+        On Error GoTo 0
+    'Raise the error again
+        Err.Raise ErrorNumber, PROC_NAME, "A sheet could not be changed: " & ErrorDescription
 
 End Function
 

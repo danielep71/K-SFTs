@@ -59,6 +59,31 @@ Use only the categories an entry needs.
 Work of *v0.3.0 - Methodology and numerical assurance*. Later milestones lead
 to v1.0.0.
 
+### Added
+
+- A navigation bar in column A of every sheet, and a triangle that hides and
+  shows it (#341). The bar lists the 18 sheets in six sections (Start,
+  Inputs, Outputs, Reconciliation, Tests, Reference), each sheet a button with
+  a link to it, the current sheet highlighted and not linked, and the tab
+  colour of each sheet on its button. Start and Inputs sit in the frozen rows,
+  so they never scroll; the other sections sit below them and scroll with the
+  rows. Columns A (18 wide, in the colour of the brand band) and B (a 2-wide
+  gutter) are frozen on every sheet, so the bar stays in view when a sheet
+  scrolls sideways; no table, header or input column moved. The small
+  triangle in B1 of every sheet runs `ToggleNavigationBar`: it hides column A
+  and all the shapes of the bar on every sheet at once, and shows them
+  again; the links need no macro, so the bar works with macros disabled. The
+  bar is drawn into the template by `tools/navigation_bar.py`, which
+  `tools/build_template.py` calls, and `tools/test_navigation_bar.py` checks
+  that every sheet holds both blocks and both triangles, links every other
+  sheet in order and that `M_Main` names them as the tool draws them. To make
+  room for the wider margin the Help button moved from 1,256 px to 1,368 px
+  from the left edge of the sheet; the last frozen row of Home and the
+  placeholders is a little taller, to hold the top block. Checked with the
+  static gates and the LibreOffice regression, and in Excel: the hide and the
+  show of the bar, with its shapes, passed on every sheet (the
+  `navigation-bar` case of `TEST_Buttons`, 2026-12-06).
+
 ### Changed
 
 - The commands are shapes, not form controls. Run SFT, Validate inputs and
@@ -66,7 +91,7 @@ to v1.0.0.
   row of NettingSets, Transactions and Results, right of the title and of the
   frozen columns; the dark ones run the calculation, the light one clears.
   **Help** is a button on every sheet, a shape of its own with a fixed place:
-  1,256 px from the left edge of the sheet, at the far right of the title row
+  1,368 px from the left edge of the sheet, at the far right of the title row
   and 8 px right of the commands, and it never moves with the cells. It runs
   the new `ShowSheetHelp`, which shows what the sheet is for, how to fill or
   read it and its rules, in a message box (under 1,000 characters; the
@@ -77,6 +102,43 @@ to v1.0.0.
   checks a text for every sheet. Checked with the static gates, the fixtures,
   the scenarios and the LibreOffice regression; the click of each button is
   not yet run in Excel (#340).
+- A click on a button now looks like a press (#340): the shape moves 2 pixels
+  down and to the right and changes colour (lighter for the dark Run SFT and
+  Validate inputs, darker for the light Clear outputs and Help) for about a
+  tenth of a second, then goes back, before the operation starts, so a long
+  run never leaves a button pressed. `PressFeedback` is the first statement of
+  `RunSFT`, `ValidateInputs`, `ClearOutputs` and `ShowSheetHelp`; it finds the
+  shape through `Application.Caller`, does nothing in silent mode or when the
+  macro was not started by a shape (Alt+F8, a test) and never stops the
+  operation if it fails. The released shape is redrawn before the operation
+  starts. Help opens its message box after the macro has returned
+  (`ShowSheetHelpNow`, run by `Application.OnTime`; at once in silent mode),
+  because a message box opened inside the macro stayed over a button still
+  drawn pressed. All four buttons were seen reacting in Excel, and Help was
+  seen showing its message box with the button released (#340).
+- A button suite for Excel exists (#340): `TEST_Buttons.RunButtonTests` checks
+  that every sheet has its Help button at the fixed place with `ShowSheetHelp`
+  assigned, that NettingSets, Transactions and Results each hold their group
+  of three commands with their macros, and clicks them (the macro assigned to
+  the shape is run by name, in this workbook, with its sheet active, in silent
+  mode): Run SFT fills Results, Validate inputs empties Results and lists the
+  findings on Checks, Clear outputs empties Results, and Help raises nothing
+  on the 18 sheets. It also presses Help and the three commands of Results and
+  checks that each moves 2 pixels down and to the right, changes colour and
+  goes back when released. A last case checks that every sheet has the shapes
+  of the navigation bar, that its two triangles run `ToggleNavigationBar`, and
+  that the click of the one hides column A and every shape of the bar on every
+  sheet and the click of the other shows them again (#341). The calculation
+  mode, events, screen updating and the active sheet are put back, and the
+  bar is shown again; the suite never saves the workbook. A
+  passing run ends with
+  `RESULT=PASS; suite=buttons; cases=8; assertions=18`.
+  `tools/test_vba_buttons.py` checks its counts, its order, its cleanup and
+  that the sheets, shapes and macros it names are those the template builder
+  writes. The mouse is not simulated. The suite ran in Excel on 2026-12-06:
+  PASS (8 cases, 18 assertions, 0 failures). A shape bound to
+  another workbook fails the suite instead of being clicked as this
+  workbook's macro (#340).
 - The template has 18 sheets in a new tab order: Home, Params, NettingSets,
   Transactions, Dashboard, Results, Positions, LegCalc, Checks,
   BankNettingSets, Reconciliation, BankTransactions,
