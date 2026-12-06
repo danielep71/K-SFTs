@@ -25,7 +25,7 @@ Option Explicit
 '
 ' BEHAVIOR
 '   Manages:
-'     - the three button macros and RunSFT_Silent for automation
+'     - the four button macros and RunSFT_Silent for automation
 '     - sheet protection for the user interface only, when the workbook
 '       opens and before each operation
 '     - capture, preparation and restoration of calculation mode, events
@@ -54,13 +54,16 @@ Option Explicit
 '   RunSFT: validate the inputs, calculate and write every output sheet.
 '   ValidateInputs: validate only; findings go to the Checks sheet.
 '   ClearOutputs: empty every output sheet.
+'   ShowSheetHelp: show the help of the active sheet; the Help button of
+'   every sheet calls it.
 '   RunSFT_Silent: RunSFT for automation. Returns a machine-readable result
 '   line and raises errors instead of showing them.
 '   gSilent: Public flag for silent mode, set by RunSFT_Silent.
 '   Auto_Open: run by Excel when the workbook opens; protects every sheet
 '   for the user interface only and lets the row groups of the README sheet
 '   expand and collapse.
-'   The sheet buttons call the first three by name. These macros are not
+'   The sheet buttons call these by name (RunSFT, ValidateInputs,
+'   ClearOutputs, ShowSheetHelp). These macros are not
 '   listed in docs/PUBLIC_API.txt.
 '
 ' STATE OWNERSHIP
@@ -83,7 +86,7 @@ Option Explicit
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-10-30
+'   2026-12-06
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -342,6 +345,270 @@ Public Sub ClearOutputs()
         ExecuteOperation OP_CLEAR
 
 End Sub
+
+Public Sub ShowSheetHelp()
+
+'
+'------------------------------------------------------------------------------
+'                         SHOW THE HELP OF THE SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Button macro: show what the active sheet is for, how to fill or read it
+'   and its rules.
+'
+' WHY THIS EXISTS
+'   Every sheet has a Help button in the title row, at the same place, so
+'   that the explanation of a sheet is one click away and takes no room above
+'   its table.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   - Reads the help text of the active sheet, found by its code name, from
+'     SheetHelpText
+'   - Shows it with the name of the sheet on the first line, or says that
+'     the sheet has no help yet
+'
+' ERROR POLICY
+'   An error is reported in a message box, never raised: the macro runs from
+'   a button. In silent mode the text goes to the Immediate window.
+'
+' DEPENDENCIES
+'   SheetHelpText, Notify
+'
+' NOTES
+'   One macro for every sheet; a sheet joins it by a Case of SheetHelpText.
+'   A message box shows about 1,000 characters, which
+'   tools/test_sheet_help.py checks for every text.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_Main.ShowSheetHelp"
+
+    Dim Sheet               As Object       'The active sheet
+    Dim HelpText            As String       'Its help
+    Dim ErrorNumber         As Long         'Error number captured in the handler
+    Dim ErrorDescription    As String       'Error text captured in the handler
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Report any error in a message box
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' SHOW THE HELP
+'------------------------------------------------------------------------------
+    'The help of the active sheet, by its code name
+        Set Sheet = ActiveSheet
+        HelpText = SheetHelpText(Sheet.CodeName)
+        If VBA.Len(HelpText) = 0 Then
+            HelpText = "There is no help for this sheet yet."
+        End If
+    'Show it with the name of the sheet
+        Notify "Help - " & Sheet.Name & vbLf & vbLf & HelpText, vbInformation
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release the sheet
+        Set Sheet = Nothing
+        Exit Sub
+
+ErrorHandler:
+    'Capture the error number
+        ErrorNumber = Err.Number
+    'Capture the error description
+        ErrorDescription = Err.Description
+    'Release the sheet
+        Set Sheet = Nothing
+    'Report it, as a button macro must not stop with an error
+        Notify "The help could not be shown (" & PROC_NAME & ", error " & ErrorNumber & "): " & _
+            ErrorDescription, vbExclamation
+
+End Sub
+
+Private Function SheetHelpText( _
+    ByVal CodeName As String) _
+    As String
+'
+'------------------------------------------------------------------------------
+'                        GIVE THE HELP TEXT OF A SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return the help of the sheet with this code name, or an empty text for
+'   a sheet without one.
+'
+' WHY THIS EXISTS
+'   The help of every sheet in one place, which ShowSheetHelp reads and a
+'   test checks.
+'
+' INPUTS
+'   CodeName
+'     The code name of the sheet, such as shParams
+'
+' RETURNS
+'   The help, paragraphs separated by blank lines; an empty text for a
+'   sheet without one.
+'
+' BEHAVIOR
+'   - Builds the text of the sheet's Case, paragraph by paragraph
+'
+' ERROR POLICY
+'   None: nothing it does can raise.
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   One Case per sheet, every sheet of the template. Each text stays under
+'   1,000 characters, which tools/test_sheet_help.py checks.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Text    As String       'The help being built
+
+'------------------------------------------------------------------------------
+' BUILD THE TEXT
+'------------------------------------------------------------------------------
+    'The text of the sheet, paragraph by paragraph
+        Select Case CodeName
+            Case "shHome"
+                Text = "The start page. Placeholder: it is built under #367 (milestone " & _
+                    "v1.0.0) and holds only its title for now. It will say what K-SFTs " & _
+                    "calculates, give the steps of a run and link to every sheet."
+            Case "shParams"
+                Text = "The parameters of a run, each read through the workbook name " & _
+                    "equal to its code in column C."
+                Text = Text & vbLf & "- Yellow cells are inputs: the reporting date and " & _
+                    "currency, Regime (CRR, the only one), days per year, the holding periods, " & _
+                    "the FX and non-eligible haircuts, the netting weights and N threshold, the " & _
+                    "capital ratio."
+                Text = Text & vbLf & "- Below them: the supervisory haircut table (H10, " & _
+                    "10 business days), the risk-weight table and the FX rates (units of " & _
+                    "reporting currency per 1 unit)."
+                Text = Text & vbLf & "- A value that differs from the regulatory " & _
+                    "parameter set makes the run WHAT-IF; Checks lists each difference."
+                Text = Text & vbLf & vbLf & "The sheet is protected: only the yellow " & _
+                    "values and the rows of the three tables can be changed."
+            Case "shNettingSets"
+                Text = "One row per netting set: counterparty, eligible master netting " & _
+                    "agreement, settlement currency, exposure class, CQS or SCRA grade and " & _
+                    "remargining frequency."
+                Text = Text & vbLf & "- Master netting agreement Y: all its transactions " & _
+                    "are netted; N: each one is calculated on its own."
+                Text = Text & vbLf & "- The >5,000 trades and margin-dispute flags and " & _
+                    "the optional holding-period override set the holding period; the 0% haircut " & _
+                    "declaration and the risk-weight and regime overrides are optional."
+                Text = Text & vbLf & "- Netting-set IDs are unique; transactions name " & _
+                    "them."
+                Text = Text & vbLf & vbLf & "Each column has an input message with its " & _
+                    "rules. Run SFT and Validate inputs report every invalid field on Checks."
+            Case "shTransactions"
+                Text = "One row per leg. A leg is cash or one security issue the bank " & _
+                    "lent, sold or posted (LENT, E) or borrowed, bought or received (RECEIVED, " & _
+                    "C)."
+                Text = Text & vbLf & "- Legs sharing a Transaction ID form one " & _
+                    "transaction, with at least one leg LENT and one RECEIVED, and repeat its " & _
+                    "netting set, type, start and maturity dates."
+                Text = Text & vbLf & "- A reverse repo is cash LENT and securities " & _
+                    "RECEIVED; a repo is securities LENT and cash RECEIVED."
+                Text = Text & vbLf & "- Every non-cash leg names its Issue ID. Amounts " & _
+                    "can be in any currency of the FX table."
+                Text = Text & vbLf & vbLf & "Run SFT and Validate inputs report every " & _
+                    "invalid field on Checks."
+            Case "shDashboard"
+                Text = "A one-page summary of the last run. Placeholder: it is built " & _
+                    "under #367 (milestone v1.0.0) and holds only its title for now."
+            Case "shResults"
+                Text = "E* per netting set, with the illustrative risk weight, RWA and " & _
+                    "own funds, and TOTAL CRR over the VALID netting sets."
+                Text = Text & vbLf & vbLf & "A netting set that is INVALID or INCOMPLETE " & _
+                    "is shaded and its E* is withheld: Checks says why."
+                Text = Text & vbLf & "- Run SFT validates the inputs, calculates and " & _
+                    "rebuilds the output sheets."
+                Text = Text & vbLf & "- Validate inputs runs the checks only and clears " & _
+                    "the other output sheets."
+                Text = Text & vbLf & "- Clear outputs empties the output sheets."
+            Case "shPositions"
+                Text = "Per VALID netting set: with netting, one row per security issue " & _
+                    "(E_s, H_s, counted in N) and per currency (FX term); without netting, one " & _
+                    "row per transaction. Written by Run SFT."
+            Case "shLegCalc"
+                Text = "Every leg with its haircut key, eligibility, residual maturity, " & _
+                    "H10, holding period, scale, H, Hfx and adjusted value. A leg that is " & _
+                    "excluded shows the reason in Messages. Written by Run SFT."
+            Case "shChecks"
+                Text = "Every finding of a run, each with the sheet and row concerned."
+                Text = Text & vbLf & "- ERROR: input rejected; the netting set's E* is " & _
+                    "withheld, or the run stops."
+                Text = Text & vbLf & "- WARNING: accepted with an assumption, including " & _
+                    "each difference from the regulatory parameter set (WHAT-IF)."
+                Text = Text & vbLf & "- INFO: information only."
+                Text = Text & vbLf & vbLf & "Written by Run SFT and Validate inputs."
+            Case "shBankNettingSets"
+                Text = "The bank's own figures per netting set, to compare with Results. " & _
+                    "Placeholder: it is built under #365 (milestone v1.0.0) and holds only its " & _
+                    "title for now."
+            Case "shReconciliation"
+                Text = "The netting sets of the bank file against Results, with the " & _
+                    "difference and its class. Placeholder: it is built under #365 (milestone " & _
+                    "v1.0.0) and holds only its title for now."
+            Case "shBankTransactions"
+                Text = "The bank's own figures per transaction. Placeholder: it is built " & _
+                    "under #365 (milestone v1.0.0) and holds only its title for now."
+            Case "shTransactionReconciliation"
+                Text = "The transactions of the bank file against LegCalc. Placeholder: " & _
+                    "it is built under #365 (milestone v1.0.0) and holds only its title for now."
+            Case "shReconSummary"
+                Text = "Counts and totals by result class, following the filters of the " & _
+                    "reconciliation sheets. Placeholder: it is built under #365 (milestone " & _
+                    "v1.0.0) and holds only its title for now."
+            Case "shTestCatalogue"
+                Text = "Expected values of tests/derivations/sft_reference.py, an " & _
+                    "independent implementation of the same specification, against Results after " & _
+                    "Run SFT. Result: PASS, FAIL, or NOT RUN while there is no run. Every " & _
+                    "expected value is ILLUSTRATIVE: no published worked example exists for these " & _
+                    "portfolios."
+            Case "shFormulaTest"
+                Text = "Unit tests of the SFT_* worksheet functions: each row calls one " & _
+                    "function and compares it with a hand-calculated value within the Tolerance " & _
+                    "cell. The cells show #NAME? until the VBA modules are imported; press " & _
+                    "Ctrl+Alt+F9 afterwards."
+            Case "shBaselVsCRR"
+                Text = "The differences between Basel CRE22 / CRE20 and the EU CRR, and " & _
+                    "how the workbook treats each. Documentation only: a run reads nothing here."
+            Case "shReadme"
+                Text = "How to use the workbook, the sign and input conventions, the " & _
+                    "methodology per netting set, the sheets, the worksheet functions, and the " & _
+                    "scope and limitations."
+                Text = Text & vbLf & vbLf & "Each section opens and closes with the " & _
+                    "button at the left of its heading."
+            Case Else
+                Text = vbNullString
+        End Select
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'The text built, empty for a sheet without help
+        SheetHelpText = Text
+
+End Function
 
 '
 '------------------------------------------------------------------------------
