@@ -12,7 +12,6 @@ from __future__ import annotations
 import posixpath
 import re
 import unittest
-import warnings
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
@@ -124,19 +123,25 @@ class TemplateButtonTests(unittest.TestCase):
         self.assertEqual(list(self.parts), TAB_ORDER)
 
     def test_the_title_texts_are_in_c1_and_c2_without_indent(self) -> None:
-        import openpyxl  # type: ignore[import-untyped,import-not-found,unused-ignore]
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            book = openpyxl.load_workbook(TEMPLATE)
+        strings = [re.sub("<[^>]+>", "", item) for item in
+                   re.findall(r"<si>(.*?)</si>", self.package.read("xl/sharedStrings.xml").decode("utf-8"), re.S)]
+        styles = self.package.read("xl/styles.xml").decode("utf-8")
+        formats = re.findall(r"<xf [^>]*?(?:/>|>.*?</xf>)", re.search(r"<cellXfs[^>]*>(.*?)</cellXfs>", styles, re.S).group(1),  # type: ignore[union-attr]
+                             re.S)
         for name in TAB_ORDER:
-            sheet = book[name]
-            self.assertIsNone(sheet["B1"].value, name)
-            self.assertIsNone(sheet["B2"].value, name)
-            self.assertEqual(sheet["C1"].value, "K-SFTs", name)
-            self.assertTrue(sheet["C2"].value, name)
-            for cell in (sheet["C1"], sheet["C2"]):
-                self.assertEqual(cell.alignment.horizontal, "left", name)
-                self.assertFalse(cell.alignment.indent, name)
+            sheet = self.sheet(name)
+            for blank in ("B1", "B2"):
+                self.assertIsNone(re.search(rf'<c r="{blank}"[^>]*t="s"', sheet), f"{name}: text in {blank}")
+            brand = re.search(r'<c r="C1" s="(\d+)" t="s"><v>(\d+)</v>', sheet)
+            assert brand is not None, f"{name}: no text in C1"
+            self.assertEqual(strings[int(brand.group(2))], "K-SFTs", name)
+            self.assertIn('horizontal="left"', formats[int(brand.group(1))], name)
+            self.assertNotIn("indent=", formats[int(brand.group(1))], name)
+            title = re.search(r'<c r="C2" s="(\d+)" t="s"><v>(\d+)</v>', sheet)
+            assert title is not None, f"{name}: no title in C2"
+            self.assertTrue(strings[int(title.group(2))], name)
+            self.assertIn('horizontal="left"', formats[int(title.group(1))], name)
+            self.assertNotIn("indent=", formats[int(title.group(1))], name)
 
     def test_no_sheet_holds_a_form_control(self) -> None:
         names = self.package.namelist()
