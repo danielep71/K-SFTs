@@ -57,7 +57,9 @@ Option Explicit
 '   ValidateInputs: validate only; findings go to the Checks sheet.
 '   ClearOutputs: empty every output sheet.
 '   ShowSheetHelp: show the help of the active sheet; the Help button of
-'   every sheet calls it.
+'   every sheet calls it. The help opens as soon as the macro has returned
+'   (ShowSheetHelpNow, which Excel runs by name), so that the released
+'   button is drawn first; in silent mode it is shown at once.
 '   PressFeedback: show the press of the shape that was clicked; every
 '   button macro calls it first. PressShape and ReleaseShape are its two
 '   halves, public so that TEST_Buttons can look at a pressed shape.
@@ -128,6 +130,9 @@ Option Explicit
     Private mPressedLeft                As Double               'Its Left before the press
     Private mPressedTop                 As Double               'Its Top before the press
     Private mPressedFill                As Long                 'Its fill colour before the press
+
+    'The sheet whose help is shown after the click of Help has returned to Excel
+    Private mHelpCodeName               As String               'Code name of the sheet of the click
 
 
 '
@@ -392,22 +397,24 @@ Public Sub ShowSheetHelp()
 '
 ' BEHAVIOR
 '   - Shows the press of the button (PressFeedback)
-'   - Reads the help text of the active sheet, found by its code name, from
-'     SheetHelpText
-'   - Shows it with the name of the sheet on the first line, or says that
-'     the sheet has no help yet
+'   - In silent mode shows the help of the active sheet at once
+'   - Otherwise notes the code name of the active sheet and has Excel run
+'     ShowSheetHelpNow as soon as this macro has returned, so that Excel has
+'     drawn the released button before the message box opens over it
 '
 ' ERROR POLICY
 '   An error is reported in a message box, never raised: the macro runs from
-'   a button. In silent mode the text goes to the Immediate window.
+'   a button. If the help cannot be scheduled it is shown at once.
 '
 ' DEPENDENCIES
-'   PressFeedback, SheetHelpText, Notify
+'   PressFeedback, ShowHelpOf, ShowSheetHelpNow; Application.OnTime
 '
 ' NOTES
 '   One macro for every sheet; a sheet joins it by a Case of SheetHelpText.
 '   A message box shows about 1,000 characters, which
-'   tools/test_sheet_help.py checks for every text.
+'   tools/test_sheet_help.py checks for every text. A message box opened
+'   inside the macro that moved the button stayed over a button still drawn
+'   pressed, whatever the redraw requested before it.
 '
 ' UPDATED
 '   2026-12-06
@@ -416,9 +423,145 @@ Public Sub ShowSheetHelp()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME As String = "M_Main.ShowSheetHelp"
+    Dim CodeName            As String       'Code name of the active sheet
 
-    Dim Sheet               As Object       'The active sheet
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Report any error in a message box through ShowHelpOf; a failure here shows the help at once
+        On Error GoTo ShowAtOnce
+
+'------------------------------------------------------------------------------
+' SHOW THE HELP
+'------------------------------------------------------------------------------
+    'Show the press of the button
+        PressFeedback
+        CodeName = ActiveSheet.CodeName
+    'In silent mode, or when Excel cannot be asked to wait, show the help now
+        If gSilent Then
+            ShowHelpOf CodeName
+        Else
+            mHelpCodeName = CodeName
+            Application.OnTime Now, "'" & VBA.Replace(ThisWorkbook.Name, "'", "''", 1, -1, vbBinaryCompare) & _
+                "'!ShowSheetHelpNow"
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ShowAtOnce:
+    'The help is shown even when the press or the scheduling failed
+        On Error Resume Next
+        ShowHelpOf ActiveSheet.CodeName
+
+End Sub
+
+Public Sub ShowSheetHelpNow()
+
+'
+'------------------------------------------------------------------------------
+'                  SHOW THE HELP OF THE SHEET THAT WAS CLICKED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Show the help of the sheet noted by ShowSheetHelp.
+'
+' WHY THIS EXISTS
+'   Excel runs it after ShowSheetHelp has returned, so that the Help button
+'   has been drawn in its place before the message box opens.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Shows the help of the sheet whose code name ShowSheetHelp stored, and
+'   forgets it. Does nothing when no sheet is waiting.
+'
+' ERROR POLICY
+'   As ShowHelpOf: an error is reported in a message box, never raised.
+'
+' DEPENDENCIES
+'   ShowHelpOf
+'
+' NOTES
+'   It is public only because Application.OnTime runs a macro by name; it is
+'   not a button macro.
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim CodeName            As String       'Code name of the sheet that was clicked
+
+'------------------------------------------------------------------------------
+' SHOW THE HELP
+'------------------------------------------------------------------------------
+    'Take the code name and forget it, so that a second call shows nothing
+        CodeName = mHelpCodeName
+        mHelpCodeName = vbNullString
+    'Show the help of that sheet
+        If VBA.LenB(CodeName) > 0 Then ShowHelpOf CodeName
+
+End Sub
+
+Private Sub ShowHelpOf( _
+    ByVal CodeName As String)
+
+'
+'------------------------------------------------------------------------------
+'                      SHOW THE HELP OF A SHEET BY CODE NAME
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Show the help text of the sheet with this code name, with the name of the
+'   sheet on the first line, or say that the sheet has no help yet.
+'
+' WHY THIS EXISTS
+'   The help is shown at once in silent mode and later after a click, from
+'   the same text and in the same way.
+'
+' INPUTS
+'   CodeName
+'     Code name of the sheet (shHome ... shReadme).
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Finds the sheet by code name (the active sheet when none has it), reads
+'   its text from SheetHelpText and shows it through Notify.
+'
+' ERROR POLICY
+'   An error is reported in a message box, never raised. In silent mode the
+'   text goes to the Immediate window.
+'
+' DEPENDENCIES
+'   SheetHelpText, Notify
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-06
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "M_Main.ShowHelpOf"
+
+    Dim Sheet               As Object       'The sheet
+    Dim Candidate           As Object       'Each sheet of the workbook
     Dim HelpText            As String       'Its help
     Dim ErrorNumber         As Long         'Error number captured in the handler
     Dim ErrorDescription    As String       'Error text captured in the handler
@@ -432,9 +575,15 @@ Public Sub ShowSheetHelp()
 '------------------------------------------------------------------------------
 ' SHOW THE HELP
 '------------------------------------------------------------------------------
-    'Show the press of the button, then take the help of the active sheet by its code name
-        PressFeedback
-        Set Sheet = ActiveSheet
+    'Find the sheet by its code name, the active sheet when none has it
+        For Each Candidate In ThisWorkbook.Worksheets
+            If VBA.StrComp(Candidate.CodeName, CodeName, vbBinaryCompare) = 0 Then
+                Set Sheet = Candidate
+                Exit For
+            End If
+        Next Candidate
+        If Sheet Is Nothing Then Set Sheet = ActiveSheet
+    'The help of the sheet, by its code name
         HelpText = SheetHelpText(Sheet.CodeName)
         If VBA.Len(HelpText) = 0 Then
             HelpText = "There is no help for this sheet yet."
@@ -445,16 +594,21 @@ Public Sub ShowSheetHelp()
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
-    'Release the sheet
+    'Release the sheets
+        Set Candidate = Nothing
         Set Sheet = Nothing
         Exit Sub
 
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
 ErrorHandler:
     'Capture the error number
         ErrorNumber = Err.Number
     'Capture the error description
         ErrorDescription = Err.Description
-    'Release the sheet
+    'Release the sheets
+        Set Candidate = Nothing
         Set Sheet = Nothing
     'Report it, as a button macro must not stop with an error
         Notify "The help could not be shown (" & PROC_NAME & ", error " & ErrorNumber & "): " & _

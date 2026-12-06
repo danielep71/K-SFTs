@@ -155,7 +155,7 @@ class ButtonSuiteTest(unittest.TestCase):
             ("RunSFT", "ExecuteOperation OP_RUN"),
             ("ValidateInputs", "ExecuteOperation OP_VALIDATE"),
             ("ClearOutputs", "ExecuteOperation OP_CLEAR"),
-            ("ShowSheetHelp", "Notify "),
+            ("ShowSheetHelp", "If gSilent Then"),
         ):
             code = [
                 line.strip() for line in main[name].splitlines() if not line.strip().startswith("'")
@@ -198,6 +198,18 @@ class ButtonSuiteTest(unittest.TestCase):
         self.assertLess(
             released.index("Application.ScreenRefresh"), released.index("Hold PRESS_REDRAW_SECONDS")
         )
+
+    def test_help_opens_after_the_macro_has_returned_unless_silent(self) -> None:
+        # a message box opened inside the macro that moved the button stayed over a button still drawn pressed
+        main = procedures(source(MAIN))
+        code = main["ShowSheetHelp"]
+        self.assertIn("If gSilent Then", code)
+        self.assertIn("ShowHelpOf CodeName", code)
+        self.assertIn("Application.OnTime Now", code)
+        self.assertIn("ShowSheetHelpNow", code)
+        self.assertNotIn("Notify", code)
+        self.assertIn("ShowHelpOf CodeName", main["ShowSheetHelpNow"])
+        self.assertIn("Notify", main["ShowHelpOf"])
 
     def test_the_press_case_looks_at_help_and_the_three_commands(self) -> None:
         body = self.cases["CasePressFeedback"]
