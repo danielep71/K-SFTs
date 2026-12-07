@@ -314,9 +314,14 @@ README = [
      "unrated, short-term weights when every transaction has an original maturity of 3 months or less "
      "[CRE20.18-20.21; Art. 120-121, not registered]. Illustrative only: the risk-weight table is not checked."),
     ("Sheets", None),
+    ("Home", "Start - what the workbook calculates, the steps of a run with a link to each sheet, and the state "
+     "of the last run (formulas only)"),
     ("Params", "Inputs - parameters, haircut table, risk-weight table, FX rates"),
     ("NettingSets", "Inputs - netting sets, counterparties and holding-period drivers"),
     ("Transactions", "Inputs - transaction legs"),
+    ("Dashboard", "Output - the last run on one page, formulas only: netting sets by status, E* of the VALID "
+     "ones with the withheld ones counted beside it, E* by regime and counterparty class, the ten largest, the "
+     "checks by severity and the reconciliation; no figure when the last run did not complete"),
     ("Results", "Output - E* per netting set, with the illustrative risk weight, RWA and own funds, and "
      "TOTAL CRR over the VALID netting sets"),
     ("Positions", "Output - per VALID netting set: with netting, each security issue (E_s, H_s, counted in N) "
@@ -337,8 +342,6 @@ README = [
      "haircut figures and E* without netting)"),
     ("ReconSummary", "Output - counts and differences by class, following the filters of the two "
      "reconciliation sheets"),
-    ("Placeholders", "Home and Dashboard are empty for now: they are built under the v1.0.0 issue #367 and hold "
-     "only their title."),
     ("Worksheet functions (usable in any cell)", None),
     ("SFT_HoldingPeriod(MinimumBD, [LargeOrIlliquid], [Disputes], [OverrideBD], [LargeBD])", "Holding period T_M"),
     ("SFT_ScaledHaircut(H10, HoldingBD, [RemarginBD], [BaseBD])", "Haircut for T_M and N_R"),
@@ -1353,25 +1356,240 @@ rsum.fit_to_pages(1, 1)
 rsum.set_landscape()
 
 # ----------------------------------------------------------------------------
-# PLACEHOLDERS
+# HOME AND DASHBOARD
 # ----------------------------------------------------------------------------
-# Sheets of the v1.0.0 plan (#367) that hold only their title and a note for
-# now, so that the tab order is final. No macro reads or writes them.
-PLACEHOLDERS = [
-    ("Home", "Home", TAB_DOC, "#367", "Start page: what the workbook calculates, the steps of a run and a link to "
-     "every sheet."),
-    ("Dashboard", "Dashboard", TAB_OUT, "#367", "One-page summary of the last run."),
+# Formulas only (#367): every figure reads a cell that the engine, Checks or
+# the reconciliation already wrote; nothing is calculated anew and no macro
+# writes these sheets. Without a completed run (not run, stopped, validated,
+# cleared) no figure shows and the state line says why. A withheld netting set
+# (INVALID, INCOMPLETE) is counted beside a total, never added to it.
+RUN_STATE = ('=IF(LEFT(Results_RunInfo,8)="Last run",IF(ISNUMBER(SEARCH("FAILED",Results_RunInfo)),"STOPPED",'
+             '"COMPLETED"),IF(LEFT(Results_RunInfo,15)="Last validation","VALIDATED",'
+             'IF(LEFT(Results_RunInfo,15)="Outputs cleared","CLEARED","NOT RUN")))')
+STATE_WHY = [("COMPLETED", "Figures of the last completed run. Withheld netting sets (INVALID, INCOMPLETE) are "
+                           "counted beside the totals, never added to them."),
+             ("STOPPED", "No figures: the last run stopped. Checks says why."),
+             ("VALIDATED", "No figures: Validate inputs checked the inputs and cleared the outputs. Press Run SFT."),
+             ("CLEARED", "No figures: the outputs were cleared. Press Run SFT."),
+             ("NOT RUN", "No figures yet: press Run SFT.")]
+FIRST_RS = HDR_RS + 2  # 1-based first data row of Results
+RS_ROWS = f"MAX(1,COUNTA(Results!$C${FIRST_RS}:$C$100000))"
+
+
+def rs_range(header: str) -> str:
+    """A Results column, from its first data row over as many rows as Results holds."""
+    letter = xl_col_to_name(2 + [h for h, _ in RS_COLS].index(header))
+    return f"OFFSET(Results!${letter}${FIRST_RS},0,0,{RS_ROWS})"
+
+
+RS_STATUS, RS_ESTAR = rs_range("Status"), rs_range("E* (EAD)")
+RS_REGIME, RS_CLASS, RS_ID = rs_range("Regime"), rs_range("Exposure class"), rs_range("NettingSetID")
+# 1 for a netting-set row, 0 for a total row: an ID starting "TOTAL " and no MNA flag, as
+# CORE_Reconcile.IsTotalRow tells them, so that a netting set named "TOTAL ..." still counts.
+NOT_TOTAL = f'(1-(LEFT({RS_ID},6)="TOTAL ")*({rs_range("MNA")}=""))'
+STATUS_TESTS = {  # what a status row counts, as a condition on the Status column
+    "VALID": f'{RS_STATUS}="VALID"',
+    "INCOMPLETE": f'LEFT({RS_STATUS},10)="INCOMPLETE"',
+    "INVALID": f'LEFT({RS_STATUS},7)="INVALID"',
+    "NO TRANSACTIONS": f'{RS_STATUS}="NO TRANSACTIONS"',
+}
+WITHHELD = f'(LEFT({RS_STATUS},10)="INCOMPLETE")+(LEFT({RS_STATUS},7)="INVALID")'
+CHECKS_SEVERITY = f"Checks!$C${HDR_CK + 2}:$C$100000"
+F["dash_k"] = fmt(font_size=10, bold=True)
+F["dash_state"] = fmt(font_size=12, bold=True, font_color=NAVY, align="center", border=1, border_color=NAVY)
+F["dash_amt"] = fmt(font_size=10, num_format="#,##0", align="center")
+F["dash_tot"] = fmt(font_size=10, bold=True, num_format="#,##0", align="center", top=1, top_color=GREY)
+F["dash_pct"] = fmt(font_size=10, num_format="0.0%", align="center")
+F["link"] = fmt(font_size=10, font_color="#0563C1", underline=1)
+F["home_v"] = fmt(font_size=10, text_wrap=True, valign="top")
+
+
+def shown(state: str, expression: str, blank_unless: Sequence[str] = ("COMPLETED",)) -> str:
+    """An expression shown only in the given run states, blank otherwise."""
+    test = ",".join(f'{state}="{s}"' for s in blank_unless)
+    return f'=IF(OR({test}),{expression},"")'
+
+
+def section(ws: Any, row: int, first: int, last: int, title: str) -> None:
+    ws.write(row, first, title, F["section"])
+    for c in range(first + 1, last + 1):
+        ws.write_blank(row, c, None, F["section"])
+
+
+def headers(ws: Any, row: int, first: int, titles: Sequence[str]) -> None:
+    for c, h in enumerate(titles):
+        ws.write(row, first + c, h, F["hdr_out_l"] if c == 0 else F["hdr_out"])
+    ws.set_row(row, 30)
+
+
+dash = SHEETS["Dashboard"]
+dash.set_tab_color(TAB_OUT)
+DASH_WIDTHS = [30, 14, 18, 14, 3, 30, 14, 18, 14]
+for c, w in enumerate(DASH_WIDTHS):
+    dash.set_column(2 + c, 2 + c, w)
+banner(dash, "Dashboard", reach_help(dash, 2 + len(DASH_WIDTHS) - 1, DASH_WIDTHS))
+dash.write(2, 2, "The last run on one page. Formulas only: every figure is read from Results, Checks and the "
+           "reconciliation sheets; nothing is calculated here.", F["note"])
+dash.set_row(2, 30)
+dash.write(3, 2, "State of the last run", F["dash_k"])
+dash.write_formula(3, 3, RUN_STATE, F["dash_state"], "NOT RUN")
+name("Dashboard_State", "Dashboard", 3, 3)
+STATE = "Dashboard_State"
+dash.write_formula(3, 4, "=Results_RunInfo", F["runinfo"], "No results yet: press Run SFT.")
+why = "".join(f'IF({STATE}="{s}","{text}",' for s, text in STATE_WHY) + '""' + ")" * len(STATE_WHY)
+dash.write_formula(4, 2, "=" + why, F["note"], STATE_WHY[-1][1])
+
+# Netting sets by status (left) and the exposure of the VALID ones (right).
+section(dash, 6, 2, 5, "Netting sets by status")
+section(dash, 6, 7, 10, "Exposure of the VALID netting sets")
+headers(dash, 7, 2, ["Status", "Netting sets"])
+status_rows = [("VALID", STATUS_TESTS["VALID"]),
+               ("INCOMPLETE (withheld)", STATUS_TESTS["INCOMPLETE"]),
+               ("INVALID (withheld)", STATUS_TESTS["INVALID"]),
+               ("  of which refused: regime BCBS or class QCCP",
+                f'({RS_STATUS}<>"VALID")*(({RS_REGIME}="BCBS")+({RS_CLASS}="QCCP")>0)*{NOT_TOTAL}'),
+               ("NO TRANSACTIONS", STATUS_TESTS["NO TRANSACTIONS"])]
+for k, (label, test) in enumerate(status_rows):
+    dash.write(8 + k, 2, label, F["sum_txt"])
+    dash.write_formula(8 + k, 3, shown(STATE, f"SUMPRODUCT(--({test}))"), F["dash_amt"], "")
+dash.write(13, 2, "All netting sets", F["sum_tot"])
+dash.write_formula(13, 3, shown(STATE, "D9+D10+D11+D13"), F["dash_tot"], "")
+headers(dash, 7, 7, ["Figure", "Amount"])
+exposure_rows = [("E* (EAD)", f'SUMPRODUCT(--({STATUS_TESTS["VALID"]}),{RS_ESTAR})', "dash_amt"),
+                 ("Netting sets withheld: counted, not in E*", f"SUMPRODUCT({WITHHELD})", "dash_amt"),
+                 ("RWA (illustrative)",
+                  f'SUMPRODUCT(--({STATUS_TESTS["VALID"]}),{rs_range("RWA (illustrative)")})', "dash_amt"),
+                 ("Own funds requirement (illustrative)",
+                  f'SUMPRODUCT(--({STATUS_TESTS["VALID"]}),{rs_range("Own funds requirement (illustrative)")})',
+                  "dash_amt")]
+for k, (label, expression, style) in enumerate(exposure_rows):
+    dash.write(8 + k, 7, label, F["sum_txt"])
+    dash.write_formula(8 + k, 8, shown(STATE, expression), F[style], "")
+name("Dashboard_EStar", "Dashboard", 8, 8)
+name("Dashboard_Withheld", "Dashboard", 9, 8)
+
+# E* by regime (left) and by counterparty class (right).
+section(dash, 15, 2, 5, "E* by regime")
+section(dash, 15, 7, 10, "E* by counterparty class")
+SPLITS = ((2, "Regime", RS_REGIME, ["CRR", "BCBS (refused)"]),
+          (7, "Counterparty class", RS_CLASS, ["SOV", "INST", "CORP", "QCCP (refused)"]))
+for block_first, block_label, block_column, block_keys in SPLITS:
+    headers(dash, 16, block_first, [block_label, "VALID netting sets", "E* (EAD)", "Withheld"])
+    for k, key in enumerate(block_keys):
+        code = key.split(" ")[0]
+        match = f'({block_column}="{code}")*{NOT_TOTAL}'
+        dash.write(17 + k, block_first, key, F["sum_txt"])
+        dash.write_formula(17 + k, block_first + 1, shown(STATE, f'SUMPRODUCT({match}*({STATUS_TESTS["VALID"]}))'),
+                           F["dash_amt"], "")
+        dash.write_formula(17 + k, block_first + 2,
+                           shown(STATE, f'SUMPRODUCT({match}*({STATUS_TESTS["VALID"]}),{RS_ESTAR})'),
+                           F["dash_amt"], "")
+        dash.write_formula(17 + k, block_first + 3, shown(STATE, f"SUMPRODUCT({match}*({WITHHELD}))"),
+                           F["dash_amt"], "")
+
+# Checks by severity and the reconciliation (left); the ten largest netting sets (right).
+section(dash, 22, 2, 5, "Checks by severity")
+headers(dash, 23, 2, ["Severity", "Rows on Checks"])
+for k, severity in enumerate(["ERROR", "WARNING", "INFO"]):
+    dash.write(24 + k, 2, severity, F["sum_txt"])
+    dash.write_formula(24 + k, 3, shown(STATE, f'COUNTIF({CHECKS_SEVERITY},"{severity}")',
+                                        ("COMPLETED", "STOPPED", "VALIDATED")), F["dash_amt"], "")
+section(dash, 28, 2, 5, "Reconciliation with the bank's figures")
+headers(dash, 29, 2, ["Sheet", "MATCH", "DIFFERENCE", "Rows not compared"])
+for k, (label, tab) in enumerate((("Netting sets", "Reconciliation"), ("Transactions", "TransactionReconciliation"))):
+    result = f"'{tab}'!${xl_col_to_name(2 + 9)}${HDR_RC + 2}:${xl_col_to_name(2 + 9)}$100000"
+    dash.write(30 + k, 2, label, F["sum_txt"])
+    dash.write_formula(30 + k, 3, shown(STATE, f'COUNTIF({result},"MATCH")'), F["dash_amt"], "")
+    dash.write_formula(30 + k, 4, shown(STATE, f'COUNTIF({result},"DIFFERENCE")'), F["dash_amt"], "")
+    dash.write_formula(30 + k, 5, shown(STATE, f'{tab}_Rows-D{31 + k}-E{31 + k}'), F["dash_amt"], "")
+    dash.write_formula(33 + k, 2, f"={tab}_RunInfo", F["runinfo"], "")
+section(dash, 22, 7, 10, "Ten largest VALID netting sets by E*")
+headers(dash, 23, 7, ["NettingSetID", "Counterparty class", "E* (EAD)", "Share of E*"])
+key = f'IF({STATUS_TESTS["VALID"]},{RS_ESTAR},-1)'
+valid = f'SUMPRODUCT(--({STATUS_TESTS["VALID"]}))'
+for k in range(1, 11):
+    r = 23 + k
+    value = xl_rowcol_to_cell(r, 9)
+    above = f"{xl_rowcol_to_cell(24, 9, row_abs=True, col_abs=True)}:{value}"
+    dash.write_array_formula(r, 9, r, 9, f'{{=IF({STATE}<>"COMPLETED","",IF({valid}<{k},"",LARGE({key},{k})))}}',
+                             F["dash_amt"], "")
+    position = f"SMALL(IF({key}={value},ROW({RS_ID})-ROW(Results!$C${FIRST_RS})+1),COUNTIF({above},{value}))"
+    for c, source in ((7, RS_ID), (8, RS_CLASS)):
+        dash.write_array_formula(r, c, r, c, f'{{=IF(ISNUMBER({value}),INDEX({source},{position}),"")}}',
+                                 F["sum_txt"] if c == 7 else F["out_txt_c"], "")
+    dash.write_formula(r, 10, f'=IF(AND(ISNUMBER({value}),N(Dashboard_EStar)>0),{value}/Dashboard_EStar,"")',
+                       F["dash_pct"], "")
+dash.freeze_panes(3, FROZEN_COLS)
+dash.print_area(0, 2, 34, 10)
+dash.fit_to_pages(1, 1)
+dash.set_landscape()
+
+# Home: what the workbook calculates, the steps of a run, each linked to its
+# sheet, and the state of the workbook, by formula as on the Dashboard.
+home = SHEETS["Home"]
+home.set_tab_color(TAB_DOC)
+HOME_WIDTHS = [30, 120]
+for c, w in enumerate(HOME_WIDTHS):
+    home.set_column(2 + c, 2 + c, w)
+banner(home, "Home", reach_help(home, 3, HOME_WIDTHS))
+home.write(2, 2, "K-SFTs calculates the exposure value E* of securities financing transactions under the CRR "
+           "Financial Collateral Comprehensive Method. Start here: the steps of a run, and the state of this "
+           "workbook.", F["note"])
+home.set_row(2, 30)
+HOME_SCOPE = [
+    ("Calculates", "E* per netting set: with an eligible master netting agreement netted over the netting set "
+     "(CRR Article 220(3)), without one per transaction and summed (Article 223(2) to (5)); with the positions, "
+     "haircuts and holding periods behind it."),
+    ("Regulation", "CRR only: Regulation (EU) No 575/2013 as amended by Regulation (EU) 2024/1623. The Basel "
+     "Framework is the methodological reference, not a regime."),
+    ("Illustrative", "The risk weight, RWA and own funds requirement are shown labelled illustrative: only E* is "
+     "supported."),
+    ("Refused", "Regime BCBS and the QCCP counterparty class: the netting set is INVALID. Exposures to CCPs, "
+     "internal models and the Financial Collateral Simple Method are out of scope."),
 ]
-for tab, title, colour, issue, purpose in PLACEHOLDERS:
-    ph_ws = SHEETS[tab]
-    ph_ws.set_tab_color(colour)
-    banner(ph_ws, title, 5)
-    ph_ws.set_column(2, 2, 55)
-    ph_ws.set_column(3, 3, 115)
-    ph_ws.set_row(2, 30)
-    ph_ws.freeze_panes(3, FROZEN_COLS)
-    ph_ws.write(2, 2, f"Placeholder: empty until it is built under {issue} (milestone v1.0.0). {purpose}",
-                F["note"])
+section(home, 4, 2, 3, "What the workbook calculates")
+for k, (label, text) in enumerate(HOME_SCOPE):
+    home.write(5 + k, 2, label, F["dash_k"])
+    home.write(5 + k, 3, text, F["home_v"])
+    home.set_row(5 + k, 27)
+HOME_STEPS = [
+    ("Params", "1. Params: the reporting date, the reporting currency and the parameters; the haircut, risk-weight "
+     "and FX tables."),
+    ("NettingSets", "2. NettingSets: one row per netting set, with its counterparty class and master netting "
+     "agreement."),
+    ("Transactions", "3. Transactions: one row per leg, lent (E) or received (C)."),
+    ("Results", "4. Run SFT, on the K-SFTs tab or a sheet button: E* per netting set on Results, with Positions "
+     "and LegCalc behind it."),
+    ("Checks", "5. Checks: every error, warning and note of the run; a netting set with an error is withheld."),
+    ("Dashboard", "6. Dashboard: the last run on one page."),
+    ("BankNettingSets", "7. Optional: a bank's figures on BankNettingSets and BankTransactions, compared after "
+     "the run on Reconciliation, TransactionReconciliation and ReconSummary."),
+    ("README", "8. README: the method, every sheet and every button."),
+]
+section(home, 10, 2, 3, "Steps of a run")
+for k, (tab, text) in enumerate(HOME_STEPS):
+    home.write_url(11 + k, 2, f"internal:'{tab}'!A1", F["link"], f"Go to {tab}")
+    home.write(11 + k, 3, text, F["home_v"])
+section(home, 20, 2, 3, "State of the workbook")
+home.write(21, 2, "Version", F["dash_k"])
+home.write(21, 3, f"K-SFTs {(ROOT / 'VERSION').read_text(encoding='utf-8').strip()}, the version of this template "
+           "(VERSION)", F["home_v"])
+home.write(22, 2, "Last run", F["dash_k"])
+home.write_formula(22, 3, RUN_STATE, F["dash_k"], "NOT RUN")
+name("Home_State", "Home", 22, 3)
+home.write_formula(23, 3, "=Results_RunInfo", F["runinfo"], "No results yet: press Run SFT.")
+home.write(24, 2, "Netting sets", F["dash_k"])
+home.write_formula(24, 3, '=IF(Home_State="COMPLETED","VALID "&' + f'SUMPRODUCT(--({STATUS_TESTS["VALID"]}))'
+                   + '&", INCOMPLETE "&' + f'SUMPRODUCT(--({STATUS_TESTS["INCOMPLETE"]}))'
+                   + '&", INVALID "&' + f'SUMPRODUCT(--({STATUS_TESTS["INVALID"]}))'
+                   + '&", NO TRANSACTIONS "&' + f'SUMPRODUCT(--({STATUS_TESTS["NO TRANSACTIONS"]}))'
+                   + ',"No figures: see the last run above.")', F["home_v"], "")
+home.write(25, 2, "Checks", F["dash_k"])
+home.write_formula(25, 3, '=IF(OR(Home_State="COMPLETED",Home_State="STOPPED",Home_State="VALIDATED"),'
+                   f'"errors "&COUNTIF({CHECKS_SEVERITY},"ERROR")&", warnings "&COUNTIF({CHECKS_SEVERITY},'
+                   '"WARNING"),"No checks: no run since the outputs were last cleared.")', F["home_v"], "")
+home.freeze_panes(3, FROZEN_COLS)
+home.fit_to_pages(1, 1)
 
 # Code names, sh + noun (docs/VBA_HOUSE_STYLE.md). Without them Excel assigns
 # defaults when the VBA project is first opened, which the import script

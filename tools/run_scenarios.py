@@ -115,6 +115,7 @@ class ScenarioRun:
     recon: dict[str, list[dict[str, Any]] | None] = field(default_factory=dict)  # "netting" / "transaction"
     recon_info: dict[str, str] = field(default_factory=dict)  # the summary line of each reconciliation sheet
     summary: dict[str, dict[str, Any]] = field(default_factory=dict)  # what ReconSummary shows for each sheet
+    dashboard: dict[str, Any] | None = None  # what Home and the Dashboard show; None when unread
 
 
 @dataclass
@@ -451,6 +452,11 @@ def evaluate_scenario(scenario: Scenario, run: ScenarioRun) -> Outcome:
     for part in (results_failures, checks_failures, positions_failures, recon_row_failures,
                  summary_failures):
         outcome.failures += part(expect, run)
+    if expect.get("dashboard"):
+        outcome.failures += dashboard_findings(run)
+        if expect["dashboard"] is not True and (run.dashboard or {}).get("state") != expect["dashboard"]:
+            outcome.failures.append(f"the Dashboard says {(run.dashboard or {}).get('state')!r}, "
+                                    f"expected {expect['dashboard']!r}")
     return outcome
 
 
@@ -588,6 +594,90 @@ def reconcile(run: ScenarioRun, capital_ratio: float) -> list[str]:
     return found
 
 
+def is_total_row(key: object, row: Mapping[str, Any]) -> bool:
+    """A total row of Results, as CORE_Reconcile.IsTotalRow tells it: an ID starting "TOTAL " and no MNA
+    flag, so that a netting set whose ID happens to start with TOTAL is still a netting set."""
+    return str(key).startswith("TOTAL ") and row.get("MNA") in ("", None)
+
+
+def dashboard_expected(run: ScenarioRun) -> dict[str, Any]:
+    """What Home and the Dashboard must show, worked out from Results, Checks and the reconciliation rows."""
+    sets = [row for key, row in (run.results or {}).items() if not is_total_row(key, row)]
+    valid = [row for row in sets if row.get("Status") == "VALID"]
+
+    def status(prefix: str) -> int:
+        return sum(1 for row in sets if str(row.get("Status", "")).startswith(prefix))
+
+    def split(column: str, code: str) -> list[float]:
+        mine = [row for row in sets if row.get(column) == code]
+        ok = [row for row in mine if row.get("Status") == "VALID"]
+        return [len(ok), sum(num(row.get("E* (EAD)")) or 0.0 for row in ok),
+                status_count(mine, "INVALID") + status_count(mine, "INCOMPLETE")]
+
+    ranked = sorted(valid, key=lambda row: -(num(row.get("E* (EAD)")) or 0.0))[:10]
+    severities = [str(row.get("Severity")) for row in run.checks or []]
+    recon = {label: [sum(1 for row in run.recon.get(key) or [] if row.get("Result") == cls)
+                     for cls in ("MATCH", "DIFFERENCE")] for label, key in (("Netting sets", "netting"),
+                                                                            ("Transactions", "transaction"))}
+    return {"state": "COMPLETED", "VALID": len(valid), "INCOMPLETE": status("INCOMPLETE"),
+            "INVALID": status("INVALID"), "NO TRANSACTIONS": status("NO TRANSACTIONS"),
+            "E*": sum(num(row.get("E* (EAD)")) or 0.0 for row in valid),
+            "withheld": status("INVALID") + status("INCOMPLETE"),
+            "regime": {code: split("Regime", code) for code in ("CRR", "BCBS")},
+            "class": {code: split("Exposure class", code) for code in ("SOV", "INST", "CORP", "QCCP")},
+            "top": [[row.get("NettingSetID"), num(row.get("E* (EAD)"))] for row in ranked],
+            "checks": {severity: severities.count(severity) for severity in ("ERROR", "WARNING", "INFO")},
+            "recon": recon}
+
+
+def status_count(rows: Sequence[Mapping[str, Any]], prefix: str) -> int:
+    return sum(1 for row in rows if str(row.get("Status", "")).startswith(prefix))
+
+
+def dashboard_findings(run: ScenarioRun) -> list[str]:
+    """Every figure of Home and the Dashboard that does not follow from Results, Checks and the
+    reconciliation: after a completed run each must agree, after any other none may show."""
+    shown = run.dashboard
+    if shown is None:
+        return ["Home or the Dashboard could not be read"]
+    if not run.results and first_word(run.line) == "OK":
+        return []  # a run that wrote nothing: nothing on the Dashboard to agree with
+    if first_word(run.line) != "OK":
+        found = [] if shown["state"] == shown["home_state"] != "COMPLETED" else [
+            f"after a run that did not complete Home says {shown['home_state']!r} and the Dashboard "
+            f"{shown['state']!r}"]
+        return found + [f"the Dashboard shows {value!r} for {label} after a run that did not complete"
+                        for label, value in shown["figures"].items() if value != ""]
+    want = dashboard_expected(run)
+    found = [f"Home says {shown['home_state']!r}, the Dashboard {shown['state']!r}; expected COMPLETED"
+             for _ in [0] if (shown["state"], shown["home_state"]) != ("COMPLETED", "COMPLETED")]
+    for key in ("VALID", "INCOMPLETE", "INVALID", "NO TRANSACTIONS", "withheld"):
+        if shown.get(key) != want[key]:
+            found.append(f"the Dashboard shows {shown.get(key)!r} {key} netting set(s); Results has {want[key]}")
+    if not agree(shown.get("E*"), want["E*"]):
+        found.append(f"the Dashboard shows E* {shown.get('E*')!r}; the VALID netting sets of Results sum to "
+                     f"{want['E*']}")
+    for block in ("regime", "class"):
+        for code, (count, amount, withheld) in want[block].items():
+            line = shown[block].get(code, [None, None, None])
+            if line[0] != count or line[2] != withheld or not agree(line[1], amount):
+                found.append(f"the Dashboard shows {line!r} for {block} {code}; Results gives "
+                             f"{[count, amount, withheld]}")
+    top = [[ident, value] for ident, value in shown["top"] if ident != ""]
+    if [ident for ident, _ in top] != [ident for ident, _ in want["top"]] or not all(
+            agree(value, float(other or 0.0)) for (_, value), (_, other) in zip(top, want["top"], strict=False)):
+        found.append(f"the ten largest netting sets are {top!r}; Results gives {want['top']!r}")
+    if shown["checks"] != want["checks"]:
+        found.append(f"the Dashboard counts {shown['checks']!r} on Checks; Checks holds {want['checks']!r}")
+    for label, (match, difference) in want["recon"].items():
+        if shown["recon"].get(label, [None, None])[:2] != [match, difference]:
+            found.append(f"the Dashboard shows {shown['recon'].get(label)!r} for the reconciliation of {label}; "
+                         f"the sheet has MATCH {match}, DIFFERENCE {difference}")
+    if f"VALID {want['VALID']}," not in str(shown["home_sets"]):
+        found.append(f"Home says {shown['home_sets']!r}; Results has {want['VALID']} VALID netting set(s)")
+    return found
+
+
 def table_differences(left: ScenarioRun, right: ScenarioRun) -> list[str]:
     """The output tables in which two runs differ; the run summary, which carries a clock, is not one."""
     return [name for name, one, other in (("Results", left.results, right.results),
@@ -699,7 +789,7 @@ def run_all(root: Path, engine: Engine, mapping: fixture_keys.KeyTables, cases: 
         outcomes.append(run_item(root, engine, mapping, path.stem, (),
                                  Outcome(path.stem, "reconciliation",
                                          detail="the outputs of the engine agree with one another"),
-                                 lambda run: reconcile(run, ratio)))
+                                 lambda run: reconcile(run, ratio) + dashboard_findings(run)))
     return outcomes
 
 
@@ -803,7 +893,45 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
             run.summary = self.read_summary(doc)
         except Exception:
             run.summary = {}
+        try:
+            run.dashboard = self.read_dashboard(doc)
+        except Exception:  # a missing sheet leaves the Dashboard unread, which dashboard_findings reports
+            run.dashboard = None
         return run
+
+    @staticmethod
+    def read_dashboard(doc: Any) -> dict[str, Any]:
+        """Home and the Dashboard, at the cells tools/build_template.py writes: the run state of each,
+        then the figures of the Dashboard by block, every figure also under its label in `figures`."""
+        cells = doc.Sheets.getByName("Dashboard").getCellRangeByPosition(2, 0, 10, 40).getDataArray()
+        home = doc.Sheets.getByName("Home").getCellRangeByPosition(2, 0, 3, 30).getDataArray()
+
+        def count(value: Any) -> Any:
+            return int(value) if isinstance(value, float) else value
+
+        shown: dict[str, Any] = {"state": cells[3][1], "home_state": home[22][1], "home_sets": home[24][1],
+                                 "figures": {}}
+        for row in range(8, 14):
+            if row != 11:  # the row of the refused netting sets, a part of INVALID
+                shown[str(cells[row][0]).split(" (")[0].strip()] = count(cells[row][1])
+            shown["figures"][str(cells[row][0]).strip()] = cells[row][1]
+        shown["E*"], shown["withheld"] = cells[8][6], count(cells[9][6])
+        for row in range(8, 12):
+            shown["figures"][str(cells[row][5])] = cells[row][6]
+        shown["regime"] = {str(cells[row][0]).split(" ")[0]: [count(cells[row][1]), cells[row][2],
+                                                               count(cells[row][3])] for row in (17, 18)}
+        shown["class"] = {str(cells[row][5]).split(" ")[0]: [count(cells[row][6]), cells[row][7],
+                                                              count(cells[row][8])] for row in range(17, 21)}
+        shown["top"] = [[cells[row][5], cells[row][7]] for row in range(24, 34)]
+        shown["checks"] = {str(cells[row][0]): count(cells[row][1]) for row in range(24, 27)}
+        shown["recon"] = {str(cells[row][0]): [count(value) for value in cells[row][1:4]] for row in (30, 31)}
+        for block in ("regime", "class"):
+            for code, values in shown[block].items():
+                shown["figures"].update({f"{block} {code} {k}": v for k, v in enumerate(values)})
+        shown["figures"].update({f"top {k}": value for k, (_, value) in enumerate(shown["top"])})
+        shown["figures"].update({f"reconciliation {label} {k}": value for label, values in shown["recon"].items()
+                                 for k, value in enumerate(values)})
+        return shown
 
     @staticmethod
     def read_summary(doc: Any) -> dict[str, dict[str, Any]]:

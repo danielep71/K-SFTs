@@ -680,9 +680,14 @@ Private Function SheetHelpText( _
     'The text of the sheet, paragraph by paragraph
         Select Case CodeName
             Case "shHome"
-                Text = "The start page. Placeholder: it is built under #367 (milestone " & _
-                    "v1.0.0) and holds only its title for now. It will say what K-SFTs " & _
-                    "calculates, give the steps of a run and link to every sheet."
+                Text = "The start page: what K-SFTs calculates and what it refuses, the " & _
+                    "steps of a run, each with a link to its sheet, and the state of the " & _
+                    "workbook."
+                Text = Text & vbLf & "- Last run: NOT RUN, COMPLETED, STOPPED, VALIDATED " & _
+                    "(Validate inputs cleared the outputs) or CLEARED, with the summary line " & _
+                    "of Results, the netting sets by status and the errors and warnings on " & _
+                    "Checks."
+                Text = Text & vbLf & vbLf & "Formulas only: no macro writes this sheet."
             Case "shParams"
                 Text = "The parameters of a run, each read through the workbook name " & _
                     "equal to its code in column C."
@@ -724,8 +729,17 @@ Private Function SheetHelpText( _
                 Text = Text & vbLf & vbLf & "Run SFT and Validate inputs report every " & _
                     "invalid field on Checks."
             Case "shDashboard"
-                Text = "A one-page summary of the last run. Placeholder: it is built " & _
-                    "under #367 (milestone v1.0.0) and holds only its title for now."
+                Text = "The last run on one page: netting sets by status, E* of the " & _
+                    "VALID netting sets, E* by regime and by counterparty class, the ten " & _
+                    "largest netting sets, the checks by severity and the reconciliation."
+                Text = Text & vbLf & "- A withheld netting set (INVALID, INCOMPLETE) is " & _
+                    "counted beside each total, never added to it."
+                Text = Text & vbLf & "- Without a completed run no figure shows, and the " & _
+                    "line under the state says why."
+                Text = Text & vbLf & "- RWA and the own funds requirement are illustrative, " & _
+                    "as on Results."
+                Text = Text & vbLf & vbLf & "Formulas only: every figure is read from " & _
+                    "Results, Checks and the reconciliation sheets. It prints on one page."
             Case "shResults"
                 Text = "E* per netting set, with the illustrative risk weight, RWA and " & _
                     "own funds, and TOTAL CRR over the VALID netting sets."
@@ -1620,6 +1634,8 @@ Private Function ExecuteOperation(ByVal Operation As Long) As String
 '     - empties the reconciliation sheets
 '     - runs the operation; a run is followed by the reconciliation with
 '       the bank sheets (M_Reconcile)
+'     - when the captured mode was manual, recalculates ReconSummary, the
+'       Dashboard and Home, which Excel would otherwise leave stale
 '     - restores the captured settings and reports the outcome or the
 '       error
 '
@@ -1630,8 +1646,8 @@ Private Function ExecuteOperation(ByVal Operation As Long) As String
 '
 ' DEPENDENCIES
 '   ProtectSheets, CORE_Engine.Calculate, M_Reconcile.ClearReconciliations,
-'   M_Reconcile.ReconcileAfterRun, ClearAllOutputs, RestoreSettings,
-'   ReportOutcome, ReportFailure
+'   M_Reconcile.ReconcileAfterRun, ClearAllOutputs, RefreshSummaries,
+'   RestoreSettings, ReportOutcome, ReportFailure
 '
 ' NOTES
 '   The error handler resumes at CleanUp, so the restoration and the report
@@ -1737,8 +1753,13 @@ Private Function ExecuteOperation(ByVal Operation As Long) As String
 CleanUp:
     'Restore normal error handling
         On Error GoTo 0
-    'Restore Excel when its settings were captured
+    'Restore Excel when its settings were captured; in manual calculation mode
+    'the formula-only summaries are brought up to date first, or they would
+    'go on showing the outputs this operation replaced
         If StateCaptured Then
+            If SavedCalculation = xlCalculationManual Then
+                RefreshSummaries
+            End If
             CleanupDetails = RestoreSettings(SavedCalculation, SavedEvents, SavedScreen)
         End If
     'Allow the next operation
@@ -1822,6 +1843,47 @@ End Sub
 '
 '------------------------------------------------------------------------------
 '
+
+Private Sub RefreshSummaries()
+'
+'------------------------------------------------------------------------------
+'                    RECALCULATE THE FORMULA-ONLY SUMMARIES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Recalculate ReconSummary, the Dashboard and Home, in that order.
+'
+' WHY THIS EXISTS
+'   In manual calculation mode Excel does not recalculate them when an
+'   operation rewrites the outputs they read, and restoring the mode does
+'   not either; they would show the state and figures of the run before.
+'
+' ERROR POLICY
+'   Best effort: a missing sheet or a failed recalculation is skipped, so
+'   that it never hides the outcome of the operation.
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim SheetName               As Variant      'Each summary sheet
+
+'------------------------------------------------------------------------------
+' RECALCULATE
+'------------------------------------------------------------------------------
+    'Skip what cannot be recalculated
+        On Error Resume Next
+    'Each sheet after the sheets it reads
+        For Each SheetName In VBA.Split(SH_SUMMARIES, ",")
+            ThisWorkbook.Worksheets(VBA.CStr(SheetName)).Calculate
+        Next SheetName
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Sub
 
 Private Function RestoreSettings( _
     ByVal SavedCalculation As XlCalculation, _

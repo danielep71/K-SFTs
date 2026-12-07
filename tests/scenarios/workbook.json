@@ -392,7 +392,7 @@
   },
   {
    "id": "netting-set-header-moved",
-   "description": "A changed header of NettingSets stops the run with an error, not a calculation on shifted columns",
+   "description": "A changed header of NettingSets stops the run with an error, not a calculation on shifted columns; Home and the Dashboard show no figure and say STOPPED (#367)",
    "base": "illustrative-single-reverse-repo-bund",
    "steps": [
     {
@@ -412,7 +412,8 @@
       "contains": "a column was inserted, deleted or moved",
       "sheet": "NettingSets"
      }
-    ]
+    ],
+    "dashboard": "STOPPED"
    }
   },
   {
@@ -463,7 +464,7 @@
   },
   {
    "id": "params-asof-text",
-   "description": "A text for the reporting date is read as a missing date: the run stops and says so, naming Params, with no figure",
+   "description": "A text for the reporting date is read as a missing date: the run stops and says so, naming Params, with no figure; Home and the Dashboard show no figure and say STOPPED (#367)",
    "base": "illustrative-single-reverse-repo-bund",
    "steps": [
     {
@@ -481,7 +482,8 @@
       "contains": "Reporting date missing or not a date",
       "sheet": "Params"
      }
-    ]
+    ],
+    "dashboard": "STOPPED"
    }
   },
   {
@@ -798,7 +800,7 @@
   },
   {
    "id": "recon-self-comparison-netted",
-   "description": "The calculator's own figures entered on the bank sheets (a netting set under a master netting agreement) give MATCH for every figure; E x (1 + H), C x (1 - H - Hfx) and E* per transaction do not exist under netting (#365)",
+   "description": "The calculator's own figures entered on the bank sheets (a netting set under a master netting agreement) give MATCH for every figure; E x (1 + H), C x (1 - H - Hfx) and E* per transaction do not exist under netting (#365); Home and the Dashboard agree with Results, Checks and the reconciliation (#367)",
    "base": "illustrative-mna-mixed-products",
    "steps": [
     {
@@ -835,7 +837,8 @@
        "MATCH": 8
       }
      }
-    }
+    },
+    "dashboard": true
    }
   },
   {
@@ -2216,6 +2219,54 @@
      "netting": "nothing to reconcile",
      "transaction": "nothing to reconcile"
     }
+   }
+  },
+  {
+   "id": "dashboard-incomplete",
+   "description": "A netting set INCOMPLETE: the Dashboard counts it as withheld, beside a total E* that leaves it out, and Home says COMPLETED with INCOMPLETE 1 (#367)",
+   "base": "illustrative-rejected-transaction",
+   "steps": [],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "DEMO-REJECTED": "INCOMPLETE: 1 of 2 transaction(s) rejected"
+    },
+    "dashboard": true
+   }
+  },
+  {
+   "id": "dashboard-netting-set-named-total",
+   "description": "A netting set whose ID starts with TOTAL is a netting set, not a total row: it is counted by status, regime and class on the Dashboard (#367)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "TOTAL CLIENT"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "E",
+     "row": 1,
+     "value": "TOTAL CLIENT"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "E",
+     "row": 2,
+     "value": "TOTAL CLIENT"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "TOTAL CLIENT": "VALID"
+    },
+    "dashboard": true
    }
   }
  ]
