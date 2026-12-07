@@ -1,0 +1,6 @@
+NettingSetID,Sum E (lent),Sum C (received),Comment
+CRR-RR-SINGLE,100000000,101000000,kept
+,100000000,,no ID
+
+NS-TEXT,100 m,,text in a figure
+NS-FORMULA,,,=HYPERLINK("x")

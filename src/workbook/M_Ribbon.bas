@@ -135,6 +135,14 @@ Public Sub RibbonAction( _
                 M_Main.ValidateInputs
             Case "ClearOutputs"
                 M_Main.ClearOutputs
+            Case "LoadBankNettingSets"
+                M_Main.LoadBankNettingSets
+            Case "LoadBankTransactions"
+                M_Main.LoadBankTransactions
+            Case "ClearBankNettingSets"
+                M_Main.ClearBankNettingSets
+            Case "ClearBankTransactions"
+                M_Main.ClearBankTransactions
             Case "ToggleNavigationBar"
                 M_Main.ToggleNavigationBar
             Case "ShowSheetHelp"
@@ -308,6 +316,14 @@ Public Function RibbonMacro( _
                 RibbonMacro = "ValidateInputs"
             Case "sfClearOutputs"
                 RibbonMacro = "ClearOutputs"
+            Case "sfImportBankNettingSets"
+                RibbonMacro = "LoadBankNettingSets"
+            Case "sfImportBankTransactions"
+                RibbonMacro = "LoadBankTransactions"
+            Case "sfClearBankNettingSets"
+                RibbonMacro = "ClearBankNettingSets"
+            Case "sfClearBankTransactions"
+                RibbonMacro = "ClearBankTransactions"
             Case "sfNavigationBar"
                 RibbonMacro = "ToggleNavigationBar"
             Case "sfHelp"

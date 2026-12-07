@@ -18,11 +18,12 @@ from pathlib import Path
 import navigation_bar
 import test_ribbon_contract as ribbon
 from test_template_buttons import (
-    COMMAND_SHEETS,
+    BANK_COMMANDS,
     COMMANDS,
     HELP,
     HELP_LEFT_PX,
     HELP_TOP_PX,
+    RUN_SHEETS,
     TAB_ORDER,
 )
 from test_vba_harness import CASE_ID, constant, procedures, source
@@ -130,7 +131,7 @@ class ButtonSuiteTest(unittest.TestCase):
     def test_the_sheets_are_the_template_sheets_in_tab_order(self) -> None:
         self.assertEqual(string_constant(self.text, "HELP_SHEETS").split(","), list(TAB_ORDER))
         self.assertEqual(
-            string_constant(self.text, "COMMAND_SHEETS").split(","), list(COMMAND_SHEETS)
+            string_constant(self.text, "COMMAND_SHEETS").split(","), list(RUN_SHEETS)
         )
 
     def test_the_shapes_and_macros_are_those_the_builder_writes(self) -> None:
@@ -269,7 +270,8 @@ class ButtonSuiteTest(unittest.TestCase):
         macros = string_constant(self.text, "RIBBON_COMMAND_MACROS").split(",")
         self.assertEqual(dict(zip(commands, macros, strict=True)), ribbon.vba_map("RibbonMacro"))
         # The macros are those the sheet buttons run, plus the toggle and Help.
-        sheet_buttons = {macro for _, macro, _, _ in COMMANDS} | {HELP[1], navigation_bar.TOGGLE_MACRO[4:]}
+        sheet_buttons = {macro for _, macro, _, _ in COMMANDS} | {HELP[1], navigation_bar.TOGGLE_MACRO[4:]} | {
+            macro for shapes in BANK_COMMANDS.values() for _, macro, _, _ in shapes}
         self.assertEqual(set(macros), sheet_buttons)
         body = self.cases["CaseRibbon"]
         for needed in ("M_Ribbon.RibbonSheet(", "M_Ribbon.RibbonMacro(", "HasCodeName("):

@@ -1,7 +1,7 @@
 # 🎀 K-SFTs Ribbon
 
 The macro-enabled workbook has a tab **K-SFTs** on the Excel Ribbon ([#342](https://github.com/danielep71/K-SFTs/issues/342)).
-It holds the commands of the sheet buttons and the sheets of the navigation bar, in three groups. This page is the
+It holds the commands of the sheet buttons and the sheets of the navigation bar, in four groups. This page is the
 contract of the tab: the RibbonX source [`src/workbook/customUI14.xml`](../src/workbook/customUI14.xml), the callbacks of
 [`src/workbook/M_Ribbon.bas`](../src/workbook/M_Ribbon.bas) and the tables below must name the same controls;
 `tools/test_ribbon_contract.py` checks that they do, and `tools/ribbon_template.py` and `tools/ribbon_icons.py` check the
@@ -12,6 +12,7 @@ package, in the `tool-tests`, `ribbon-template` and `ribbon-icons` gates of `pyt
 | Group | Controls |
 | --- | --- |
 | Run | **Run SFT** (split button; its menu holds Run SFT and Validate inputs) · **Clear outputs** |
+| Bank figures | **Bank figures** (menu: import a bank file into BankNettingSets or BankTransactions, or clear either sheet) |
 | Navigate | **Dashboard** · **Go to** (split button: Home, and a menu of every sheet in the sections of the navigation bar) · **Navigation bar** (shows or hides the bar of every sheet) |
 | Help | **Sheet help** (the help of the sheet you are on) · **README** · **Checks** |
 
@@ -20,7 +21,7 @@ package, in the `tool-tests`, `ribbon-template` and `ribbon-icons` gates of `pyt
 - **No logic in the Ribbon.** `RibbonAction` calls the `M_Main` macro of a command, the macro the sheet button calls; each macro keeps its
   protection, busy guard, messages and error handling. `RibbonGoTo` activates a sheet of this workbook, found by its code name, so that a
   renamed sheet tab cannot break an entry. No callback raises to Excel: a failure is reported in a message box.
-- **The sheet buttons stay.** The commands on the sheets (Run SFT, Validate inputs, Clear outputs and Help) are kept next to the Ribbon, as
+- **The sheet buttons stay.** The commands on the sheets (Run SFT, Validate inputs, Clear outputs, Help, and Import file and Clear bank figures on the two bank sheets) are kept next to the Ribbon, as
   they work in the macro-free template saved as .xlsm and on the sheet being read. The Ribbon adds no command that the sheets lack, except the sheets themselves.
 - **No state callbacks.** The controls are always enabled and none shows a state: a macro refused for a reason (an operation is running) says so
   itself. The navigation bar control is a button, as the triangles on the sheets also hide and show the bar and a toggle would then show a stale state.
@@ -46,6 +47,10 @@ Every control that runs an `M_Main` macro, in the order of `RibbonMacro`.
 | `sfRunMenuRun` | Run SFT | `RunSFT` |
 | `sfValidateInputs` | Validate inputs | `ValidateInputs` |
 | `sfClearOutputs` | Clear outputs | `ClearOutputs` |
+| `sfImportBankNettingSets` | BankNettingSets file... | `LoadBankNettingSets` |
+| `sfImportBankTransactions` | BankTransactions file... | `LoadBankTransactions` |
+| `sfClearBankNettingSets` | Clear BankNettingSets | `ClearBankNettingSets` |
+| `sfClearBankTransactions` | Clear BankTransactions | `ClearBankTransactions` |
 | `sfNavigationBar` | Navigation bar | `ToggleNavigationBar` |
 | `sfHelp` | Sheet help | `ShowSheetHelp` |
 

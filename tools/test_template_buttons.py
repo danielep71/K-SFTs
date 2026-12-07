@@ -33,7 +33,12 @@ HELP = ("btn_Help", "ShowSheetHelp", "Help", BLUE)
 COMMANDS = (("btn_RunSFT", "RunSFT", "Run SFT", NAVY), ("btn_ValidateInputs", "ValidateInputs", "Validate inputs", NAVY),
             ("btn_ClearOutputs", "ClearOutputs", "Clear outputs", BLUE))
 # Sheet: (name, macro, label, fill) of each command shape, in order from the left; every sheet also has HELP.
-COMMAND_SHEETS = {"NettingSets": COMMANDS, "Transactions": COMMANDS, "Results": COMMANDS}
+# RUN_SHEETS carry the three commands of a run; the two bank sheets load or clear their own figures (#366).
+RUN_SHEETS = {"NettingSets": COMMANDS, "Transactions": COMMANDS, "Results": COMMANDS}
+BANK_COMMANDS = {
+    sheet: (("btn_ImportFile", f"Load{sheet}", "Import file", NAVY), ("btn_ClearBank", f"Clear{sheet}", "Clear bank figures", BLUE))
+    for sheet in ("BankNettingSets", "BankTransactions")}
+COMMAND_SHEETS = RUN_SHEETS | BANK_COMMANDS
 EMU = 9525
 GAP_PX = 8
 HELP_LEFT_PX = 1368  # the place of the Help button from the left edge of every sheet

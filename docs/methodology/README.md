@@ -8,7 +8,8 @@ test-case contract is in [TEST_CASES.md](TEST_CASES.md), the supported scope
 of v1.0.0 in [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md), the rules transcribed
 from the controlling text in [RULES.md](RULES.md) and the check of the
 template's parameters in [PARAMETER_CHECK.md](PARAMETER_CHECK.md), the comparison
-with a bank's figures in [RECONCILIATION.md](RECONCILIATION.md); copies of
+with a bank's figures in [RECONCILIATION.md](RECONCILIATION.md) and the contract of a bank
+file in [BANK_FILES.md](BANK_FILES.md); copies of
 the texts relied on are in [sources/](sources/README.md). No derivative
 SA-CCR content applies here.
 

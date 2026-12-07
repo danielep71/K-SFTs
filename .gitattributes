@@ -12,8 +12,10 @@
 #   - GitHub Linguist reports exported modules as VBA.
 #   - Text and binary handling depends on file type, except for the copies of
 #     regulatory sources in docs/methodology/sources/, which are stored byte
-#     for byte (#8); the only other path rules are the archive exclusions
-#     under ARCHIVE HYGIENE.
+#     for byte (#8), and the bank files of tests/bankfiles/, whose line
+#     endings, byte order marks and code pages are what the bank file loader
+#     is tested on (#366); the only other path rules are the archive
+#     exclusions under ARCHIVE HYGIENE.
 #     Every other location in docs/REPOSITORY_STRUCTURE.md holds files whose
 #     type alone fixes their handling; Linguist already treats docs/ and
 #     examples/ as documentation. Add a path rule only with a layout change
@@ -245,6 +247,15 @@ VERSION         text eol=lf
 # README itself is ordinary documentation.
 docs/methodology/sources/**             -text
 docs/methodology/sources/README.md      text eol=lf
+
+
+#------------------------------------------------------------------------------
+# BANK FILE TEST INPUTS
+#------------------------------------------------------------------------------
+# Synthetic bank files read by tools/run_scenarios.py (#366). Stored byte for
+# byte: a CRLF line, a UTF-8 byte order mark or a Windows-1252 character is
+# the case under test, and normalization would remove it.
+tests/bankfiles/**                      -text
 
 
 #------------------------------------------------------------------------------

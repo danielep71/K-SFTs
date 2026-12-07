@@ -70,6 +70,7 @@ class Workspace:
         (root / rs.FIXTURES).mkdir(parents=True)
         for path in (ROOT / rs.FIXTURES).glob("*.json"):
             shutil.copy(path, root / rs.FIXTURES / path.name)
+        shutil.copytree(ROOT / rs.BANK_FILES, root / rs.BANK_FILES)
 
     def edit(self, relative: Path, change: Any) -> None:
         path = self.root / relative
@@ -128,6 +129,15 @@ class LoadProblemTests(unittest.TestCase):
         found = self.scenario_problems(step)
         self.assertTrue(any("unknown step" in p for p in found))
         self.assertTrue(any("lacks" in p for p in found))
+
+    def test_a_bank_step_needs_a_bank_sheet_and_a_file_of_tests_bankfiles(self) -> None:
+        def missing(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["steps"] = [{"op": "load_bank", "sheet": "BankNettingSets", "file": "no-such.csv"}]
+
+        def sheet(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["steps"] = [{"op": "clear_bank", "sheet": "Results"}]
+        self.assertTrue(any("is not in tests/bankfiles" in p for p in self.scenario_problems(missing)))
+        self.assertTrue(any("not a bank sheet" in p for p in self.scenario_problems(sheet)))
 
     def test_a_check_without_a_severity_is_a_problem(self) -> None:
         def change(data: dict[str, Any]) -> None:
@@ -326,6 +336,32 @@ class EvaluateScenarioTests(unittest.TestCase):
                                               run(results={"NS": {"Status": "VALID"}})).passed)
         self.assertTrue(rs.evaluate_scenario(scenario(checks_unreadable=True), rs.ScenarioRun("OK")).passed)
         self.assertFalse(rs.evaluate_scenario(scenario(checks_unreadable=True), run()).passed)
+
+    def test_each_bank_step_is_compared_by_the_start_of_its_line_and_the_checks_after_it(self) -> None:
+        want = [{"line": "LOADED | 2 read", "checks": [{"severity": "WARNING", "contains": "line 3"}]}]
+        warning = {"Severity": "WARNING", "Sheet": "BankNettingSets", "Message": "Row not loaded (line 3)"}
+        done = run()
+        done.loads = [{"line": "LOADED | 2 read | 1 loaded | 1 rejected | text", "checks": [warning]}]
+        self.assertTrue(rs.evaluate_scenario(scenario(loads=want), done).passed)
+        done.loads[0]["checks"] = []
+        self.assertFalse(rs.evaluate_scenario(scenario(loads=want), done).passed)
+        done.loads = [{"line": "REFUSED | x", "checks": [warning]}]
+        self.assertFalse(rs.evaluate_scenario(scenario(loads=want), done).passed)
+        done.loads = []  # a step that never ran
+        self.assertFalse(rs.evaluate_scenario(scenario(loads=want), done).passed)
+
+    def test_a_bank_sheet_holds_exactly_the_rows_listed_with_their_values(self) -> None:
+        want = {"netting": [{"NettingSetID": "NS", "Sum E (lent)": 1.5}]}
+        done = run()
+        row: dict[str, Any] = {"NettingSetID": "NS", "Sum E (lent)": 1.5, "Comment": ""}
+        done.bank = {"netting": [row]}
+        self.assertTrue(rs.evaluate_scenario(scenario(bank=want), done).passed)
+        row["Sum E (lent)"] = 15.0
+        self.assertFalse(rs.evaluate_scenario(scenario(bank=want), done).passed)
+        done.bank["netting"] = [{"NettingSetID": "NS", "Sum E (lent)": 1.5}, {"NettingSetID": "MORE"}]
+        self.assertFalse(rs.evaluate_scenario(scenario(bank=want), done).passed)
+        done.bank["netting"] = None
+        self.assertFalse(rs.evaluate_scenario(scenario(bank=want), done).passed)
 
     def test_transaction_rows_are_counted_per_netting_set(self) -> None:
         rows = [{"NettingSetID": "A"}, {"NettingSetID": "A"}, {"NettingSetID": "B"}]
@@ -616,6 +652,10 @@ class FakeEngine:
         run = rs.ScenarioRun(expect["line"] + " | x", None if expect.get("checks_unreadable") else checks,
                              results, transactions, [], [])
         FakeEngine.reconcile(expect, run)
+        run.loads = [{"line": want["line"] + " | x", "checks": [
+            {"Severity": c["severity"], "Sheet": "", "Message": c["contains"]} for c in want.get("checks", [])]}
+            for want in expect.get("loads", [])]
+        run.bank = copy.deepcopy(expect.get("bank", {}))
         if expect.get("dashboard"):
             run.dashboard = dashboard_shown(run, expect["dashboard"])
         return run

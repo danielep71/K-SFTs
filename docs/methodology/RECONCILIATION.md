@@ -25,7 +25,9 @@ writing of the sheets is in `src/workbook/M_Reconcile.bas`.
 | **TransactionReconciliation** | The same per transaction |
 | **ReconSummary** | Formulas only: the count of each class, the largest differences and the classes by figure, for the rows the filter of each reconciliation sheet shows |
 
-The bank sheets are inputs: the run never writes them. The reconciliation
+The bank sheets are inputs: the run never writes them. Their figures are
+typed, pasted, or loaded from a CSV, text or Excel file with **Import file**
+([BANK_FILES.md](BANK_FILES.md)); **Clear bank figures** empties them. The reconciliation
 sheets are outputs: **Run SFT** empties them and writes them again after a
 completed run; **Validate inputs**, **Clear outputs** and a run that stops
 empty them and say why in the line above the table.

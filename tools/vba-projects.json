@@ -6,6 +6,7 @@
     "production": {
       "description": "A workbook that calculates: the components under src/, never tests or examples.",
       "modules": [
+        "src/core/CORE_BankFile.bas",
         "src/core/CORE_Config.bas",
         "src/core/CORE_Engine.bas",
         "src/core/CORE_Reconcile.bas",
@@ -19,6 +20,7 @@
     "development": {
       "description": "A workbook that runs the test suites: the production components and every module of tests/modules/.",
       "modules": [
+        "src/core/CORE_BankFile.bas",
         "src/core/CORE_Config.bas",
         "src/core/CORE_Engine.bas",
         "src/core/CORE_Reconcile.bas",

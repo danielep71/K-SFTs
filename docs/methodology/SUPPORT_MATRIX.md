@@ -123,6 +123,7 @@ Taken by me on 2026-10-30 in #172.
 | Risk-weight override | Illustrative | Replaces the table value and makes the run WHAT-IF | Same | Follows the risk weight |
 | Home and Dashboard | Supported | Formulas over Results, Checks and the reconciliation: the state of the last run, netting sets by status, E\* of the VALID netting sets with the withheld ones counted beside it, by regime, by counterparty class and the ten largest; nothing after a run that did not complete | None | #367 |
 | Reconciliation with a bank's figures | Supported | Per netting set and per transaction, with an amount scale, an absolute and a relative tolerance, a result class for every row and a summary ([RECONCILIATION.md](RECONCILIATION.md)). A reference, not a validation: it promotes no rule | None | #365 |
+| Bank files | Supported | CSV or text (semicolon, comma or tab; UTF-8 or Windows-1252) and the first sheet of a workbook, checked against a contract before anything is written ([BANK_FILES.md](BANK_FILES.md)); workbooks in Excel only | None | #366 |
 | Maturity mismatch, the SCRA sovereign floor, CVA, buffers, Pillar 2, large exposures, leverage, reporting | Out of scope | Not calculated | Same | The [first scope](README.md#scope); Section 5 of Chapter 4 (maturity mismatch) is not registered |
 
 <a id="prototype-departures"></a>

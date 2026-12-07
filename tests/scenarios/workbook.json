@@ -2235,6 +2235,479 @@
    }
   },
   {
+   "id": "bank-file-comma",
+   "description": "A comma-delimited UTF-8 file with the sheet's own headers and a quoted comment holding a comma loads one row; Run SFT then matches its Sum E and Sum C (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-comma.csv"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "LOADED | 1 read | 1 loaded | 0 rejected",
+      "checks": [
+       {
+        "severity": "INFO",
+        "contains": "ns-comma.csv"
+       }
+      ]
+     }
+    ],
+    "bank": {
+     "netting": [
+      {
+       "NettingSetID": "CRR-RR-SINGLE",
+       "Sum E (lent)": 100000000,
+       "Sum C (received)": 101000000,
+       "Comment": "agreed, as of the reporting date"
+      }
+     ]
+    },
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "MATCH",
+      "measure": "Sum E (lent)"
+     },
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "MATCH",
+      "measure": "Sum C (received)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "bank-file-semicolon-decimal-comma",
+   "description": "A semicolon-delimited file with LF line ends, aliases for its headers and a decimal comma: 101000,5 thousands is 500 units off at zero tolerance (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "BankNS_Scale",
+     "value": 1000
+    },
+    {
+     "op": "set_name",
+     "name": "BankNS_AbsTol",
+     "value": 0
+    },
+    {
+     "op": "set_name",
+     "name": "BankNS_RelTol",
+     "value": 0
+    },
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-semicolon-decimal-comma.csv"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "LOADED | 1 read | 1 loaded | 0 rejected"
+     }
+    ],
+    "bank": {
+     "netting": [
+      {
+       "NettingSetID": "CRR-RR-SINGLE",
+       "Sum E (lent)": 100000,
+       "Sum C (received)": 101000.5
+      }
+     ]
+    },
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "MATCH",
+      "measure": "Sum E (lent)"
+     },
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "DIFFERENCE",
+      "measure": "Sum C (received)"
+     }
+    ],
+    "summary": {
+     "netting": {
+      "difference_sum": 500
+     }
+    }
+   }
+  },
+  {
+   "id": "bank-file-rejected-rows",
+   "description": "A row without an ID, text in a figure and a formula in a text column are rejected with a WARNING each, naming the line; a blank line is skipped; the valid row loads (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-rejected-rows.csv"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "LOADED | 4 read | 1 loaded | 3 rejected",
+      "checks": [
+       {
+        "severity": "WARNING",
+        "contains": "no NettingSetID"
+       },
+       {
+        "severity": "WARNING",
+        "contains": "not a number: '100 m'"
+       },
+       {
+        "severity": "WARNING",
+        "contains": "a formula is not loaded"
+       }
+      ]
+     }
+    ],
+    "bank": {
+     "netting": [
+      {
+       "NettingSetID": "CRR-RR-SINGLE",
+       "Comment": "kept"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "bank-file-unknown-header",
+   "description": "A header that names no column of the sheet refuses the whole file and leaves the sheet as it was (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "KEPT"
+    },
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-unknown-header.csv"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "REFUSED | ns-unknown-header.csv: nothing was loaded, because the header 'Exposure at default'"
+     }
+    ],
+    "bank": {
+     "netting": [
+      {
+       "NettingSetID": "KEPT"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "bank-file-duplicate-header",
+   "description": "Two headers naming the same column, by its header and by an alias, refuse the file (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-duplicate-header.csv"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "REFUSED | ns-duplicate-header.csv: nothing was loaded, because the column Sum E (lent) appears twice"
+     }
+    ],
+    "bank": {
+     "netting": []
+    }
+   }
+  },
+  {
+   "id": "bank-file-no-id-column",
+   "description": "A file without the ID column refuses the file (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-no-id-column.csv"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "REFUSED | ns-no-id-column.csv: nothing was loaded, because the header has no NettingSetID column"
+     }
+    ],
+    "bank": {
+     "netting": []
+    }
+   }
+  },
+  {
+   "id": "bank-file-value-without-header",
+   "description": "A value in a column whose header is blank refuses the file: the column it belongs to is unknown (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-value-without-header.csv"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "REFUSED | ns-value-without-header.csv: nothing was loaded, because column 3 has values on line 3 but no header"
+     }
+    ],
+    "bank": {
+     "netting": []
+    }
+   }
+  },
+  {
+   "id": "bank-file-header-only",
+   "description": "A header without rows refuses the file (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-header-only.csv"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "REFUSED | ns-header-only.csv: nothing was loaded, because the file holds a header and no row"
+     }
+    ],
+    "bank": {
+     "netting": []
+    }
+   }
+  },
+  {
+   "id": "bank-file-empty",
+   "description": "An empty file refuses the load (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "empty.csv"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "REFUSED | empty.csv: nothing was loaded, because the file is empty"
+     }
+    ],
+    "bank": {
+     "netting": []
+    }
+   }
+  },
+  {
+   "id": "bank-file-other-extension",
+   "description": "A file that is not .csv, .txt, .xlsx, .xlsm or .xls is refused without being read (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-figures.dat"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "REFUSED | ns-figures.dat: nothing was loaded, because it is not a .csv"
+     }
+    ],
+    "bank": {
+     "netting": []
+    }
+   }
+  },
+  {
+   "id": "bank-file-windows-1252",
+   "description": "A file that is not valid UTF-8 is read as Windows-1252: e acute and the euro sign reach the comment (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-cp1252.csv"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "LOADED | 1 read | 1 loaded | 0 rejected"
+     }
+    ],
+    "bank": {
+     "netting": [
+      {
+       "NettingSetID": "CRR-RR-SINGLE",
+       "Comment": "Café € 1"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "bank-file-transactions-tab-bom",
+   "description": "A tab-delimited UTF-8 text file with a byte order mark and aliases loads into BankTransactions; Run SFT matches E and C (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "load_bank",
+     "sheet": "BankTransactions",
+     "file": "tx-tab-bom.txt"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "LOADED | 1 read | 1 loaded | 0 rejected"
+     }
+    ],
+    "bank": {
+     "transaction": [
+      {
+       "TransactionID": "RS1",
+       "NettingSetID": "CRR-RR-SINGLE",
+       "Lent / posted (E)": 100000000,
+       "Received / held (C)": 101000000
+      }
+     ]
+    },
+    "recon": [
+     {
+      "sheet": "transaction",
+      "id": "RS1",
+      "result": "MATCH",
+      "measure": "Lent / posted (E)"
+     },
+     {
+      "sheet": "transaction",
+      "id": "RS1",
+      "result": "MATCH",
+      "measure": "Received / held (C)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "bank-file-replaces-figures",
+   "description": "A second load replaces every row of the first, not only the rows it holds (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-two-rows.csv"
+    },
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-comma.csv"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "LOADED | 2 read | 2 loaded | 0 rejected"
+     },
+     {
+      "line": "LOADED | 1 read | 1 loaded | 0 rejected"
+     }
+    ],
+    "bank": {
+     "netting": [
+      {
+       "NettingSetID": "CRR-RR-SINGLE",
+       "Comment": "agreed, as of the reporting date"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "bank-file-clear",
+   "description": "Clear bank figures empties the bank table and its load cell; the run then has nothing to reconcile (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-two-rows.csv"
+    },
+    {
+     "op": "clear_bank",
+     "sheet": "BankNettingSets"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "LOADED | 2 read | 2 loaded | 0 rejected"
+     },
+     {
+      "line": "CLEARED | 2 row(s) of bank figures deleted from BankNettingSets"
+     }
+    ],
+    "bank": {
+     "netting": []
+    },
+    "recon_counts": {
+     "netting": {
+      "MATCH": 0
+     }
+    },
+    "recon_info": {
+     "netting": "No bank figures"
+    }
+   }
+  },
+  {
    "id": "dashboard-netting-set-named-total",
    "description": "A netting set whose ID starts with TOTAL is a netting set, not a total row: it is counted by status, regime and class on the Dashboard (#367)",
    "base": "illustrative-single-reverse-repo-bund",

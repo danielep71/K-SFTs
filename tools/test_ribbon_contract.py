@@ -102,7 +102,7 @@ class RibbonContractTests(unittest.TestCase):
         tabs = [element for element in self.root.iter() if local(element.tag) == "tab"]
         self.assertEqual([(tab.get("id"), tab.get("label")) for tab in tabs], [("sfTab", "K-SFTs")])
         groups = [element.get("label") for element in self.root.iter() if local(element.tag) == "group"]
-        self.assertEqual(groups, ["Run", "Navigate", "Help"])
+        self.assertEqual(groups, ["Run", "Bank figures", "Navigate", "Help"])
 
     def test_ids_are_unique_and_prefixed(self) -> None:
         ids = [element.get("id") for element in self.root.iter() if element.get("id")]

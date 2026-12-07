@@ -258,7 +258,8 @@ README = [
      "(WHAT-IF). TestCatalogue compares Results with independently derived values; FormulaTest unit-tests "
      "the SFT_* functions."),
     ("7. Reconcile", "Optional: enter a bank's own figures on BankNettingSets and BankTransactions, with an amount "
-     "scale and two tolerances. Run SFT then compares them figure by figure on Reconciliation and "
+     "scale and two tolerances, or load them from a CSV, text or Excel file with \"Import file\" (BANK_FILES.md); "
+     "\"Clear bank figures\" empties the sheet. Run SFT then compares them figure by figure on Reconciliation and "
      "TransactionReconciliation; ReconSummary counts the classes. A comparison is a reference, not a validation."),
     ("8. Regime", "CRR is the only supported regime: a BCBS value on Params, on a netting set or in a table "
      "row is refused. Basel_vs_CRR lists the differences between CRE22 / CRE20 (CRE20 not registered) and the CRR and how the "
@@ -334,10 +335,11 @@ README = [
     ("FormulaTest", "Unit tests of the SFT_* worksheet functions"),
     ("Basel_vs_CRR", "Documentation - Basel CRE22 / CRE20 vs EU CRR and workbook treatment"),
     ("BankNettingSets", "Input - a bank's own figures per netting set, with the amount scale and the absolute and "
-     "relative tolerances"),
+     "relative tolerances; typed, pasted or imported from a file"),
     ("Reconciliation", "Output - the bank netting sets against Results, one row per figure, with the difference "
      "and its class"),
-    ("BankTransactions", "Input - a bank's own figures per transaction, with their scale and tolerances"),
+    ("BankTransactions", "Input - a bank's own figures per transaction, with their scale and tolerances; typed, "
+     "pasted or imported from a file"),
     ("TransactionReconciliation", "Output - the bank transactions against LegCalc (E, C) and Positions (the "
      "haircut figures and E* without netting)"),
     ("ReconSummary", "Output - counts and differences by class, following the filters of the two "
@@ -370,7 +372,7 @@ README = [
      "withholds a netting set's E*."),
     ("Code", None),
     ("Modules", "M_Main (macros), CORE_Engine (calculation), SFT_Formulas (public SFT_* functions), "
-     "CORE_Reconcile and M_Reconcile (comparison with the bank sheets), CORE_Config (layout and parameter set), "
+     "CORE_Reconcile and M_Reconcile (comparison with the bank sheets), CORE_BankFile (bank files), CORE_Config (layout and parameter set), "
      "CORE_Util (helpers). No external references: no Scripting.Dictionary, no WorksheetFunction."),
 ]
 # Each section: a spacer row, its heading, then its items grouped under the
@@ -1189,6 +1191,9 @@ def bank_sheet(tab: str, title: str, prefix: str, columns: Sequence[tuple[str, f
         name(f"{prefix}_{key}", tab, 3 + k, 2)
         validate(ws, xl_rowcol_to_cell(3 + k, 2), {"Scale": "Amount scale", "AbsTol": "Absolute tolerance",
                                                     "RelTol": "Relative tolerance"}[key], prompt, rule, error)
+    # The load cell: what the last Import file loaded (#366); empty until then, and after Clear bank figures.
+    ws.write_blank(HDR_BANK - 1, 2, None, F["note"])
+    name(f"{prefix}_LoadInfo", tab, HDR_BANK - 1, 2)
     ws.set_row(HDR_BANK, 44.1)
     for c, (h, w, style) in enumerate(columns):
         ws.set_column(2 + c, 2 + c, w)
@@ -1562,8 +1567,8 @@ HOME_STEPS = [
      "and LegCalc behind it."),
     ("Checks", "5. Checks: every error, warning and note of the run; a netting set with an error is withheld."),
     ("Dashboard", "6. Dashboard: the last run on one page."),
-    ("BankNettingSets", "7. Optional: a bank's figures on BankNettingSets and BankTransactions, compared after "
-     "the run on Reconciliation, TransactionReconciliation and ReconSummary."),
+    ("BankNettingSets", "7. Optional: a bank's figures on BankNettingSets and BankTransactions, typed or imported "
+     "from a file, compared after the run on Reconciliation, TransactionReconciliation and ReconSummary."),
     ("README", "8. README: the method, every sheet and every button."),
 ]
 section(home, 10, 2, 3, "Steps of a run")
@@ -1636,7 +1641,10 @@ wb.close()
 # edited as XML after it is written.
 COMMANDS = [("btn_RunSFT", "RunSFT", "Run SFT", NAVY), ("btn_ValidateInputs", "ValidateInputs", "Validate inputs", NAVY),
             ("btn_ClearOutputs", "ClearOutputs", "Clear outputs", "#DDEBF7")]
-BUTTONS = {"NettingSets": COMMANDS, "Transactions": COMMANDS, "Results": COMMANDS}
+BUTTONS = {"NettingSets": COMMANDS, "Transactions": COMMANDS, "Results": COMMANDS} | {
+    sheet: [("btn_ImportFile", f"Load{sheet}", "Import file", NAVY),
+            ("btn_ClearBank", f"Clear{sheet}", "Clear bank figures", "#DDEBF7")]
+    for sheet in ("BankNettingSets", "BankTransactions")}  # #366
 HELP = ("btn_Help", "ShowSheetHelp", "Help", "#DDEBF7")
 EMU, GAP_PX, HEIGHT_PX = 9525, 8, 26
 HELP_LEFT_PX, TOP_PX = 1368, 33  # TOP_PX: 1 px into row 2, under the 24 pt (32 px) row 1
