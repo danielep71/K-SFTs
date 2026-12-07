@@ -45,7 +45,8 @@ Option Explicit
 '   lists them on Checks.
 '
 ' DEPENDENCIES
-'   CORE_Engine for the calculation and its run counters; CORE_Util and
+'   CORE_Engine for the calculation and its run counters; M_Reconcile for
+'   the reconciliation with the bank sheets after a completed run; CORE_Util and
 '   CORE_Config for the output sheets and the error numbers.
 '
 ' NOTES
@@ -97,7 +98,7 @@ Option Explicit
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -142,6 +143,9 @@ Option Explicit
 
     'The sheet whose help is shown after the click of Help has returned to Excel
     Private mHelpCodeName               As String               'Code name of the sheet of the click
+
+    'What the reconciliation after the last run says, for its message
+    Private mReconMessage               As String               'Lines for the run message; empty for none
 
 
 '
@@ -662,7 +666,7 @@ Private Function SheetHelpText( _
 '   1,000 characters, which tools/test_sheet_help.py checks.
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -749,23 +753,50 @@ Private Function SheetHelpText( _
                 Text = Text & vbLf & "- INFO: information only."
                 Text = Text & vbLf & vbLf & "Written by Run SFT and Validate inputs."
             Case "shBankNettingSets"
-                Text = "The bank's own figures per netting set, to compare with Results. " & _
-                    "Placeholder: it is built under #365 (milestone v1.0.0) and holds only its " & _
-                    "title for now."
+                Text = "The bank's own figures per netting set, compared with Results " & _
+                    "after each Run SFT on Reconciliation."
+                Text = Text & vbLf & "- Amount scale: units per bank amount (1 = units, " & _
+                    "1000 = thousands). A figure matches when its difference is within the " & _
+                    "absolute or the relative tolerance."
+                Text = Text & vbLf & "- One row per NettingSetID. Fill only the figures " & _
+                    "the bank supplies: a blank figure is not compared, never read as zero. N " & _
+                    "is a count and is not scaled."
+                Text = Text & vbLf & "- A margin balance cannot be entered on its own: " & _
+                    "enter it on Transactions as a cash leg of a transaction of its netting set " & _
+                    "(posted: LENT, in E; received: RECEIVED, in C)."
+                Text = Text & vbLf & vbLf & "A comparison is a reference, not a validation: " & _
+                    "agreement does not show that either side is right."
             Case "shReconciliation"
-                Text = "The netting sets of the bank file against Results, with the " & _
-                    "difference and its class. Placeholder: it is built under #365 (milestone " & _
-                    "v1.0.0) and holds only its title for now."
+                Text = "The bank netting sets against Results, one row per figure: MATCH " & _
+                    "or DIFFERENCE, NOT APPLICABLE when Results has no such figure, or the " & _
+                    "reason the netting set is not compared (MISSING IN CALCULATOR, NOT IN BANK " & _
+                    "FILE, DUPLICATE, WITHHELD, INVALID INPUT)."
+                Text = Text & vbLf & "- Difference = |calculator - bank|; relative " & _
+                    "difference = (calculator - bank) / |bank|."
+                Text = Text & vbLf & "- Written by Run SFT; every operation empties it " & _
+                    "first. Filter the header to select rows: ReconSummary follows the filter."
             Case "shBankTransactions"
-                Text = "The bank's own figures per transaction. Placeholder: it is built " & _
-                    "under #365 (milestone v1.0.0) and holds only its title for now."
+                Text = "The bank's own figures per transaction, compared with the " & _
+                    "calculator after each Run SFT on TransactionReconciliation."
+                Text = Text & vbLf & "- One row per TransactionID. NettingSetID is " & _
+                    "optional; when given it must be the netting set of the transaction's legs."
+                Text = Text & vbLf & "- E x (1 + H), C x (1 - H - Hfx) and E* exist per " & _
+                    "transaction only without netting; under a master netting agreement they are " & _
+                    "NOT APPLICABLE."
+                Text = Text & vbLf & "- The amount scale and the tolerances work as on " & _
+                    "BankNettingSets; a blank figure is not compared."
             Case "shTransactionReconciliation"
-                Text = "The transactions of the bank file against LegCalc. Placeholder: " & _
-                    "it is built under #365 (milestone v1.0.0) and holds only its title for now."
+                Text = "The bank transactions against the calculator, one row per figure: " & _
+                    "E and C from the OK legs on LegCalc, the other figures from Positions."
+                Text = Text & vbLf & "- EXCLUDED: every leg of the transaction is excluded " & _
+                    "on LegCalc. WITHHELD: its netting set is not VALID on Results."
+                Text = Text & vbLf & "- Written by Run SFT; every operation empties it " & _
+                    "first. Filter the header to select rows: ReconSummary follows the filter."
             Case "shReconSummary"
-                Text = "Counts and totals by result class, following the filters of the " & _
-                    "reconciliation sheets. Placeholder: it is built under #365 (milestone " & _
-                    "v1.0.0) and holds only its title for now."
+                Text = "Counts by result class, and the sum and the largest of the absolute " & _
+                    "differences, of the rows each reconciliation sheet shows: a filter on " & _
+                    "Reconciliation or TransactionReconciliation changes them."
+                Text = Text & vbLf & vbLf & "Formulas only; nothing to enter."
             Case "shTestCatalogue"
                 Text = "Expected values of tests/derivations/sft_reference.py, an " & _
                     "independent implementation of the same specification, against Results after " & _
@@ -1503,7 +1534,7 @@ Private Sub ProtectSheet(ByVal Sheet As Worksheet)
 '   Never raises: a sheet protected with a password stays as it is.
 '
 ' UPDATED
-'   2026-10-29
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1517,10 +1548,13 @@ Private Sub ProtectSheet(ByVal Sheet As Worksheet)
 '------------------------------------------------------------------------------
     'Keep sorting, filtering and inserting rows on the input sheets
         Select Case Sheet.Name
-            Case SH_PARAMS, SH_NS, SH_TX
+            Case SH_PARAMS, SH_NS, SH_TX, SH_BANKNS, SH_BANKTX
                 Sheet.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True, _
                     UserInterfaceOnly:=True, AllowSorting:=True, AllowFiltering:=True, _
                     AllowInsertingRows:=True
+            Case SH_RECON, SH_TXRECON
+                Sheet.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True, _
+                    UserInterfaceOnly:=True, AllowFiltering:=True
             Case Else
                 Sheet.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True, _
                     UserInterfaceOnly:=True
@@ -1583,7 +1617,9 @@ Private Function ExecuteOperation(ByVal Operation As Long) As String
 '       off screen updating and events and sets manual calculation
 '     - unless clearing, recalculates and stops with ERR_RECALC_PENDING
 '       when Excel has not finished
-'     - runs the operation
+'     - empties the reconciliation sheets
+'     - runs the operation; a run is followed by the reconciliation with
+'       the bank sheets (M_Reconcile)
 '     - restores the captured settings and reports the outcome or the
 '       error
 '
@@ -1593,7 +1629,8 @@ Private Function ExecuteOperation(ByVal Operation As Long) As String
 '   with it, or on its own when the operation succeeded.
 '
 ' DEPENDENCIES
-'   ProtectSheets, CORE_Engine.Calculate, ClearAllOutputs, RestoreSettings,
+'   ProtectSheets, CORE_Engine.Calculate, M_Reconcile.ClearReconciliations,
+'   M_Reconcile.ReconcileAfterRun, ClearAllOutputs, RestoreSettings,
 '   ReportOutcome, ReportFailure
 '
 ' NOTES
@@ -1605,7 +1642,7 @@ Private Function ExecuteOperation(ByVal Operation As Long) As String
 '   them, and restores the captured values on every path.
 '
 ' UPDATED
-'   2026-10-29
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1673,12 +1710,20 @@ Private Function ExecuteOperation(ByVal Operation As Long) As String
 '------------------------------------------------------------------------------
 ' RUN THE OPERATION
 '------------------------------------------------------------------------------
-    'Calculate, validate or clear
+    'Empty the reconciliation sheets first: a reconciliation never outlives
+    'the run it compared, even when this operation fails
+        mReconMessage = vbNullString
+        M_Reconcile.ClearReconciliations "No reconciliation: the operation started " & _
+            Format$(Now, "yyyy-mm-dd hh:mm:ss") & " did not complete a run."
+    'Calculate and reconcile, validate or clear
         Select Case Operation
             Case OP_RUN
                 Completed = CORE_Engine.Calculate(True)
+                mReconMessage = M_Reconcile.ReconcileAfterRun(Completed)
             Case OP_VALIDATE
                 Completed = CORE_Engine.Calculate(False)
+                M_Reconcile.ClearReconciliations "No reconciliation: Validate inputs cleared the outputs " & _
+                    Format$(Now, "yyyy-mm-dd hh:mm:ss") & "."
             Case OP_CLEAR
                 ClearAllOutputs
                 Completed = True
@@ -1727,18 +1772,20 @@ Private Sub ClearAllOutputs()
 '                           CLEAR ALL OUTPUT TABLES
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Empty the Results, Positions, LegCalc and Checks tables and write the
-'   time of clearing as the run summary.
+'   Empty the Results, Positions, LegCalc and Checks tables and the two
+'   reconciliation sheets, and write the time of clearing as the run
+'   summary.
 '
 ' ERROR POLICY
 '   Raises ERR_OUTPUT_LAYOUT through OutputFirstRow when a table cannot be
 '   located. Without the run-summary name the summary is not written.
 '
 ' DEPENDENCIES
-'   CORE_Util: ClearOutputBlock, GetSheet, OutputFirstRow, NamedCell
+'   CORE_Util: ClearOutputBlock, GetSheet, OutputFirstRow, NamedCell;
+'   M_Reconcile.ClearReconciliations
 '
 ' UPDATED
-'   2026-10-29
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1754,6 +1801,8 @@ Private Sub ClearAllOutputs()
         ClearOutputBlock GetSheet(SH_POSITIONS), OutputFirstRow(SH_POSITIONS), PS_NCOLS
         ClearOutputBlock GetSheet(SH_LEGCALC), OutputFirstRow(SH_LEGCALC), LC_NCOLS
         ClearOutputBlock GetSheet(SH_CHECKS), OutputFirstRow(SH_CHECKS), CK_NCOLS
+    'Empty the two reconciliation sheets
+        M_Reconcile.ClearReconciliations "Outputs cleared " & Format$(Now, "yyyy-mm-dd hh:mm:ss") & "."
 
 '------------------------------------------------------------------------------
 ' WRITE RUN SUMMARY
@@ -2014,8 +2063,9 @@ Private Function ReportOutcome( _
 '
 ' BEHAVIOR
 '   Composes the message and the result line from the CORE_Engine totals,
-'   run class and error and warning counts, then raises or appends a
-'   cleanup failure and shows the message through Notify.
+'   run class and error and warning counts, adds what the reconciliation
+'   says to the message only, then raises or appends a cleanup failure and
+'   shows the message through Notify.
 '
 ' ERROR POLICY
 '   A cleanup failure is raised in silent mode as ERR_CLEANUP_FAILED, or
@@ -2029,7 +2079,7 @@ Private Function ReportOutcome( _
 '   None
 '
 ' UPDATED
-'   2026-10-31
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2073,6 +2123,9 @@ Private Function ReportOutcome( _
                     ", warnings " & CORE_Engine.WarningCount & " (see Checks)."
                 If VBA.Len(CORE_Engine.RunClass) > 0 Then
                     Message = Message & " Run class: " & CORE_Engine.RunClass & "."
+                End If
+                If Operation = OP_RUN And VBA.Len(mReconMessage) > 0 Then
+                    Message = Message & vbLf & vbLf & mReconMessage
                 End If
         End Select
 

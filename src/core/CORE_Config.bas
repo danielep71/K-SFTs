@@ -56,7 +56,7 @@ Option Private Module
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-10-30
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -71,6 +71,10 @@ Option Private Module
     Public Const SH_POSITIONS   As String = "Positions"     'Issues, currencies and single transactions
     Public Const SH_LEGCALC     As String = "LegCalc"       'One row per leg
     Public Const SH_CHECKS      As String = "Checks"        'Errors, warnings, information
+    Public Const SH_BANKNS      As String = "BankNettingSets"           'Bank figures per netting set
+    Public Const SH_RECON       As String = "Reconciliation"            'Bank netting sets against Results
+    Public Const SH_BANKTX      As String = "BankTransactions"          'Bank figures per transaction
+    Public Const SH_TXRECON     As String = "TransactionReconciliation" 'Bank transactions against the calculator
 
 '------------------------------------------------------------------------------
 ' COMMON LAYOUT
@@ -94,6 +98,10 @@ Option Private Module
     Public Const NM_PS_HEADER   As String = "Positions_Header"      'Positions header cell "NettingSetID"
     Public Const NM_LC_HEADER   As String = "LegCalc_Header"        'LegCalc header cell "LegID"
     Public Const NM_CK_HEADER   As String = "Checks_Header"         'Checks header cell "Severity"
+    Public Const NM_BN_HEADER   As String = "BankNettingSets_Header"            'BankNettingSets header cell "NettingSetID"
+    Public Const NM_BT_HEADER   As String = "BankTransactions_Header"           'BankTransactions header cell "TransactionID"
+    Public Const NM_RC_HEADER   As String = "Reconciliation_Header"             'Reconciliation header cell "NettingSetID"
+    Public Const NM_TR_HEADER   As String = "TransactionReconciliation_Header"  'TransactionReconciliation header cell "TransactionID"
 
 '------------------------------------------------------------------------------
 ' PARAMS SHEET
@@ -359,6 +367,77 @@ Option Private Module
     Public Const PS_NCOLS       As Long = 18    'Positions
     Public Const LC_NCOLS       As Long = 20    'LegCalc
     Public Const CK_NCOLS       As Long = 5     'Checks
+
+'------------------------------------------------------------------------------
+' RECONCILIATION
+'------------------------------------------------------------------------------
+    'The bank sheets hold figures supplied from outside, compared after each
+    'completed run with Results (per netting set) and with LegCalc and
+    'Positions (per transaction) by CORE_Reconcile. Each bank sheet carries
+    'its own amount scale and tolerances in three named input cells above
+    'its table; a figure matches when its difference is within the absolute
+    'or the relative tolerance
+    Public Const NM_BN_SCALE    As String = "BankNS_Scale"      'Units per bank amount, netting sets
+    Public Const NM_BN_ABSTOL   As String = "BankNS_AbsTol"     'Absolute tolerance, netting sets
+    Public Const NM_BN_RELTOL   As String = "BankNS_RelTol"     'Relative tolerance, netting sets
+    Public Const NM_BT_SCALE    As String = "BankTX_Scale"      'Units per bank amount, transactions
+    Public Const NM_BT_ABSTOL   As String = "BankTX_AbsTol"     'Absolute tolerance, transactions
+    Public Const NM_BT_RELTOL   As String = "BankTX_RelTol"     'Relative tolerance, transactions
+
+    'Cells of each reconciliation sheet the macro writes besides its table:
+    'the line describing the last reconciliation and the number of rows,
+    'which the ReconSummary formulas read to size their ranges
+    Public Const NM_RC_INFO     As String = "Reconciliation_RunInfo"            'Reconciliation summary line
+    Public Const NM_RC_ROWS     As String = "Reconciliation_Rows"               'Reconciliation row count
+    Public Const NM_TR_INFO     As String = "TransactionReconciliation_RunInfo" 'TransactionReconciliation summary line
+    Public Const NM_TR_ROWS     As String = "TransactionReconciliation_Rows"    'TransactionReconciliation row count
+
+    'BankNettingSets columns: the ID, the nine figures in the order of
+    'Results columns 10 to 18, then a comment that is not read
+    Public Const BN_ID          As Long = 1     'NettingSetID
+    Public Const BN_FIRST       As Long = 2     'First figure: Sum E (lent)
+    Public Const BN_COMMENT     As Long = 11    'Comment, not read
+    Public Const BN_NCOLS       As Long = 11    'Number of columns
+    Public Const BN_HEADERS     As String = "NettingSetID|Sum E (lent)|Sum C (received)|Net exposure|" & _
+        "Gross exposure|N (issues)|0.4 x net|0.6 x gross / sqrt(N)|FX term|E* (EAD)|Comment"  'BankNettingSets headers
+
+    'BankTransactions columns: the IDs, the five figures in the order of
+    'Positions columns 8, 9, 16, 17 and 18, then a comment that is not read
+    Public Const BT_ID          As Long = 1     'TransactionID
+    Public Const BT_NS          As Long = 2     'NettingSetID; blank: not checked
+    Public Const BT_FIRST       As Long = 3     'First figure: Lent / posted (E)
+    Public Const BT_COMMENT     As Long = 8     'Comment, not read
+    Public Const BT_NCOLS       As Long = 8     'Number of columns
+    Public Const BT_HEADERS     As String = "TransactionID|NettingSetID|Lent / posted (E)|" & _
+        "Received / held (C)|E x (1 + H)|C x (1 - H - Hfx)|E* (transaction)|Comment"    'BankTransactions headers
+
+    'Columns of both reconciliation sheets. The third column is the MNA flag
+    'of a netting set on Reconciliation, and the calculator's netting set
+    'of a transaction on TransactionReconciliation
+    Public Const RC_ID          As Long = 1     'NettingSetID or TransactionID
+    Public Const RC_BANKROW     As Long = 2     'Sheet row of the bank figure
+    Public Const RC_CONTEXT     As Long = 3     'MNA, or the netting set of a transaction
+    Public Const RC_STATUS      As Long = 4     'Calculator status
+    Public Const RC_MEASURE     As Long = 5     'Figure compared
+    Public Const RC_BANK        As Long = 6     'Bank figure, in units for an amount
+    Public Const RC_CALC        As Long = 7     'Calculator figure
+    Public Const RC_DIFF        As Long = 8     'Absolute difference
+    Public Const RC_REL         As Long = 9     'Relative difference, calculator less bank over |bank|
+    Public Const RC_RESULT      As Long = 10    'Result class
+    Public Const RC_NOTE        As Long = 11    'Why, when the result is not MATCH or DIFFERENCE
+    Public Const RC_NCOLS       As Long = 11    'Number of columns
+
+    'Result classes; each compared figure, or each reason an item is not
+    'compared, gets exactly one
+    Public Const RES_MATCH      As String = "MATCH"                     'Within a tolerance
+    Public Const RES_DIFF       As String = "DIFFERENCE"                'Outside both tolerances
+    Public Const RES_NOTINBANK  As String = "NOT IN BANK FILE"          'Calculator item with no bank row
+    Public Const RES_MISSING    As String = "MISSING IN CALCULATOR"     'Bank item the calculator does not have
+    Public Const RES_DUPLICATE  As String = "DUPLICATE"                 'ID on more than one bank row
+    Public Const RES_WITHHELD   As String = "WITHHELD"                  'Netting set not VALID on Results
+    Public Const RES_EXCLUDED   As String = "EXCLUDED"                  'Transaction whose legs are all excluded
+    Public Const RES_INVALID    As String = "INVALID INPUT"             'Unusable bank row or figure
+    Public Const RES_NA         As String = "NOT APPLICABLE"            'The calculator has no such figure
 
 '------------------------------------------------------------------------------
 ' ERROR NUMBERS

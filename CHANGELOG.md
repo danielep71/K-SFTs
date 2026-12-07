@@ -100,6 +100,30 @@ to v1.0.0.
   assertions). The `ribbon` case and the tab itself have not been run in
   Excel yet; with macros disabled the tab shows but does nothing, and the
   sheets stay reachable through the navigation bar.
+- The reconciliation with a bank's figures (#365,
+  [RECONCILIATION.md](docs/methodology/RECONCILIATION.md)): five of the
+  placeholder sheets are built. **BankNettingSets** and **BankTransactions**
+  take a bank's figures per netting set (Sum E, Sum C, net, gross, N, the
+  two netting terms, the FX term and E\*) and per transaction (E, C, the
+  haircut-adjusted E and C, E\*), with an amount scale and an absolute and a
+  relative tolerance above each table (default 1, 1 and 1%). After a
+  completed **Run SFT**, `M_Reconcile` compares them with Results, LegCalc
+  and Positions through `CORE_Reconcile`, which touches no sheet, and writes
+  **Reconciliation** and **TransactionReconciliation**: one row per figure,
+  classed MATCH, DIFFERENCE, NOT APPLICABLE, MISSING IN CALCULATOR, NOT IN
+  BANK FILE, DUPLICATE, WITHHELD, EXCLUDED or INVALID INPUT, with the
+  difference, the relative difference and the reason, and a line above the
+  table with every count; the message after the run adds one line per
+  sheet. **ReconSummary** is formulas only: the count of each class, the
+  sum and largest of the differences and the five largest differences, for
+  the rows the filter of each sheet shows. Validate inputs, Clear outputs
+  and a run that stops empty the reconciliation sheets and say why. A net
+  margin balance is entered as a cash leg of an existing transaction. The
+  settings sit on the bank sheets, not on Params as the issue proposed, so
+  no Params name moved. 26 `recon-` workbook scenarios cover the classes,
+  the tolerances, the scale, the margin legs and the summary in LibreOffice
+  (`run_scenarios.py` gained the `copy_to_bank` and `hide_rows` steps); not
+  yet run in Excel. A bank's figure is a reference, not a validation.
 
 ### Changed
 

@@ -8,9 +8,11 @@
       "modules": [
         "src/core/CORE_Config.bas",
         "src/core/CORE_Engine.bas",
+        "src/core/CORE_Reconcile.bas",
         "src/core/CORE_Util.bas",
         "src/modules/SFT_Formulas.bas",
         "src/workbook/M_Main.bas",
+        "src/workbook/M_Reconcile.bas",
         "src/workbook/M_Ribbon.bas"
       ]
     },
@@ -19,9 +21,11 @@
       "modules": [
         "src/core/CORE_Config.bas",
         "src/core/CORE_Engine.bas",
+        "src/core/CORE_Reconcile.bas",
         "src/core/CORE_Util.bas",
         "src/modules/SFT_Formulas.bas",
         "src/workbook/M_Main.bas",
+        "src/workbook/M_Reconcile.bas",
         "src/workbook/M_Ribbon.bas",
         "tests/modules/TEST_Buttons.bas",
         "tests/modules/TEST_Examples.bas",
