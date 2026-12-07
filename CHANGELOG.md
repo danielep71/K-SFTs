@@ -84,15 +84,16 @@ to v1.0.0.
   show of the bar, with its shapes, passed on every sheet (the
   `navigation-bar` case of `TEST_Buttons`, 2026-12-06).
 - A **K-SFTs** tab on the Ribbon of the macro-enabled workbook (#342), with
-  three groups: Run (Run SFT, with Validate inputs in its menu, and Clear
-  outputs), Navigate (Dashboard, a Go to menu of the 18 sheets in the
+  four groups: Run (Run SFT, with Validate inputs in its menu, and Clear
+  outputs), Bank figures (a menu that imports a bank file into either bank
+  sheet or clears it, #366), Navigate (Dashboard, a Go to menu of the 18 sheets in the
   sections of the navigation bar, and a button that shows or hides the bar
   of every sheet) and Help (the help of the sheet you are on, README and
   Checks). Every command runs the macro its sheet button runs, so the
   protection, the busy guard and the messages are the same; the sheet
   buttons stay. The tab is defined by `src/workbook/customUI14.xml`, answered
   by `M_Ribbon` (`RibbonAction` and `RibbonGoTo`, a host-only surface, not
-  listed in `docs/PUBLIC_API.txt`) and embedded with its twenty icons in the
+  listed in `docs/PUBLIC_API.txt`) and embedded with its twenty-two icons in the
   template by `tools/build_template.py`, so a workbook saved from the
   template as .xlsm has it. `tools/test_ribbon_contract.py` checks that the
   XML, the contract of [docs/RIBBON.md](docs/RIBBON.md), the callbacks and
@@ -141,6 +142,29 @@ to v1.0.0.
   fixture run and checks each figure against Results, Checks and the
   reconciliation, and four scenarios cover an INCOMPLETE, two stopped and a
   reconciled run; not yet run in Excel.
+- A bank's figures can be loaded from a file (#366,
+  [BANK_FILES.md](docs/methodology/BANK_FILES.md)). **Import file** on
+  BankNettingSets and BankTransactions, and the Bank figures menu of the
+  Ribbon, read a CSV or text file (semicolon, comma or tab, UTF-8 with or
+  without byte order mark or Windows-1252, a decimal point or comma) or the
+  first sheet of a workbook, opened read-only with its macros disabled. The
+  headers are those of the sheet or documented aliases, in any order; a file
+  with an unknown, repeated or missing ID header, or a value without a
+  header, is refused whole and the sheet is left as it was; a row without an
+  ID, with a figure that is not a number or with a text starting with `=` is
+  rejected with a WARNING on Checks naming the file, line and column. A load
+  asks before replacing the figures on the sheet, writes the time, file name
+  and counts in the cell above the table, and empties the reconciliation it
+  makes stale; only the file's name is kept, never its folder. **Clear bank
+  figures** empties a bank sheet after a confirmation, keeping its scale and
+  tolerances. The reading is `CORE_BankFile`, which touches no sheet; new
+  names `BankNS_LoadInfo` and `BankTX_LoadInfo`; macros
+  `LoadBankNettingSets`, `LoadBankTransactions`, `ClearBankNettingSets`,
+  `ClearBankTransactions`, and `LoadBankFile_Silent` and `ClearBank_Silent`
+  for automation. 16 `bank-file-` workbook scenarios load the synthetic files
+  of `tests/bankfiles/` (stored byte for byte) in LibreOffice through the new
+  `load_bank` and `clear_bank` steps; workbook files, the file dialog and the
+  confirmations are Excel only and not yet run in Excel.
 
 ### Changed
 

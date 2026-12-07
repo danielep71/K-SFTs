@@ -131,8 +131,10 @@ Option Private Module
         "sfGoReconciliation,sfGoBankTransactions,sfGoTransactionReconciliation," & _
         "sfGoReconSummary,sfGoTestCatalogue,sfGoFormulaTest,sfGoBaselvsCRR"
     Private Const RIBBON_COMMAND_CONTROLS   As String = "sfRun,sfRunMenuRun,sfValidateInputs,sfClearOutputs," & _
+        "sfImportBankNettingSets,sfImportBankTransactions,sfClearBankNettingSets,sfClearBankTransactions," & _
         "sfNavigationBar,sfHelp"
     Private Const RIBBON_COMMAND_MACROS     As String = "RunSFT,RunSFT,ValidateInputs,ClearOutputs," & _
+        "LoadBankNettingSets,LoadBankTransactions,ClearBankNettingSets,ClearBankTransactions," & _
         "ToggleNavigationBar,ShowSheetHelp"
 
     'Names of the workbook cells the cases read

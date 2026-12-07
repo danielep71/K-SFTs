@@ -35,6 +35,27 @@
                   onAction="RibbonAction"/>
         </group>
 
+        <group id="sfGrpBank" label="Bank figures">
+          <menu id="sfBankMenu" label="Bank figures" size="large" image="sfiBankLarge" keytip="F" itemSize="normal"
+                screentip="Bank figures"
+                supertip="Import a bank's figures from a CSV, text or Excel file into a bank sheet, or clear a bank sheet.">
+            <menuSeparator id="sfBankSepImport" title="Import file"/>
+            <button id="sfImportBankNettingSets" label="BankNettingSets file..." image="sfiBankNettingSetsSmall" keytip="N"
+                    supertip="Choose a bank file and load its figures per netting set into BankNettingSets; Run SFT then compares them."
+                    onAction="RibbonAction"/>
+            <button id="sfImportBankTransactions" label="BankTransactions file..." image="sfiBankTransactionsSmall" keytip="T"
+                    supertip="Choose a bank file and load its figures per transaction into BankTransactions; Run SFT then compares them."
+                    onAction="RibbonAction"/>
+            <menuSeparator id="sfBankSepClear" title="Clear"/>
+            <button id="sfClearBankNettingSets" label="Clear BankNettingSets" image="sfiClearSmall" keytip="E"
+                    supertip="After a confirmation, delete the figures on BankNettingSets and empty Reconciliation. The amount scale and the tolerances stay."
+                    onAction="RibbonAction"/>
+            <button id="sfClearBankTransactions" label="Clear BankTransactions" image="sfiClearSmall" keytip="X"
+                    supertip="After a confirmation, delete the figures on BankTransactions and empty TransactionReconciliation. The amount scale and the tolerances stay."
+                    onAction="RibbonAction"/>
+          </menu>
+        </group>
+
         <group id="sfGrpNavigate" label="Navigate">
           <button id="sfDashboard" label="Dashboard" size="large" image="sfiChartLarge" keytip="D"
                   screentip="Dashboard"

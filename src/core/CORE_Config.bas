@@ -412,6 +412,22 @@ Option Private Module
     Public Const BT_HEADERS     As String = "TransactionID|NettingSetID|Lent / posted (E)|" & _
         "Received / held (C)|E x (1 + H)|C x (1 - H - Hfx)|E* (transaction)|Comment"    'BankTransactions headers
 
+    'Bank files (CORE_BankFile, docs/methodology/BANK_FILES.md): besides
+    'its header on the sheet, each column of a bank sheet is named in a file
+    'by any of its aliases, listed in the column order of the sheet, ";"
+    'between columns and "|" between the aliases of one column. Headers are
+    'compared in lower case with only their letters and digits
+    Public Const BN_FILE_ALIASES    As String = "netting_set_id|ns_id;sum_e;sum_c;net_exposure|net;" & _
+        "gross_exposure|gross;n|issues;net_term;gross_term;fx_term;e_star|ead;comment"   'BankNettingSets aliases
+    Public Const BT_FILE_ALIASES    As String = "transaction_id|tx_id;netting_set_id|ns_id;e|lent;c|received;" & _
+        "e_adjusted;c_adjusted;e_star;comment"                                          'BankTransactions aliases
+
+    'Cell of each bank sheet that says what the last file load did: the
+    'file name, the rows read, loaded and rejected. Unlocked: the user can
+    'clear it
+    Public Const NM_BN_LOADINFO As String = "BankNS_LoadInfo"   'BankNettingSets, last load
+    Public Const NM_BT_LOADINFO As String = "BankTX_LoadInfo"   'BankTransactions, last load
+
     'Columns of both reconciliation sheets. The third column is the MNA flag
     'of a netting set on Reconciliation, and the calculator's netting set
     'of a transaction on TransactionReconciliation

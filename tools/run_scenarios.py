@@ -55,8 +55,10 @@ DEFAULT_REPORT = Path("test-results/scenario-run.json")
 ERROR_CODES = {"#NUM!": 2036, "#VALUE!": 2015, "#REF!": 2023, "#DIV/0!": 2007, "#N/A": 2042}
 TOLERANCE = {"absolute": 1e-9, "relative": 1e-9}
 OPERATIONS = {"set", "set_name", "clear", "delete_sheet", "delete_name", "restore_names", "reload", "copy_to_bank",
-              "hide_rows"}
+              "hide_rows", "load_bank", "clear_bank"}
 RECON_SHEETS = {"netting": "Reconciliation", "transaction": "TransactionReconciliation"}
+BANK_SHEETS = {"netting": "BankNettingSets", "transaction": "BankTransactions"}
+BANK_FILES = Path("tests/bankfiles")
 RECON_CLASSES = ("MATCH", "DIFFERENCE", "NOT APPLICABLE", "MISSING IN CALCULATOR", "NOT IN BANK FILE", "DUPLICATE",
                  "WITHHELD", "EXCLUDED", "INVALID INPUT")
 SEVERITIES = {"ERROR", "WARNING", "INFO"}
@@ -116,6 +118,8 @@ class ScenarioRun:
     recon_info: dict[str, str] = field(default_factory=dict)  # the summary line of each reconciliation sheet
     summary: dict[str, dict[str, Any]] = field(default_factory=dict)  # what ReconSummary shows for each sheet
     dashboard: dict[str, Any] | None = None  # what Home and the Dashboard show; None when unread
+    loads: list[dict[str, Any]] = field(default_factory=list)  # each load_bank / clear_bank: its line and Checks
+    bank: dict[str, list[dict[str, Any]] | None] = field(default_factory=dict)  # the bank tables after the run
 
 
 @dataclass
@@ -190,15 +194,21 @@ def load_function_cases(root: Path) -> tuple[list[FunctionCase], list[str]]:
     return cases, problems
 
 
-def check_step(scenario_id: str, step: Mapping[str, Any]) -> list[str]:
+def check_step(scenario_id: str, step: Mapping[str, Any], root: Path = ROOT) -> list[str]:
     op = step.get("op")
     if op not in OPERATIONS:
         return [f"{scenario_id}: unknown step {op!r}"]
     needs = {"set": ("table", "column", "row", "value"), "set_name": ("name", "value"), "reload": (), "restore_names": (),
              "clear": ("table", "first_column", "last_column", "first_row", "last_row"),
              "delete_sheet": ("sheet",), "delete_name": ("name",), "copy_to_bank": (),
-             "hide_rows": ("table", "first_row", "last_row")}[op]
-    return [f"{scenario_id}: step {op} lacks {key!r}" for key in needs if key not in step]
+             "hide_rows": ("table", "first_row", "last_row"), "load_bank": ("sheet", "file"),
+             "clear_bank": ("sheet",)}[op]
+    found = [f"{scenario_id}: step {op} lacks {key!r}" for key in needs if key not in step]
+    if op in ("load_bank", "clear_bank") and step.get("sheet") not in BANK_SHEETS.values():
+        found.append(f"{scenario_id}: step {op} names {step.get('sheet')!r}, not a bank sheet")
+    if op == "load_bank" and not (root / BANK_FILES / str(step.get("file", ""))).is_file():
+        found.append(f"{scenario_id}: bank file {step.get('file')!r} is not in {BANK_FILES}")
+    return found
 
 
 def load_scenarios(root: Path) -> tuple[list[Scenario], list[str]]:
@@ -216,7 +226,7 @@ def load_scenarios(root: Path) -> tuple[list[Scenario], list[str]]:
             problems.append(f"{sid}: base fixture {base!r} does not exist")
         steps = tuple(raw.get("steps", []))
         for step in steps:
-            problems += check_step(sid, step)
+            problems += check_step(sid, step, root)
         expect = raw.get("expect")
         if not isinstance(expect, dict) or "line" not in expect:
             problems.append(f"{sid}: expect must hold a line")
@@ -251,7 +261,7 @@ def load_lifecycles(root: Path) -> tuple[list[Lifecycle], list[str]]:
         for number, item in enumerate(raw.get("phases", []), 1):
             steps = tuple(item.get("steps", []))
             for step in steps:
-                problems += check_step(sid, step)
+                problems += check_step(sid, step, root)
             expect = item.get("expect")
             if not isinstance(expect, dict) or "line" not in expect:
                 problems.append(f"{sid}: phase {number} must expect a line")
@@ -373,6 +383,50 @@ def checks_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
     return found
 
 
+def load_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
+    """What each load_bank or clear_bank step returned, in order: the start of its result line, and
+    what Checks listed right after it (a run rewrites Checks)."""
+    found: list[str] = []
+    wanted = expect.get("loads", [])
+    if len(run.loads) != len(wanted):
+        found.append(f"{len(run.loads)} bank file step(s) ran, the case lists {len(wanted)}")
+    for number, (want, got) in enumerate(zip(wanted, run.loads, strict=False), 1):
+        if not str(got.get("line", "")).startswith(want["line"]):
+            found.append(f"bank step {number} returned {got.get('line')!r}, expected {want['line']!r}...")
+        for check in want.get("checks", []):
+            if not any(matches(row, check) for row in got.get("checks") or []):
+                found.append(f"bank step {number}: Checks lacks {check['severity']} containing {check['contains']!r}")
+    return found
+
+
+def bank_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
+    """The rows each bank sheet must hold after the steps.
+
+    A list gives every row, in order. A mapping gives the number of rows under "count" and some of them by
+    their number from 1, for a table too long to list.
+    """
+    found: list[str] = []
+    for key, rows in expect.get("bank", {}).items():
+        table = run.bank.get(key)
+        if table is None:
+            found.append(f"{BANK_SHEETS[key]} could not be read")
+            continue
+        if isinstance(rows, Mapping):
+            count = rows["count"]
+            listed = {int(number): want for number, want in rows.items() if number != "count"}
+        else:
+            count = len(rows)
+            listed = dict(enumerate(rows, 1))
+        if len(table) != count:
+            found.append(f"{BANK_SHEETS[key]} holds {len(table)} row(s), expected {count}")
+        for number, want in sorted(listed.items()):
+            got = table[number - 1] if number <= len(table) else {}
+            for column, value in want.items():
+                if got.get(column) != value:
+                    found.append(f"{BANK_SHEETS[key]} row {number}: {column} is {got.get(column)!r}, expected {value!r}")
+    return found
+
+
 def positions_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
     """How many transaction rows Positions must hold for each netting set."""
     found: list[str] = []
@@ -450,7 +504,7 @@ def evaluate_scenario(scenario: Scenario, run: ScenarioRun) -> Outcome:
     if first_word(run.line) != expect["line"]:
         outcome.failures.append(f"the run ended {first_word(run.line)!r}, expected {expect['line']!r}")
     for part in (results_failures, checks_failures, positions_failures, recon_row_failures,
-                 summary_failures):
+                 summary_failures, load_failures, bank_failures):
         outcome.failures += part(expect, run)
     if expect.get("dashboard"):
         outcome.failures += dashboard_findings(run)
@@ -848,6 +902,7 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.deleted: dict[str, tuple[str, Any, int]] = {}  # names a step deleted, for restore_names
+        self.loads: list[dict[str, Any]] = []  # what the bank file steps returned since the last run
 
     def run_functions(self, cases: Sequence[FunctionCase]) -> str:
         doc = self._lo.open_engine_document(self._desktop, self._root)
@@ -868,6 +923,7 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
                      steps: Sequence[Mapping[str, Any]]) -> ScenarioRun:
         doc = self._lo.open_engine_document(self._desktop, self._root)
         self.deleted.clear()
+        self.loads = []
         try:
             self.write_inputs(doc, inputs, mapping)
             self.apply_all(doc, steps, inputs, mapping)
@@ -897,6 +953,8 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
             run.dashboard = self.read_dashboard(doc)
         except Exception:  # a missing sheet leaves the Dashboard unread, which dashboard_findings reports
             run.dashboard = None
+        run.loads, self.loads = self.loads, []
+        run.bank = {key: self.try_read(doc, f"{sheet}_Header") for key, sheet in BANK_SHEETS.items()}
         return run
 
     @staticmethod
@@ -960,6 +1018,7 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
         runs: list[ScenarioRun] = []
         doc = self._lo.open_engine_document(self._desktop, self._root)
         self.deleted.clear()
+        self.loads = []
         try:
             self.write_inputs(doc, inputs, mapping)
             for phase in phases:
@@ -973,6 +1032,7 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
                 continue
             doc = self._lo.open_engine_document(self._desktop, self._root)
             self.deleted.clear()
+            self.loads = []
             try:
                 self.write_inputs(doc, inputs, mapping)
                 for earlier in phases[:number]:
@@ -989,8 +1049,24 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
                 self.write_inputs(doc, inputs, mapping)
             elif step["op"] == "copy_to_bank":
                 self.copy_to_bank(doc)
+            elif step["op"] in ("load_bank", "clear_bank"):
+                self.bank_step(doc, step)
             else:
                 self.apply(doc, step)
+
+    def bank_step(self, doc: Any, step: Mapping[str, Any]) -> None:
+        """Load a file of tests/bankfiles into a bank sheet, or clear the sheet, through the macros the
+        buttons use without their dialogs (M_Main.LoadBankFile_Silent, ClearBank_Silent); keep the result
+        line and Checks as they are then."""
+        args: tuple[Any, ...]
+        if step["op"] == "load_bank":
+            procedure, args = "LoadBankFile_Silent", (step["sheet"], str(self._root / BANK_FILES / step["file"]))
+        else:
+            procedure, args = "ClearBank_Silent", (step["sheet"],)
+        script = doc.getScriptProvider().getScript(
+            f"vnd.sun.star.script:Standard.M_Main.{procedure}?language=Basic&location=document")
+        line = str(script.invoke(args, (), ())[0])
+        self.loads.append({"line": line, "checks": self.try_read(doc, "Checks_Header")})
 
     def copy_to_bank(self, doc: Any) -> None:
         """Run the engine and enter its own figures on the two bank sheets, as an outside file would give

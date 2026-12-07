@@ -180,6 +180,14 @@ reconciliation rows (the statuses, E\* of the VALID netting sets with the
 withheld ones counted apart, E\* by regime and by counterparty class, the ten
 largest, the checks by severity, MATCH and DIFFERENCE); after any other run
 none may show.
+Two steps load a bank file (#366,
+[BANK_FILES.md](../docs/methodology/BANK_FILES.md)): `load_bank` loads a file
+of `tests/bankfiles/` into a bank sheet through `M_Main.LoadBankFile_Silent`,
+the macro of Import file without its dialogs, and `clear_bank` empties a bank
+sheet through `ClearBank_Silent`. `loads` lists, in order, the start of the
+result line of each such step and the Checks lines that must follow it (the
+run rewrites Checks), and `bank` the rows each bank sheet must hold after the
+run, with the values given.
 A file that is malformed, a repeated id, an unknown step or a base fixture
 that does not exist fails the run before any case runs.
 

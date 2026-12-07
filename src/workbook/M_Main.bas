@@ -26,6 +26,9 @@ Option Explicit
 ' BEHAVIOR
 '   Manages:
 '     - the four button macros and RunSFT_Silent for automation
+'     - the four macros of the bank sheets, which load a bank file or
+'       empty the sheet, and LoadBankFile_Silent and ClearBank_Silent for
+'       automation
 '     - the press of a clicked button: the shape moves 2 pixels down and to
 '       the right and changes colour for a moment, then goes back
 '     - sheet protection for the user interface only, when the workbook
@@ -46,8 +49,9 @@ Option Explicit
 '
 ' DEPENDENCIES
 '   CORE_Engine for the calculation and its run counters; M_Reconcile for
-'   the reconciliation with the bank sheets after a completed run; CORE_Util and
-'   CORE_Config for the output sheets and the error numbers.
+'   the reconciliation with the bank sheets after a completed run and for
+'   LoadBankFile and ClearBankFigures, which fill and empty a bank sheet;
+'   CORE_Util and CORE_Config for the output sheets and the error numbers.
 '
 ' NOTES
 '   The macros must stay visible to the sheet buttons, so this module is not
@@ -69,13 +73,21 @@ Option Explicit
 '   call it.
 '   RunSFT_Silent: RunSFT for automation. Returns a machine-readable result
 '   line and raises errors instead of showing them.
+'   LoadBankNettingSets, LoadBankTransactions: ask for a bank file (CSV,
+'   text or Excel) and load it into BankNettingSets or BankTransactions.
+'   LoadBankFile_Silent: load a given file into a given bank sheet without
+'   any dialog; returns the result line of M_Reconcile.LoadBankFile.
+'   ClearBankNettingSets, ClearBankTransactions: empty the bank table of
+'   the sheet, with its load cell and its reconciliation, after a
+'   confirmation. ClearBank_Silent: the same without one.
 '   gSilent: Public flag for silent mode, set by RunSFT_Silent.
 '   Auto_Open: run by Excel when the workbook opens; protects every sheet
 '   for the user interface only and lets the row groups of the README sheet
 '   expand and collapse.
 '   The sheet buttons call these by name (RunSFT, ValidateInputs,
-'   ClearOutputs, ShowSheetHelp, ToggleNavigationBar). These macros are not
-'   listed in docs/PUBLIC_API.txt.
+'   ClearOutputs, ShowSheetHelp, ToggleNavigationBar, LoadBankNettingSets,
+'   LoadBankTransactions, ClearBankNettingSets, ClearBankTransactions).
+'   These macros are not listed in docs/PUBLIC_API.txt.
 '
 ' STATE OWNERSHIP
 '   Protects every sheet for the user interface only when the workbook
@@ -386,6 +398,562 @@ Public Sub ClearOutputs()
         ExecuteOperation OP_CLEAR
 
 End Sub
+
+Public Sub LoadBankNettingSets()
+
+'
+'------------------------------------------------------------------------------
+'                     LOAD A BANK FILE INTO BANKNETTINGSETS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Button macro: ask for a bank file and load its figures into
+'   BankNettingSets.
+'
+' WHY THIS EXISTS
+'   A sheet button calls this macro by name (#366).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Shows the press of the button with PressFeedback, then runs
+'   LoadBankInteractive for BankNettingSets.
+'
+' ERROR POLICY
+'   Handled by LoadBank: an error is shown in a message box.
+'
+' DEPENDENCIES
+'   PressFeedback, LoadBankInteractive
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Show the press of the button, then ask for the file and load it
+        PressFeedback
+        LoadBankInteractive SH_BANKNS
+
+End Sub
+
+Public Sub LoadBankTransactions()
+
+'
+'------------------------------------------------------------------------------
+'                    LOAD A BANK FILE INTO BANKTRANSACTIONS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Button macro: ask for a bank file and load its figures into
+'   BankTransactions.
+'
+' WHY THIS EXISTS
+'   A sheet button calls this macro by name (#366).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Shows the press of the button with PressFeedback, then runs
+'   LoadBankInteractive for BankTransactions.
+'
+' ERROR POLICY
+'   Handled by LoadBank: an error is shown in a message box.
+'
+' DEPENDENCIES
+'   PressFeedback, LoadBankInteractive
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Show the press of the button, then ask for the file and load it
+        PressFeedback
+        LoadBankInteractive SH_BANKTX
+
+End Sub
+
+Public Function LoadBankFile_Silent( _
+    ByVal SheetName As String, _
+    ByVal FilePath As String) As String
+'
+'------------------------------------------------------------------------------
+'                      LOAD A BANK FILE WITHOUT A MESSAGE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Load a bank file into a bank sheet without asking or showing
+'   anything, and return the result line; for automation and tests.
+'
+' WHY THIS EXISTS
+'   The load must be testable without a file dialog or a message box.
+'
+' INPUTS
+'   SheetName
+'     BankNettingSets or BankTransactions.
+'
+'   FilePath
+'     The file to load.
+'
+' RETURNS
+'   The result line of M_Reconcile.LoadBankFile: "LOADED | ...",
+'   "REFUSED | ..." or "CANCELLED | ...".
+'
+' BEHAVIOR
+'   Switches to silent mode, runs LoadBank without confirmation, and
+'   restores the caller's silent flag.
+'
+' ERROR POLICY
+'   Unexpected errors are raised to the caller unchanged, after the
+'   silent flag is restored.
+'
+' DEPENDENCIES
+'   LoadBank
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.LoadBankFile_Silent"
+
+    Dim SavedSilent             As Boolean      'gSilent before the call
+    Dim ErrNumber               As Long         'Primary error number
+    Dim ErrSource               As String       'Primary error source
+    Dim ErrText                 As String       'Primary error description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Save the caller's silent flag and switch to silent mode
+        SavedSilent = gSilent
+        gSilent = True
+    'Enable controlled error handling
+        On Error GoTo Failed
+
+'------------------------------------------------------------------------------
+' LOAD
+'------------------------------------------------------------------------------
+    'Load without asking and return the result line
+        LoadBankFile_Silent = LoadBank(SheetName, FilePath, False)
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Restore the caller's silent flag
+        gSilent = SavedSilent
+    'Exit before the error handler
+        Exit Function
+
+Failed:
+    'Capture the primary error
+        ErrNumber = Err.Number
+        ErrSource = Err.Source
+        ErrText = Err.Description
+    'Restore the caller's silent flag
+        gSilent = SavedSilent
+    'Raise the primary error again, unchanged
+        Err.Raise ErrNumber, ErrSource, ErrText
+
+End Function
+
+Public Sub ClearBankNettingSets()
+
+'
+'------------------------------------------------------------------------------
+'                  EMPTY THE BANK FIGURES OF BANKNETTINGSETS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Button macro: after a confirmation, empty the bank table of
+'   BankNettingSets, its load cell and its reconciliation.
+'
+' WHY THIS EXISTS
+'   A sheet button calls this macro by name (#366).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Shows the press of the button with PressFeedback, then runs
+'   ClearBankInteractive for BankNettingSets.
+'
+' ERROR POLICY
+'   Handled by LoadBank: an error is shown in a message box.
+'
+' DEPENDENCIES
+'   PressFeedback, ClearBankInteractive
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Show the press of the button, then ask and empty the sheet
+        PressFeedback
+        ClearBankInteractive SH_BANKNS
+
+End Sub
+
+Public Sub ClearBankTransactions()
+
+'
+'------------------------------------------------------------------------------
+'                  EMPTY THE BANK FIGURES OF BANKTRANSACTIONS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Button macro: after a confirmation, empty the bank table of
+'   BankTransactions, its load cell and its reconciliation.
+'
+' WHY THIS EXISTS
+'   A sheet button calls this macro by name (#366).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Shows the press of the button with PressFeedback, then runs
+'   ClearBankInteractive for BankTransactions.
+'
+' ERROR POLICY
+'   Handled by LoadBank: an error is shown in a message box.
+'
+' DEPENDENCIES
+'   PressFeedback, ClearBankInteractive
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RUN
+'------------------------------------------------------------------------------
+    'Show the press of the button, then ask and empty the sheet
+        PressFeedback
+        ClearBankInteractive SH_BANKTX
+
+End Sub
+
+Public Function ClearBank_Silent( _
+    ByVal SheetName As String) As String
+'
+'------------------------------------------------------------------------------
+'                     EMPTY A BANK SHEET WITHOUT A MESSAGE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Empty the bank table of a bank sheet without asking or showing
+'   anything, and return the result line; for automation and tests.
+'
+' WHY THIS EXISTS
+'   The clearing must be testable without a message box.
+'
+' INPUTS
+'   SheetName
+'     BankNettingSets or BankTransactions.
+'
+' RETURNS
+'   The result line of M_Reconcile.ClearBankFigures: "CLEARED | ...",
+'   "REFUSED | ..." or "CANCELLED | ...".
+'
+' BEHAVIOR
+'   Switches to silent mode, runs LoadBank with no file and without
+'   confirmation, and restores the caller's silent flag.
+'
+' ERROR POLICY
+'   Unexpected errors are raised to the caller unchanged, after the
+'   silent flag is restored.
+'
+' DEPENDENCIES
+'   LoadBank
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ClearBank_Silent"
+
+    Dim SavedSilent             As Boolean      'gSilent before the call
+    Dim ErrNumber               As Long         'Primary error number
+    Dim ErrSource               As String       'Primary error source
+    Dim ErrText                 As String       'Primary error description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Save the caller's silent flag and switch to silent mode
+        SavedSilent = gSilent
+        gSilent = True
+    'Enable controlled error handling
+        On Error GoTo Failed
+
+'------------------------------------------------------------------------------
+' CLEAR
+'------------------------------------------------------------------------------
+    'Empty the sheet without asking and return the result line
+        ClearBank_Silent = LoadBank(SheetName, vbNullString, False)
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Restore the caller's silent flag
+        gSilent = SavedSilent
+    'Exit before the error handler
+        Exit Function
+
+Failed:
+    'Capture the primary error
+        ErrNumber = Err.Number
+        ErrSource = Err.Source
+        ErrText = Err.Description
+    'Restore the caller's silent flag
+        gSilent = SavedSilent
+    'Raise the primary error again, unchanged
+        Err.Raise ErrNumber, ErrSource, ErrText
+
+End Function
+
+Private Sub LoadBankInteractive( _
+    ByVal SheetName As String)
+'
+'------------------------------------------------------------------------------
+'                     ASK FOR A BANK FILE AND REPORT ITS LOAD
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ask for the file, load it with confirmation and show what happened.
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim ChosenFile              As Variant      'The file, or False when cancelled
+    Dim Outcome                 As String       'Result line of the load
+    Dim Message                 As String       'Its message, after the last field separator
+
+'------------------------------------------------------------------------------
+' LOAD
+'------------------------------------------------------------------------------
+    'Ask for the file; a cancelled dialog changes nothing
+        ChosenFile = Application.GetOpenFilename( _
+            "Bank files (*.csv;*.txt;*.xlsx;*.xlsm;*.xls),*.csv;*.txt;*.xlsx;*.xlsm;*.xls", , _
+            "Load a bank file into " & SheetName)
+        If VarType(ChosenFile) = vbBoolean Then
+            Exit Sub
+        End If
+    'Load it, asking before the figures on the sheet are replaced
+        Outcome = LoadBank(SheetName, VBA.CStr(ChosenFile), True)
+        If VBA.Len(Outcome) = 0 Then
+            Exit Sub
+        End If
+    'Show the message of the result line
+        Message = VBA.Mid$(Outcome, VBA.InStrRev(Outcome, " | ", -1, vbBinaryCompare) + 3)
+        If VBA.Left$(Outcome, 6) = "LOADED" Then
+            ThisWorkbook.Worksheets(SheetName).Activate
+            Notify Message, IIf(VBA.InStr(1, Outcome, "| 0 rejected", vbBinaryCompare) > 0, vbInformation, _
+                vbExclamation)
+        ElseIf VBA.Left$(Outcome, 7) = "REFUSED" Then
+            Notify Message, vbExclamation
+        End If
+
+End Sub
+
+Private Sub ClearBankInteractive( _
+    ByVal SheetName As String)
+'
+'------------------------------------------------------------------------------
+'                    EMPTY A BANK SHEET AND REPORT WHAT WAS DONE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Empty the bank table of a sheet, after a confirmation, and show what
+'   happened.
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Outcome                 As String       'Result line of the clearing
+
+'------------------------------------------------------------------------------
+' CLEAR
+'------------------------------------------------------------------------------
+    'Empty the sheet, asking first when it holds figures
+        Outcome = LoadBank(SheetName, vbNullString, True)
+    'Show the message of the result line; a cancelled clearing says nothing
+        If VBA.Left$(Outcome, 7) = "CLEARED" Then
+            Notify VBA.Mid$(Outcome, 11), vbInformation
+        ElseIf VBA.Left$(Outcome, 7) = "REFUSED" Then
+            Notify VBA.Mid$(Outcome, 11), vbExclamation
+        End If
+
+End Sub
+
+Private Function LoadBank( _
+    ByVal SheetName As String, _
+    ByVal FilePath As String, _
+    ByVal Confirm As Boolean) As String
+'
+'------------------------------------------------------------------------------
+'                        LOAD A BANK FILE AS AN OPERATION
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Run M_Reconcile.LoadBankFile, or M_Reconcile.ClearBankFigures when no
+'   file is given, as an operation: one at a time, with the sheets
+'   protected for the user interface only and Excel's settings restored.
+'
+' WHY THIS EXISTS
+'   A load writes a bank sheet, Checks and a reconciliation sheet, as a
+'   run does, and needs the same guard.
+'
+' INPUTS
+'   SheetName, FilePath, Confirm
+'     As M_Reconcile.LoadBankFile; an empty FilePath empties the sheet
+'     instead (M_Reconcile.ClearBankFigures).
+'
+' RETURNS
+'   Its result line; empty when another operation is running or an error
+'   was reported.
+'
+' BEHAVIOR
+'   Refuses a second operation, protects the sheets, switches screen
+'   updating and events off, loads; in manual calculation mode recalculates
+'   ReconSummary, the Dashboard and Home; restores the settings.
+'
+' ERROR POLICY
+'   An error is reported by ReportFailure: a message box, or raised while
+'   gSilent is True.
+'
+' DEPENDENCIES
+'   ProtectSheets, RefreshSummaries, RestoreSettings, ReportFailure,
+'   M_Reconcile.LoadBankFile, M_Reconcile.ClearBankFigures
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.LoadBank"
+
+    Dim SavedCalculation        As XlCalculation    'Calculation mode before the load
+    Dim SavedEvents             As Boolean          'EnableEvents before the load
+    Dim SavedScreen             As Boolean          'ScreenUpdating before the load
+    Dim StateCaptured           As Boolean          'True once all three were read
+    Dim ErrorNumber             As Long             'Primary error number; 0 for none
+    Dim ErrorSource             As String           'Primary error source
+    Dim ErrorDescription        As String           'Primary error description
+    Dim CleanupDetails          As String           'Restoration failures; empty when all restored
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Refuse a second operation while one is in progress
+        If mRunning Then
+            ReportFailure ERR_RUN_ACTIVE, PROC_NAME, "An SFT operation is already running.", vbNullString
+            Exit Function
+        End If
+        mRunning = True
+    'Enable controlled error handling
+        On Error GoTo Failed
+
+'------------------------------------------------------------------------------
+' LOAD
+'------------------------------------------------------------------------------
+    'Protect the sheets for the user interface only, so that they can be written
+        ProtectSheets
+    'Capture and change the settings the load needs
+        SavedCalculation = Application.Calculation
+        SavedEvents = Application.EnableEvents
+        SavedScreen = Application.ScreenUpdating
+        StateCaptured = True
+        Application.ScreenUpdating = False
+        Application.EnableEvents = False
+    'Load the file, or empty the sheet when no file is given
+        If VBA.Len(FilePath) = 0 Then
+            LoadBank = M_Reconcile.ClearBankFigures(SheetName, Confirm)
+        Else
+            LoadBank = M_Reconcile.LoadBankFile(SheetName, FilePath, Confirm)
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+CleanUp:
+    'Restore normal error handling and Excel's settings; in manual calculation
+    'mode the formula-only summaries are brought up to date first
+        On Error GoTo 0
+        If StateCaptured Then
+            If SavedCalculation = xlCalculationManual Then
+                RefreshSummaries
+            End If
+            CleanupDetails = RestoreSettings(SavedCalculation, SavedEvents, SavedScreen)
+        End If
+    'Allow the next operation
+        mRunning = False
+    'Report an error
+        If ErrorNumber <> 0 Then
+            LoadBank = vbNullString
+            ReportFailure ErrorNumber, ErrorSource, ErrorDescription, CleanupDetails
+        End If
+    'Exit before the error handler
+        Exit Function
+
+Failed:
+    'Capture the primary error
+        ErrorNumber = Err.Number
+        ErrorSource = Err.Source
+        ErrorDescription = Err.Description
+    'Restore Excel and report through the clean exit
+        Resume CleanUp
+
+End Function
 
 Public Sub ShowSheetHelp()
 
@@ -772,6 +1340,9 @@ Private Function SheetHelpText( _
                 Text = Text & vbLf & "- Amount scale: units per bank amount (1 = units, " & _
                     "1000 = thousands). A figure matches when its difference is within the " & _
                     "absolute or the relative tolerance."
+                Text = Text & vbLf & "- Import file loads a CSV, text or Excel file whose " & _
+                    "headers are those of the table; Clear bank figures empties the table. The " & _
+                    "cell above the table says what was loaded."
                 Text = Text & vbLf & "- One row per NettingSetID. Fill only the figures " & _
                     "the bank supplies: a blank figure is not compared, never read as zero. N " & _
                     "is a count and is not scaled."
@@ -797,8 +1368,8 @@ Private Function SheetHelpText( _
                 Text = Text & vbLf & "- E x (1 + H), C x (1 - H - Hfx) and E* exist per " & _
                     "transaction only without netting; under a master netting agreement they are " & _
                     "NOT APPLICABLE."
-                Text = Text & vbLf & "- The amount scale and the tolerances work as on " & _
-                    "BankNettingSets; a blank figure is not compared."
+                Text = Text & vbLf & "- The amount scale, the tolerances, Import file and " & _
+                    "Clear bank figures work as on BankNettingSets; a blank figure is not compared."
             Case "shTransactionReconciliation"
                 Text = "The bank transactions against the calculator, one row per figure: " & _
                     "E and C from the OK legs on LegCalc, the other figures from Positions."

@@ -1,0 +1,2 @@
+﻿transaction_id	netting_set_id	e	c
+RS1	CRR-RR-SINGLE	100000000	101000000
