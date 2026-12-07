@@ -58,8 +58,9 @@ Option Private Module
 '   point, so the result does not depend on the Windows locale.
 '
 ' PUBLIC SURFACE
-'   None outside this VBA project. DecodeText, SplitRecords and
-'   CheckBankRecords, with the BF_ kind constants, are Public for
+'   None outside this VBA project. DecodeText, SplitRecords,
+'   CheckBankRecords and BankTextColumns, with the BF_ kind constants, are
+'   Public for
 '   M_Reconcile and the tests; Option Private Module keeps them off the
 '   supported external surface.
 '
@@ -1048,6 +1049,54 @@ Private Function HeaderKey( _
 
 End Function
 
+Public Function BankTextColumns( _
+    ByVal Kind As Long) As String
+'
+'------------------------------------------------------------------------------
+'                         TEXT COLUMNS OF A BANK SHEET
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The text columns of a bank sheet, as |n|n|: its IDs and its comment.
+'
+' WHY THIS EXISTS
+'   The check of a file reads them as text, and the load formats them as
+'   text before writing, so that an ID such as 00123 stays text.
+'
+' INPUTS
+'   Kind
+'     BF_NETTING or BF_TRANSACTION.
+'
+' RETURNS
+'   "|n|n|" with each text column of the sheet, by its number from 1.
+'
+' BEHAVIOR
+'   Reads the column numbers of CORE_Config.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   CORE_Config: BN_ID, BN_COMMENT, BT_ID, BT_NS, BT_COMMENT
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'The ID columns and the comment of the sheet
+        If Kind = BF_NETTING Then
+            BankTextColumns = "|" & BN_ID & "|" & BN_COMMENT & "|"
+        Else
+            BankTextColumns = "|" & BT_ID & "|" & BT_NS & "|" & BT_COMMENT & "|"
+        End If
+
+End Function
+
 Private Sub SheetHeaders( _
     ByVal Kind As Long, _
     ByRef Headers() As String, _
@@ -1081,11 +1130,10 @@ Private Sub SheetHeaders( _
     'The layout of the sheet, as CORE_Config gives it
         If Kind = BF_NETTING Then
             Source = VBA.Split(BN_HEADERS, "|")
-            TextColumns = "|" & BN_ID & "|" & BN_COMMENT & "|"
         Else
             Source = VBA.Split(BT_HEADERS, "|")
-            TextColumns = "|" & BT_ID & "|" & BT_NS & "|" & BT_COMMENT & "|"
         End If
+        TextColumns = BankTextColumns(Kind)
         ReDim Headers(1 To UBound(Source) + 1)
         For Column = 1 To UBound(Source) + 1
             Headers(Column) = Source(Column - 1)

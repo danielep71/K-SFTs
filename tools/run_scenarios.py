@@ -400,16 +400,27 @@ def load_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
 
 
 def bank_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
-    """The rows each bank sheet must hold after the steps: as many as listed, each with the values given."""
+    """The rows each bank sheet must hold after the steps.
+
+    A list gives every row, in order. A mapping gives the number of rows under "count" and some of them by
+    their number from 1, for a table too long to list.
+    """
     found: list[str] = []
     for key, rows in expect.get("bank", {}).items():
         table = run.bank.get(key)
         if table is None:
             found.append(f"{BANK_SHEETS[key]} could not be read")
             continue
-        if len(table) != len(rows):
-            found.append(f"{BANK_SHEETS[key]} holds {len(table)} row(s), expected {len(rows)}")
-        for number, (want, got) in enumerate(zip(rows, table, strict=False), 1):
+        if isinstance(rows, Mapping):
+            count = rows["count"]
+            listed = {int(number): want for number, want in rows.items() if number != "count"}
+        else:
+            count = len(rows)
+            listed = dict(enumerate(rows, 1))
+        if len(table) != count:
+            found.append(f"{BANK_SHEETS[key]} holds {len(table)} row(s), expected {count}")
+        for number, want in sorted(listed.items()):
+            got = table[number - 1] if number <= len(table) else {}
             for column, value in want.items():
                 if got.get(column) != value:
                     found.append(f"{BANK_SHEETS[key]} row {number}: {column} is {got.get(column)!r}, expected {value!r}")

@@ -363,6 +363,16 @@ class EvaluateScenarioTests(unittest.TestCase):
         done.bank["netting"] = None
         self.assertFalse(rs.evaluate_scenario(scenario(bank=want), done).passed)
 
+    def test_a_long_bank_sheet_is_checked_by_its_count_and_the_rows_named(self) -> None:
+        want = {"netting": {"count": 3, "3": {"NettingSetID": "00123"}}}
+        done = run()
+        done.bank = {"netting": [{"NettingSetID": "A"}, {"NettingSetID": "B"}, {"NettingSetID": "00123"}]}
+        self.assertTrue(rs.evaluate_scenario(scenario(bank=want), done).passed)
+        done.bank["netting"][2]["NettingSetID"] = 123.0
+        self.assertFalse(rs.evaluate_scenario(scenario(bank=want), done).passed)
+        done.bank["netting"] = done.bank["netting"][:2]
+        self.assertFalse(rs.evaluate_scenario(scenario(bank=want), done).passed)
+
     def test_transaction_rows_are_counted_per_netting_set(self) -> None:
         rows = [{"NettingSetID": "A"}, {"NettingSetID": "A"}, {"NettingSetID": "B"}]
         self.assertTrue(rs.evaluate_scenario(scenario(transaction_rows={"A": 2, "C": 0}),
@@ -655,10 +665,17 @@ class FakeEngine:
         run.loads = [{"line": want["line"] + " | x", "checks": [
             {"Severity": c["severity"], "Sheet": "", "Message": c["contains"]} for c in want.get("checks", [])]}
             for want in expect.get("loads", [])]
-        run.bank = copy.deepcopy(expect.get("bank", {}))
+        run.bank = {key: FakeEngine.bank_rows(rows) for key, rows in expect.get("bank", {}).items()}
         if expect.get("dashboard"):
             run.dashboard = dashboard_shown(run, expect["dashboard"])
         return run
+
+    @staticmethod
+    def bank_rows(rows: Any) -> list[dict[str, Any]]:
+        """The rows of a bank expectation: its list, or as many rows as its count with those it names."""
+        if not isinstance(rows, Mapping):
+            return copy.deepcopy(list(rows))
+        return [dict(rows.get(str(number), {})) for number in range(1, rows["count"] + 1)]
 
     @staticmethod
     def reconcile(expect: Mapping[str, Any], run: rs.ScenarioRun) -> None:

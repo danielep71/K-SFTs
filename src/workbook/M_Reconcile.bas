@@ -245,9 +245,10 @@ Public Function LoadBankFile( _
 '
 ' BEHAVIOR
 '   In order: check the sheet's layout, read the file, check it against
-'   the contract (CORE_BankFile.CheckBankRecords); a refusal ends here and
-'   changes nothing. Then, unless the user keeps the figures on the
-'   sheet, empty the bank table, write the rows loaded, write the load
+'   the contract (CORE_BankFile.CheckBankRecords) and that its rows fit
+'   below the header; a refusal ends here and changes nothing. Then,
+'   unless the user keeps the figures on the sheet, empty the bank table,
+'   format its text columns as text, write the rows loaded, write the load
 '   cell, empty the reconciliation of the sheet (its figures have
 '   changed) and append one INFO row and one WARNING row per rejected row
 '   to Checks.
@@ -258,7 +259,8 @@ Public Function LoadBankFile( _
 '   raised to M_Main.
 '
 ' DEPENDENCIES
-'   CORE_BankFile: DecodeText, SplitRecords, CheckBankRecords;
+'   CORE_BankFile: DecodeText, SplitRecords, CheckBankRecords,
+'   BankTextColumns;
 '   CORE_Reconcile: HeadersProblem, HasBankRows; ReadTextCells,
 '   ReadWorkbookCells, AppendLoadChecks, ClearKind; CORE_Util: NamedCell,
 '   TableRange, LastDataRowAny
@@ -297,6 +299,8 @@ Public Function LoadBankFile( _
     Dim RejectedCount           As Long         'Their number
     Dim Existing                As Variant      'Rows on the sheet before the load
     Dim Summary                 As String       'What the load did
+    Dim TextColumns             As String       'Text columns of the sheet, as |n|
+    Dim Column                  As Long         'Column formatted
 
 '------------------------------------------------------------------------------
 ' SET UP THE SHEET
@@ -363,6 +367,12 @@ Public Function LoadBankFile( _
                 " " & SheetName & " is unchanged."
             Exit Function
         End If
+    'Refuse rows that would not fit below the header, before anything is changed
+        If LoadedCount > Sheet.Rows.Count - Header.Row Then
+            LoadBankFile = LOAD_REFUSED & " | " & FileName & ": nothing was loaded, because its " & LoadedCount & _
+                " rows do not fit below the header of " & SheetName & ". " & SheetName & " is unchanged."
+            Exit Function
+        End If
 
 '------------------------------------------------------------------------------
 ' REPLACE THE FIGURES ON THE SHEET
@@ -381,12 +391,20 @@ Public Function LoadBankFile( _
                 Exit Function
             End If
         End If
-    'Show the rows a filter hides, empty the table, then write the rows loaded in one call
+    'Show the rows a filter hides, empty the table, format the text columns of
+    'the rows to write as text (beyond the rows the template formats too, so
+    'that an ID such as 00123 stays text), then write the rows in one call
         ShowAllRows Sheet
         If LastRow >= FirstRow Then
             TableRange(Sheet, FirstRow, 1, LastRow, ColumnCount).ClearContents
         End If
         If LoadedCount > 0 Then
+            TextColumns = CORE_BankFile.BankTextColumns(Kind)
+            For Column = 1 To ColumnCount
+                If VBA.InStr(1, TextColumns, "|" & Column & "|", vbBinaryCompare) > 0 Then
+                    TableRange(Sheet, FirstRow, Column, FirstRow + LoadedCount - 1, Column).NumberFormat = "@"
+                End If
+            Next Column
             TableRange(Sheet, FirstRow, 1, FirstRow + LoadedCount - 1, ColumnCount).Value = Loaded
         End If
 

@@ -97,7 +97,8 @@ Nothing is loaded, and the sheet is left as it was, when:
 - the file is empty, or holds a header and no row;
 - a header names no column of the sheet, or two headers name the same column;
 - the header has no ID column (NettingSetID, TransactionID);
-- a column has values but no header.
+- a column has values but no header;
+- its rows would not fit below the header of the sheet.
 
 A bank sheet whose table has been moved, or whose headers have been changed,
 refuses the load too: the file is not read.
@@ -126,7 +127,9 @@ In this order, once the file has passed every check above:
 1. When the sheet already holds figures, the user is asked before they are
    replaced; a No changes nothing.
 2. The bank table is emptied, its filter cleared, and the rows loaded are
-   written from the first row.
+   written from the first row. The ID and comment columns of those rows are
+   formatted as text first, beyond the rows the template formats too, so that
+   an ID such as `00123` stays `00123`.
 3. The cell above the table records the time, the file's name and the count of
    rows read, loaded and rejected. Only the name of the file is written to the
    workbook, never its folder.
@@ -147,7 +150,8 @@ The `bank-file-*` scenarios of
 the synthetic files of [`tests/bankfiles/`](../../tests/bankfiles/) and check
 the result line of each load, Checks after it, the rows on the bank sheet and
 the reconciliation of the next run: the delimiters, the decimal comma, the
-encodings, the byte order mark, blank lines before the header, every refusal above, the rejected rows, a
+encodings, the byte order mark, blank lines before the header, more rows than
+the template formats, every refusal above, the rejected rows, a
 second load replacing the first, and Clear bank figures. They run in
 LibreOffice (`python tools/run_scenarios.py`), which is not Excel; workbook
 files, their error values and the file dialog are Excel only, and the Excel
