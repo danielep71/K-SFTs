@@ -795,6 +795,1419 @@
      "NS-INCOMPLETE-NO-NETTING": 0
     }
    }
+  },
+  {
+   "id": "recon-self-comparison-netted",
+   "description": "The calculator's own figures entered on the bank sheets (a netting set under a master netting agreement) give MATCH for every figure; E x (1 + H), C x (1 - H - Hfx) and E* per transaction do not exist under netting (#365)",
+   "base": "illustrative-mna-mixed-products",
+   "steps": [
+    {
+     "op": "copy_to_bank"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon_only": {
+     "netting": [
+      "MATCH"
+     ],
+     "transaction": [
+      "MATCH"
+     ]
+    },
+    "recon_counts": {
+     "netting": {
+      "MATCH": 9
+     },
+     "transaction": {
+      "MATCH": 8
+     }
+    },
+    "summary": {
+     "netting": {
+      "counts": {
+       "MATCH": 9,
+       "DIFFERENCE": 0
+      }
+     },
+     "transaction": {
+      "counts": {
+       "MATCH": 8
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "recon-self-comparison-single",
+   "description": "The calculator's own figures entered on the bank sheets (a netting set without netting) give MATCH for every figure, per netting set and per transaction (#365)",
+   "base": "illustrative-no-mna-override-mixed-products",
+   "steps": [
+    {
+     "op": "copy_to_bank"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon_only": {
+     "netting": [
+      "MATCH"
+     ],
+     "transaction": [
+      "MATCH"
+     ]
+    },
+    "recon_counts": {
+     "netting": {
+      "MATCH": 4
+     },
+     "transaction": {
+      "MATCH": 10
+     }
+    }
+   }
+  },
+  {
+   "id": "recon-absolute-tolerance-inside",
+   "description": "Sum E 0.9 below the calculator's, absolute tolerance 1, relative tolerance 0: MATCH (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "BankNS_RelTol",
+     "value": 0
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "D",
+     "row": 1,
+     "value": 99999999.1
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "MATCH",
+      "measure": "Sum E (lent)"
+     }
+    ],
+    "recon_counts": {
+     "netting": {
+      "MATCH": 1,
+      "DIFFERENCE": 0
+     }
+    }
+   }
+  },
+  {
+   "id": "recon-absolute-tolerance-outside",
+   "description": "Sum E 1.1 below the calculator's, absolute tolerance 1, relative tolerance 0: DIFFERENCE, with the absolute difference 1.1 on ReconSummary (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "BankNS_RelTol",
+     "value": 0
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "D",
+     "row": 1,
+     "value": 99999998.9
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "DIFFERENCE",
+      "measure": "Sum E (lent)"
+     }
+    ],
+    "summary": {
+     "netting": {
+      "counts": {
+       "DIFFERENCE": 1
+      },
+      "difference_sum": 1.1,
+      "difference_max": 1.1
+     }
+    }
+   }
+  },
+  {
+   "id": "recon-relative-tolerance-inside",
+   "description": "Sum C of 102,000,000 against 101,000,000: relative difference -0.98%, within 1% with no absolute tolerance: MATCH (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "BankNS_AbsTol",
+     "value": 0
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "E",
+     "row": 1,
+     "value": 102000000
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "MATCH",
+      "measure": "Sum C (received)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "recon-relative-tolerance-outside",
+   "description": "Sum C of 99,990,000 against 101,000,000: relative difference 1.01%, outside 1% with no absolute tolerance: DIFFERENCE (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "BankNS_AbsTol",
+     "value": 0
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "E",
+     "row": 1,
+     "value": 99990000
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "DIFFERENCE",
+      "measure": "Sum C (received)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "recon-amount-scale-thousands",
+   "description": "With the amount scale 1,000 a bank Sum E of 100,000 is 100,000,000 units and matches with no tolerance; Sum C of 101,000.5 is 500 units off: DIFFERENCE (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "BankNS_Scale",
+     "value": 1000
+    },
+    {
+     "op": "set_name",
+     "name": "BankNS_AbsTol",
+     "value": 0
+    },
+    {
+     "op": "set_name",
+     "name": "BankNS_RelTol",
+     "value": 0
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "D",
+     "row": 1,
+     "value": 100000
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "E",
+     "row": 1,
+     "value": 101000.5
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "MATCH",
+      "measure": "Sum E (lent)"
+     },
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "DIFFERENCE",
+      "measure": "Sum C (received)"
+     }
+    ],
+    "summary": {
+     "netting": {
+      "difference_sum": 500
+     }
+    }
+   }
+  },
+  {
+   "id": "recon-count-not-scaled",
+   "description": "N is a count: with scale 1,000 a bank N of 1 matches the calculator's 1, and a bank N of 2 is a DIFFERENCE even with an absolute tolerance of 1,000 (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "BankNS_Scale",
+     "value": 1000
+    },
+    {
+     "op": "set_name",
+     "name": "BankNS_AbsTol",
+     "value": 1000
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "H",
+     "row": 1,
+     "value": 1
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 2,
+     "value": "CRR-RR-SINGLE-COPY"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "H",
+     "row": 2,
+     "value": 2
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "MATCH",
+      "measure": "N (issues)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "recon-count-difference",
+   "description": "A bank N of 2 against the calculator's 1 is a DIFFERENCE whatever the absolute tolerance (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "BankNS_AbsTol",
+     "value": 1000
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "H",
+     "row": 1,
+     "value": 2
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "DIFFERENCE",
+      "measure": "N (issues)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "recon-duplicate-id",
+   "description": "A NettingSetID on two bank rows: both rows are DUPLICATE and none of their figures is compared; the netting set is not listed as NOT IN BANK FILE (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "D",
+     "row": 1,
+     "value": 100000000
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 2,
+     "value": "crr-rr-single "
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "D",
+     "row": 2,
+     "value": 1
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon_counts": {
+     "netting": {
+      "DUPLICATE": 2,
+      "MATCH": 0,
+      "DIFFERENCE": 0,
+      "NOT IN BANK FILE": 0
+     }
+    }
+   }
+  },
+  {
+   "id": "recon-one-side-only",
+   "description": "A bank netting set the calculator does not have is MISSING IN CALCULATOR; the calculator's netting set the bank does not list is NOT IN BANK FILE (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "NS-ONLY-IN-BANK"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "L",
+     "row": 1,
+     "value": 5000
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "NS-ONLY-IN-BANK",
+      "result": "MISSING IN CALCULATOR",
+      "measure": "E* (EAD)"
+     },
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "NOT IN BANK FILE",
+      "measure": "E* (EAD)"
+     }
+    ],
+    "summary": {
+     "netting": {
+      "counts": {
+       "MISSING IN CALCULATOR": 1,
+       "NOT IN BANK FILE": 1
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "recon-withheld-netting-set",
+   "description": "A netting set withheld by the calculator (INCOMPLETE) is WITHHELD, not a difference; its rejected transaction is EXCLUDED and its other transaction WITHHELD (#365)",
+   "base": "illustrative-rejected-transaction",
+   "steps": [
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "DEMO-REJECTED"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "L",
+     "row": 1,
+     "value": 1000000
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "C",
+     "row": 1,
+     "value": "RJ-T1"
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "E",
+     "row": 1,
+     "value": 1
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "C",
+     "row": 2,
+     "value": "RJ-T2"
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "E",
+     "row": 2,
+     "value": 1
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "DEMO-REJECTED",
+      "result": "WITHHELD"
+     },
+     {
+      "sheet": "transaction",
+      "id": "RJ-T1",
+      "result": "WITHHELD"
+     },
+     {
+      "sheet": "transaction",
+      "id": "RJ-T2",
+      "result": "EXCLUDED",
+      "note": "Every leg is EXCLUDED"
+     }
+    ],
+    "recon_counts": {
+     "netting": {
+      "DIFFERENCE": 0
+     },
+     "transaction": {
+      "DIFFERENCE": 0
+     }
+    }
+   }
+  },
+  {
+   "id": "recon-invalid-input",
+   "description": "Text in a bank figure, a bank row with an ID and no figure, and a figure without an ID are INVALID INPUT; a blank figure is not compared (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "D",
+     "row": 1,
+     "value": "100 m"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "E",
+     "row": 1,
+     "value": 101000000
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 2,
+     "value": "ID-ONLY"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "L",
+     "row": 3,
+     "value": 1
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "INVALID INPUT",
+      "measure": "Sum E (lent)",
+      "note": "Not a number"
+     },
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "MATCH",
+      "measure": "Sum C (received)"
+     },
+     {
+      "sheet": "netting",
+      "id": "ID-ONLY",
+      "result": "MISSING IN CALCULATOR"
+     }
+    ],
+    "recon_counts": {
+     "netting": {
+      "INVALID INPUT": 2,
+      "MATCH": 1
+     }
+    }
+   }
+  },
+  {
+   "id": "recon-no-figure-entered",
+   "description": "A bank row of a known netting set with its ID only is one INVALID INPUT row: nothing is read as zero (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "M",
+     "row": 1,
+     "value": "comment only"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "INVALID INPUT",
+      "note": "No bank figure entered"
+     }
+    ]
+   }
+  },
+  {
+   "id": "recon-not-applicable",
+   "description": "Without netting Results shows no net exposure, and under netting there is no E* per transaction: such bank figures are NOT APPLICABLE (#365)",
+   "base": "illustrative-no-mna-single-transaction",
+   "steps": [
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "NS-SINGLE-TX"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "F",
+     "row": 1,
+     "value": 1000
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "D",
+     "row": 1,
+     "value": 30000000
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "C",
+     "row": 1,
+     "value": "ST-T1"
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "D",
+     "row": 1,
+     "value": "NS-SINGLE-TX"
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "E",
+     "row": 1,
+     "value": 30000000
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "NS-SINGLE-TX",
+      "result": "NOT APPLICABLE",
+      "measure": "Net exposure",
+      "note": "no master netting agreement"
+     },
+     {
+      "sheet": "netting",
+      "id": "NS-SINGLE-TX",
+      "result": "MATCH",
+      "measure": "Sum E (lent)"
+     },
+     {
+      "sheet": "transaction",
+      "id": "ST-T1",
+      "result": "MATCH",
+      "measure": "Lent / posted (E)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "recon-not-applicable-netted-transaction",
+   "description": "Under a master netting agreement a bank E* per transaction is NOT APPLICABLE; its E and C are compared (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "C",
+     "row": 1,
+     "value": "RS1"
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "E",
+     "row": 1,
+     "value": 100000000
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "F",
+     "row": 1,
+     "value": 101000000
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "I",
+     "row": 1,
+     "value": 1
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "transaction",
+      "id": "RS1",
+      "result": "NOT APPLICABLE",
+      "measure": "E* (transaction)",
+      "note": "netted"
+     },
+     {
+      "sheet": "transaction",
+      "id": "RS1",
+      "result": "MATCH",
+      "measure": "Lent / posted (E)"
+     },
+     {
+      "sheet": "transaction",
+      "id": "RS1",
+      "result": "MATCH",
+      "measure": "Received / held (C)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "recon-transaction-netting-set-differs",
+   "description": "A bank transaction filed under another netting set than its legs is INVALID INPUT and not compared (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "C",
+     "row": 1,
+     "value": "RS1"
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "D",
+     "row": 1,
+     "value": "NS-ELSEWHERE"
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "E",
+     "row": 1,
+     "value": 100000000
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "transaction",
+      "id": "RS1",
+      "result": "INVALID INPUT",
+      "note": "NettingSetID NS-ELSEWHERE"
+     }
+    ],
+    "recon_counts": {
+     "transaction": {
+      "MATCH": 0
+     }
+    }
+   }
+  },
+  {
+   "id": "recon-transaction-one-side-only",
+   "description": "A bank transaction the calculator does not have is MISSING IN CALCULATOR; a calculator transaction the bank does not list is NOT IN BANK FILE (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "C",
+     "row": 1,
+     "value": "TX-ONLY-IN-BANK"
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "E",
+     "row": 1,
+     "value": 5
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon": [
+     {
+      "sheet": "transaction",
+      "id": "TX-ONLY-IN-BANK",
+      "result": "MISSING IN CALCULATOR"
+     },
+     {
+      "sheet": "transaction",
+      "id": "RS1",
+      "result": "NOT IN BANK FILE"
+     }
+    ]
+   }
+  },
+  {
+   "id": "recon-margin-posted",
+   "description": "A margin balance posted, entered as a cash leg LENT of the netting set's transaction, raises Sum E; the bank's Sum E with the margin matches (#365, margin)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "C",
+     "row": 3,
+     "value": "RS1-VM"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "D",
+     "row": 3,
+     "value": "RS1"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "E",
+     "row": 3,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "F",
+     "row": 3,
+     "value": "REVREPO"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "G",
+     "row": 3,
+     "value": "2026-09-28"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "H",
+     "row": 3,
+     "value": "2026-10-28"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "I",
+     "row": 3,
+     "value": "LENT"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "J",
+     "row": 3,
+     "value": "CASH"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 3,
+     "value": 2000000
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "R",
+     "row": 3,
+     "value": "EUR"
+    },
+    {
+     "op": "set_name",
+     "name": "BankNS_RelTol",
+     "value": 0
+    },
+    {
+     "op": "set_name",
+     "name": "BankNS_AbsTol",
+     "value": 0
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "D",
+     "row": 1,
+     "value": 102000000
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "E",
+     "row": 1,
+     "value": 101000000
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "VALID"
+    },
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "MATCH",
+      "measure": "Sum E (lent)"
+     },
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "MATCH",
+      "measure": "Sum C (received)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "recon-margin-received",
+   "description": "A margin balance received, entered as a cash leg RECEIVED of the netting set's transaction, raises Sum C; a bank Sum C without it is a DIFFERENCE (#365, margin)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "C",
+     "row": 3,
+     "value": "RS1-VM"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "D",
+     "row": 3,
+     "value": "RS1"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "E",
+     "row": 3,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "F",
+     "row": 3,
+     "value": "REVREPO"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "G",
+     "row": 3,
+     "value": "2026-09-28"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "H",
+     "row": 3,
+     "value": "2026-10-28"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "I",
+     "row": 3,
+     "value": "RECEIVED"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "J",
+     "row": 3,
+     "value": "CASH"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 3,
+     "value": 1500000
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "R",
+     "row": 3,
+     "value": "EUR"
+    },
+    {
+     "op": "set_name",
+     "name": "BankNS_RelTol",
+     "value": 0
+    },
+    {
+     "op": "set_name",
+     "name": "BankNS_AbsTol",
+     "value": 0
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "E",
+     "row": 1,
+     "value": 102500000
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "C",
+     "row": 1,
+     "value": "RS1"
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "F",
+     "row": 1,
+     "value": 101000000
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "VALID"
+    },
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "CRR-RR-SINGLE",
+      "result": "MATCH",
+      "measure": "Sum C (received)"
+     },
+     {
+      "sheet": "transaction",
+      "id": "RS1",
+      "result": "DIFFERENCE",
+      "measure": "Received / held (C)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "recon-summary-follows-filter",
+   "description": "Two differences of 1.1 and 2.5: ReconSummary counts both and lists the larger first; with the row of 2.5 hidden, as a filter hides it, it counts one (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "BankNS_RelTol",
+     "value": 0
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "D",
+     "row": 1,
+     "value": 99999998.9
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "E",
+     "row": 1,
+     "value": 101000002.5
+    },
+    {
+     "op": "hide_rows",
+     "table": "Reconciliation_Header",
+     "first_row": 2,
+     "last_row": 2
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon_counts": {
+     "netting": {
+      "DIFFERENCE": 2
+     }
+    },
+    "summary": {
+     "netting": {
+      "counts": {
+       "DIFFERENCE": 1
+      },
+      "difference_sum": 1.1,
+      "largest": [
+       [
+        "CRR-RR-SINGLE",
+        "Sum E (lent)",
+        1.1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "recon-summary-largest",
+   "description": "Two differences of 1.1 and 2.5: ReconSummary lists the larger first, with its ID and figure (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "BankNS_RelTol",
+     "value": 0
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "D",
+     "row": 1,
+     "value": 99999998.9
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "E",
+     "row": 1,
+     "value": 101000002.5
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "summary": {
+     "netting": {
+      "counts": {
+       "DIFFERENCE": 2
+      },
+      "difference_sum": 3.6,
+      "difference_max": 2.5,
+      "largest": [
+       [
+        "CRR-RR-SINGLE",
+        "Sum C (received)",
+        2.5
+       ],
+       [
+        "CRR-RR-SINGLE",
+        "Sum E (lent)",
+        1.1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "recon-settings-refused",
+   "description": "An amount scale of 0 stops the comparison, not the run: Reconciliation stays empty and says why (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "BankNS_Scale",
+     "value": 0
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "D",
+     "row": 1,
+     "value": 100000000
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon_counts": {
+     "netting": {
+      "MATCH": 0
+     }
+    },
+    "recon_info": {
+     "netting": "must be greater than zero"
+    }
+   }
+  },
+  {
+   "id": "recon-bank-column-moved",
+   "description": "A bank column whose header no longer reads as expected stops the comparison before any figure is read from the wrong column (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "D",
+     "row": 0,
+     "value": "Sum C (received)"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "D",
+     "row": 1,
+     "value": 100000000
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "recon_counts": {
+     "netting": {
+      "MATCH": 0
+     }
+    },
+    "recon_info": {
+     "netting": "column 2 of the table is headed"
+    }
+   }
+  },
+  {
+   "id": "recon-run-stopped",
+   "description": "A run that stops leaves both reconciliation sheets empty, whatever the bank sheets hold (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": null
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "BankNettingSets_Header",
+     "column": "D",
+     "row": 1,
+     "value": 100000000
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "C",
+     "row": 1,
+     "value": "RS1"
+    },
+    {
+     "op": "set",
+     "table": "BankTransactions_Header",
+     "column": "E",
+     "row": 1,
+     "value": 100000000
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "recon_counts": {
+     "netting": {
+      "MATCH": 0
+     },
+     "transaction": {
+      "MATCH": 0
+     }
+    },
+    "recon_info": {
+     "netting": "the run stopped",
+     "transaction": "the run stopped"
+    }
+   }
+  },
+  {
+   "id": "recon-empty-bank-sheets",
+   "description": "With nothing on the bank sheets there is no reconciliation: no calculator item is listed as NOT IN BANK FILE (#365)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [],
+   "expect": {
+    "line": "OK",
+    "recon_counts": {
+     "netting": {
+      "NOT IN BANK FILE": 0
+     },
+     "transaction": {
+      "NOT IN BANK FILE": 0
+     }
+    },
+    "recon_info": {
+     "netting": "nothing to reconcile",
+     "transaction": "nothing to reconcile"
+    }
+   }
   }
  ]
 }

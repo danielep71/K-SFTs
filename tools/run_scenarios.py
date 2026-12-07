@@ -54,7 +54,11 @@ PARAMETERS = Path("tests/derivations/prototype/demo-portfolio.json")
 DEFAULT_REPORT = Path("test-results/scenario-run.json")
 ERROR_CODES = {"#NUM!": 2036, "#VALUE!": 2015, "#REF!": 2023, "#DIV/0!": 2007, "#N/A": 2042}
 TOLERANCE = {"absolute": 1e-9, "relative": 1e-9}
-OPERATIONS = {"set", "set_name", "clear", "delete_sheet", "delete_name", "restore_names", "reload"}
+OPERATIONS = {"set", "set_name", "clear", "delete_sheet", "delete_name", "restore_names", "reload", "copy_to_bank",
+              "hide_rows"}
+RECON_SHEETS = {"netting": "Reconciliation", "transaction": "TransactionReconciliation"}
+RECON_CLASSES = ("MATCH", "DIFFERENCE", "NOT APPLICABLE", "MISSING IN CALCULATOR", "NOT IN BANK FILE", "DUPLICATE",
+                 "WITHHELD", "EXCLUDED", "INVALID INPUT")
 SEVERITIES = {"ERROR", "WARNING", "INFO"}
 CASE_ID = re.compile(r"^[A-Z]{2}-\d{2}$")
 SCENARIO_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -108,6 +112,9 @@ class ScenarioRun:
     transactions: list[dict[str, Any]] | None = None
     positions: list[dict[str, Any]] | None = None
     legcalc: list[dict[str, Any]] | None = None
+    recon: dict[str, list[dict[str, Any]] | None] = field(default_factory=dict)  # "netting" / "transaction"
+    recon_info: dict[str, str] = field(default_factory=dict)  # the summary line of each reconciliation sheet
+    summary: dict[str, dict[str, Any]] = field(default_factory=dict)  # what ReconSummary shows for each sheet
 
 
 @dataclass
@@ -188,7 +195,8 @@ def check_step(scenario_id: str, step: Mapping[str, Any]) -> list[str]:
         return [f"{scenario_id}: unknown step {op!r}"]
     needs = {"set": ("table", "column", "row", "value"), "set_name": ("name", "value"), "reload": (), "restore_names": (),
              "clear": ("table", "first_column", "last_column", "first_row", "last_row"),
-             "delete_sheet": ("sheet",), "delete_name": ("name",)}[op]
+             "delete_sheet": ("sheet",), "delete_name": ("name",), "copy_to_bank": (),
+             "hide_rows": ("table", "first_row", "last_row")}[op]
     return [f"{scenario_id}: step {op} lacks {key!r}" for key in needs if key not in step]
 
 
@@ -377,12 +385,71 @@ def positions_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]
     return found
 
 
+def recon_matches(row: Mapping[str, Any], want: Mapping[str, Any]) -> bool:
+    """A row of a reconciliation sheet as an expectation describes it: its ID, figure, result and note."""
+    ident = row.get("NettingSetID" if want["sheet"] == "netting" else "TransactionID")
+    return (row.get("Result") == want["result"] and ("id" not in want or ident == want["id"])
+            and ("measure" not in want or row.get("Figure") == want["measure"])
+            and ("note" not in want or want["note"] in str(row.get("Note", ""))))
+
+
+def recon_row_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
+    """The rows each reconciliation sheet must hold, and the count of each class."""
+    found: list[str] = []
+    for want in expect.get("recon", []):
+        rows = run.recon.get(want["sheet"])
+        if rows is None:
+            found.append(f"{RECON_SHEETS[want['sheet']]} could not be read")
+            continue
+        count = sum(1 for row in rows if recon_matches(row, want))
+        if count != want.get("count", 1):
+            found.append(f"{RECON_SHEETS[want['sheet']]}: {count} row(s) {want.get('id', '')} "
+                         f"{want.get('measure', '')} {want['result']}, expected {want.get('count', 1)}")
+    for sheet, classes in expect.get("recon_counts", {}).items():
+        rows = run.recon.get(sheet)
+        for cls, count in classes.items():
+            actual = None if rows is None else sum(1 for row in rows if row.get("Result") == cls)
+            if actual != count:
+                found.append(f"{RECON_SHEETS[sheet]}: {actual} {cls} row(s), expected {count}")
+    for sheet, classes in expect.get("recon_only", {}).items():
+        rows = run.recon.get(sheet)
+        if not rows:
+            found.append(f"{RECON_SHEETS[sheet]} holds no row; expected rows of {classes}")
+            continue
+        others = sorted({str(row.get("Result")) for row in rows} - set(classes))
+        if others:
+            found.append(f"{RECON_SHEETS[sheet]} holds {others}; expected only {classes}")
+    return found
+
+
+def summary_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
+    """The line above each reconciliation table and the figures of ReconSummary."""
+    found: list[str] = []
+    for sheet, text in expect.get("recon_info", {}).items():
+        if text not in run.recon_info.get(sheet, ""):
+            found.append(f"the summary line of {RECON_SHEETS[sheet]} is {run.recon_info.get(sheet)!r}; "
+                         f"expected it to contain {text!r}")
+    for sheet, want in expect.get("summary", {}).items():
+        shown = run.summary.get(sheet, {})
+        for cls, count in want.get("counts", {}).items():
+            if shown.get("counts", {}).get(cls) != count:
+                found.append(f"ReconSummary, {sheet}: {shown.get('counts', {}).get(cls)!r} {cls}, expected {count}")
+        for key in ("difference_sum", "difference_max"):
+            if key in want and not agree(shown.get(key), float(want[key])):
+                found.append(f"ReconSummary, {sheet}: {key} {shown.get(key)!r}, expected {want[key]}")
+        if "largest" in want and shown.get("largest") != want["largest"]:
+            found.append(f"ReconSummary, {sheet}: largest differences {shown.get('largest')!r}, "
+                         f"expected {want['largest']!r}")
+    return found
+
+
 def evaluate_scenario(scenario: Scenario, run: ScenarioRun) -> Outcome:
     outcome = Outcome(scenario.id, "scenario", detail=scenario.description)
     expect = scenario.expect
     if first_word(run.line) != expect["line"]:
         outcome.failures.append(f"the run ended {first_word(run.line)!r}, expected {expect['line']!r}")
-    for part in (results_failures, checks_failures, positions_failures):
+    for part in (results_failures, checks_failures, positions_failures, recon_row_failures,
+                 summary_failures):
         outcome.failures += part(expect, run)
     return outcome
 
@@ -526,7 +593,10 @@ def table_differences(left: ScenarioRun, right: ScenarioRun) -> list[str]:
     return [name for name, one, other in (("Results", left.results, right.results),
                                           ("Positions", left.positions, right.positions),
                                           ("LegCalc", left.legcalc, right.legcalc),
-                                          ("Checks", left.checks, right.checks)) if one != other]
+                                          ("Checks", left.checks, right.checks),
+                                          ("Reconciliation", left.recon.get("netting"), right.recon.get("netting")),
+                                          ("TransactionReconciliation", left.recon.get("transaction"),
+                                           right.recon.get("transaction"))) if one != other]
 
 
 def evaluate_lifecycle(life: Lifecycle, runs: Sequence[ScenarioRun],
@@ -718,9 +788,42 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
     def run_and_read(self, doc: Any) -> ScenarioRun:
         line = self._lo.run_macro(doc, "RunEngine")
         positions = self.try_read(doc, "Positions_Header")
-        return ScenarioRun(line, self.try_read(doc, "Checks_Header"), self.try_results(doc),
-                           None if positions is None else [r for r in positions if r.get("Kind") == "TRANSACTION"],
-                           positions, self.try_read(doc, "LegCalc_Header"))
+        run = ScenarioRun(line, self.try_read(doc, "Checks_Header"), self.try_results(doc),
+                          None if positions is None else [r for r in positions if r.get("Kind") == "TRANSACTION"],
+                          positions, self.try_read(doc, "LegCalc_Header"))
+        for key, sheet in RECON_SHEETS.items():
+            run.recon[key] = self.try_read_recon(doc, f"{sheet}_Header")
+            try:
+                found, column, row = self.origin(doc, f"{sheet}_RunInfo")
+                run.recon_info[key] = found.getCellByPosition(column, row).String
+            except Exception:  # a missing name leaves the line unread, which the expectation shows
+                run.recon_info[key] = ""
+        try:
+            doc.calculateAll()
+            run.summary = self.read_summary(doc)
+        except Exception:
+            run.summary = {}
+        return run
+
+    @staticmethod
+    def read_summary(doc: Any) -> dict[str, dict[str, Any]]:
+        """ReconSummary, block by block: the rows shown of each class, the sum and largest of the absolute
+        differences of DIFFERENCE, and the five largest differences as [ID, figure, difference]."""
+        sheet = doc.Sheets.getByName("ReconSummary")
+        cells = sheet.getCellRangeByPosition(2, 0, 8, 200).getDataArray()
+        blocks: list[dict[str, Any]] = []
+        for index, row in enumerate(cells):
+            if row[0] == "Result" and row[1] == "Rows shown":
+                blocks.append({"counts": {}, "largest": []})
+            elif blocks and row[0] in RECON_CLASSES and row[0] not in blocks[-1]["counts"]:
+                blocks[-1]["counts"][row[0]] = int(row[1])
+                if row[0] == "DIFFERENCE":
+                    blocks[-1]["difference_sum"], blocks[-1]["difference_max"] = row[2], row[3]
+            elif blocks and row[0] == "Largest differences":
+                for rank in cells[index + 1:index + 6]:
+                    if isinstance(rank[4], float) and rank[4] > 0:
+                        blocks[-1]["largest"].append([rank[2], rank[3], round(rank[4], 6)])
+        return dict(zip(("netting", "transaction"), blocks, strict=False))
 
     def run_lifecycle(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
                       phases: Sequence[Phase]) -> tuple[list[ScenarioRun], dict[int, ScenarioRun]]:
@@ -756,14 +859,72 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
         for step in steps:
             if step["op"] == "reload":
                 self.write_inputs(doc, inputs, mapping)
+            elif step["op"] == "copy_to_bank":
+                self.copy_to_bank(doc)
             else:
                 self.apply(doc, step)
+
+    def copy_to_bank(self, doc: Any) -> None:
+        """Run the engine and enter its own figures on the two bank sheets, as an outside file would give
+        them: every figure Results shows for a netting set, E and C of each transaction from its OK legs on
+        LegCalc, and the three figures of each transaction row of Positions."""
+        self._lo.run_macro(doc, "RunEngine")
+        results = [r for r in self.read_table(doc, "Results_Header") if r.get("MNA") in ("Y", "N")]
+        figures = ["Sum E (lent)", "Sum C (received)", "Net exposure", "Gross exposure", "N (issues)", "0.4 x net",
+                   "0.6 x gross / sqrt(N)", "FX term", "E* (EAD)"]
+        sheet, first, top = self.origin(doc, "BankNettingSets_Header")
+        sheet = self.unlocked(sheet)
+        for offset, row in enumerate(results, 1):
+            sheet.getCellByPosition(first, top + offset).setString(str(row["NettingSetID"]))
+            for index, key in enumerate(figures, 1):
+                if isinstance(row.get(key), float):
+                    sheet.getCellByPosition(first + index, top + offset).setValue(row[key])
+        sums: dict[str, dict[str, Any]] = {}
+        for leg in self.read_table(doc, "LegCalc_Header"):
+            entry = sums.setdefault(str(leg["TransactionID"]), {"ns": leg["NettingSetID"], "E": 0.0, "C": 0.0,
+                                                                  "ok": False})
+            if leg["Status"] == "OK":
+                entry["ok"] = True
+                entry["E" if leg["Side"] == "LENT" else "C"] += float(leg["Value (rep ccy)"])
+        single = {str(r["Position"]): r for r in self.read_table(doc, "Positions_Header") if r["Kind"] == "TRANSACTION"}
+        sheet, first, top = self.origin(doc, "BankTransactions_Header")
+        sheet = self.unlocked(sheet)
+        offset = 0
+        for ident, entry in sums.items():
+            if not entry["ok"]:
+                continue
+            offset += 1
+            sheet.getCellByPosition(first, top + offset).setString(ident)
+            sheet.getCellByPosition(first + 1, top + offset).setString(str(entry["ns"]))
+            sheet.getCellByPosition(first + 2, top + offset).setValue(entry["E"])
+            sheet.getCellByPosition(first + 3, top + offset).setValue(entry["C"])
+            for index, key in enumerate(("E x (1 + H)", "C x (1 - H - Hfx)", "E* (transaction)"), 4):
+                if ident in single and isinstance(single[ident].get(key), float):
+                    sheet.getCellByPosition(first + index, top + offset).setValue(single[ident][key])
 
     def try_read(self, doc: Any, header: str) -> list[dict[str, Any]] | None:
         try:
             return self.read_table(doc, header)
         except Exception:  # a missing sheet or name leaves the table unreadable, which is the finding
             return None
+
+    def try_read_recon(self, doc: Any, header: str) -> list[dict[str, Any]] | None:
+        """A reconciliation table: a row without an ID (INVALID INPUT) is a row, so the table
+        ends at the first row that is blank in every column, not at the first blank ID."""
+        try:
+            sheet, first, top = self.origin(doc, header)
+            titles = sheet.getCellRangeByPosition(first, top, first + 40, top).getDataArray()[0]
+            width = next((i for i, title in enumerate(titles) if title == ""), len(titles))
+            data = sheet.getCellRangeByPosition(first, top + 1, first + width - 1,
+                                                top + run_fixtures.TABLE_LIMIT).getDataArray()
+        except Exception:  # a missing sheet or name leaves the table unreadable, which is the finding
+            return None
+        rows = []
+        for values in data:
+            if all(value == "" for value in values):
+                break
+            rows.append(dict(zip(titles[:width], values, strict=True)))
+        return rows
 
     def try_results(self, doc: Any) -> dict[str, dict[str, Any]] | None:
         try:
@@ -786,6 +947,10 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
         elif op == "set_name":
             sheet, column, row = self.origin(doc, step["name"])
             self.put(self.unlocked(sheet).getCellByPosition(column, row), step["value"])
+        elif op == "hide_rows":
+            sheet, _, top = self.origin(doc, step["table"])
+            for row in range(top + int(step["first_row"]), top + int(step["last_row"]) + 1):
+                sheet.Rows.getByIndex(row).IsVisible = False
         elif op == "set":
             sheet, _, top = self.origin(doc, step["table"])
             cell = self.unlocked(sheet).getCellByPosition(

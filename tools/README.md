@@ -162,6 +162,18 @@ engine runs, and the expectation names what must hold: how the run ended
 (`OK`, `STOPPED`, or empty when it raised), each netting set's status, the
 Checks lines that must or must not be there, whether Results is empty, how
 many transaction rows Positions holds, and whether Checks could be read.
+Two more steps serve the reconciliation with a bank's figures (#365,
+[RECONCILIATION.md](../docs/methodology/RECONCILIATION.md)): `copy_to_bank`
+runs the engine and copies its own figures to BankNettingSets and
+BankTransactions, so that a later `set` can move one figure away from them,
+and `hide_rows` hides rows of a table, as a filter would. Their expectations
+name the result class of a reconciliation row (`recon`, with the sheet, the
+ID and optionally the figure and the note), the count of each class
+(`recon_counts`, and `recon_only` for the classes that may appear), the line
+above each reconciliation table (`recon_info`) and the ReconSummary figures
+(`summary`: the counts, the sum and the largest of the differences, the
+largest rows). A reconciliation table is read to its first row that is blank
+in every column, since a row without an ID is a row.
 A file that is malformed, a repeated id, an unknown step or a base fixture
 that does not exist fails the run before any case runs.
 

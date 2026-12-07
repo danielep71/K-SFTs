@@ -545,8 +545,30 @@ class FakeEngine:
                   for c in expect.get("checks", [])]
         transactions = [{"NettingSetID": ns} for ns, n in expect.get("transaction_rows", {}).items()
                         for _ in range(n)]
-        return rs.ScenarioRun(expect["line"] + " | x", None if expect.get("checks_unreadable") else checks,
-                              results, transactions, [], [])
+        run = rs.ScenarioRun(expect["line"] + " | x", None if expect.get("checks_unreadable") else checks,
+                             results, transactions, [], [])
+        FakeEngine.reconcile(expect, run)
+        return run
+
+    @staticmethod
+    def reconcile(expect: Mapping[str, Any], run: rs.ScenarioRun) -> None:
+        """The reconciliation rows, lines and summary an expectation names, and filler rows of
+        another ID that bring each class to its expected count."""
+        for key in rs.RECON_SHEETS:
+            rows: list[dict[str, Any]] = []
+            ident = "NettingSetID" if key == "netting" else "TransactionID"
+            for want in expect.get("recon", []):
+                if want["sheet"] == key:
+                    rows += [{ident: want.get("id", ""), "Figure": want.get("measure", ""),
+                              "Result": want["result"], "Note": want.get("note", "")}
+                             for _ in range(want.get("count", 1))]
+            for cls, count in expect.get("recon_counts", {}).get(key, {}).items():
+                shown = sum(1 for row in rows if row["Result"] == cls)
+                rows += [{ident: "FILLER", "Figure": "", "Result": cls, "Note": ""}
+                         for _ in range(count - shown)]
+            run.recon[key] = rows
+            run.recon_info[key] = expect.get("recon_info", {}).get(key, "")
+        run.summary = copy.deepcopy(expect.get("summary", {}))
 
     def close(self) -> None:
         self.closed = True

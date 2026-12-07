@@ -48,7 +48,8 @@ from com.sun.star.beans import PropertyValue  # type: ignore[import-not-found,un
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ["src/core/CORE_Config.bas", "src/core/CORE_Util.bas", "src/modules/SFT_Formulas.bas",
-           "src/core/CORE_Engine.bas", "src/workbook/M_Main.bas"]
+           "src/core/CORE_Engine.bas", "src/core/CORE_Reconcile.bas", "src/workbook/M_Reconcile.bas",
+           "src/workbook/M_Main.bas"]
 RESULT_COLUMNS = {7: "holding_bd", 10: "sum_e", 11: "sum_c", 12: "net", 13: "gross", 14: "n", 15: "systematic",
                   16: "idiosyncratic", 17: "fx_term", 18: "e_star", 20: "rw_key", 21: "rw", 22: "rwa",
                   23: "own_funds", 24: "status"}

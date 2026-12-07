@@ -121,6 +121,7 @@ Taken by me on 2026-10-30 in #172.
 | Run class `REGULATORY` / `WHAT-IF` | Supported | WHAT-IF when a parameter or table differs from the reference set | Same | Traceability of the parameter set |
 | Risk weight, RWA, own funds requirement | Illustrative | Shown, labelled illustrative | Shown alike with E\* | D7; CRE20 and CRR Articles 92 and 114 to 122 are not registered, and the risk-weight table is not checked |
 | Risk-weight override | Illustrative | Replaces the table value and makes the run WHAT-IF | Same | Follows the risk weight |
+| Reconciliation with a bank's figures | Supported | Per netting set and per transaction, with an amount scale, an absolute and a relative tolerance, a result class for every row and a summary ([RECONCILIATION.md](RECONCILIATION.md)). A reference, not a validation: it promotes no rule | None | #365 |
 | Maturity mismatch, the SCRA sovereign floor, CVA, buffers, Pillar 2, large exposures, leverage, reporting | Out of scope | Not calculated | Same | The [first scope](README.md#scope); Section 5 of Chapter 4 (maturity mismatch) is not registered |
 
 <a id="prototype-departures"></a>

@@ -987,8 +987,9 @@ Public Function TableHeaderName( _
 '   way.
 '
 ' BEHAVIOR
-'   Maps SH_NS, SH_TX, SH_RESULTS, SH_POSITIONS, SH_LEGCALC and SH_CHECKS
-'   to their NM_*_HEADER name.
+'   Maps SH_NS, SH_TX, SH_RESULTS, SH_POSITIONS, SH_LEGCALC, SH_CHECKS,
+'   the two bank sheets and the two reconciliation sheets to their
+'   NM_*_HEADER name.
 '
 ' ERROR POLICY
 '   None
@@ -1000,7 +1001,7 @@ Public Function TableHeaderName( _
 '   None
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-07
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1020,6 +1021,14 @@ Public Function TableHeaderName( _
                 TableHeaderName = NM_LC_HEADER
             Case SH_CHECKS
                 TableHeaderName = NM_CK_HEADER
+            Case SH_BANKNS
+                TableHeaderName = NM_BN_HEADER
+            Case SH_BANKTX
+                TableHeaderName = NM_BT_HEADER
+            Case SH_RECON
+                TableHeaderName = NM_RC_HEADER
+            Case SH_TXRECON
+                TableHeaderName = NM_TR_HEADER
             Case Else
                 'Leave the name empty for any other sheet
         End Select

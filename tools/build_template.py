@@ -249,17 +249,21 @@ README = [
      "sold or posted (LENT, E) or borrowed, bought or received (RECEIVED, C). Legs sharing a TransactionID "
      "form one transaction and repeat its netting set, type, start and maturity dates. Amounts can be in "
      "any currency of the FX table."),
-    ("5. Run", "Click \"Run SFT\" (macro RunSFT). Results, Positions, LegCalc and Checks are rebuilt. "
+    ("5. Run", "Click \"Run SFT\" (macro RunSFT). Results, Positions, LegCalc and Checks are rebuilt, and "
+     "the reconciliation sheets when the bank sheets hold figures. "
      "\"Validate inputs\" runs the checks only and clears the other output sheets; \"Clear outputs\" "
      "empties the output sheets."),
     ("6. Review", "Checks lists every error (transaction rejected, netting set withheld, run stopped), "
      "warning and information message, including each difference from the regulatory parameter set "
      "(WHAT-IF). TestCatalogue compares Results with independently derived values; FormulaTest unit-tests "
      "the SFT_* functions."),
-    ("7. Regime", "CRR is the only supported regime: a BCBS value on Params, on a netting set or in a table "
+    ("7. Reconcile", "Optional: enter a bank's own figures on BankNettingSets and BankTransactions, with an amount "
+     "scale and two tolerances. Run SFT then compares them figure by figure on Reconciliation and "
+     "TransactionReconciliation; ReconSummary counts the classes. A comparison is a reference, not a validation."),
+    ("8. Regime", "CRR is the only supported regime: a BCBS value on Params, on a netting set or in a table "
      "row is refused. Basel_vs_CRR lists the differences between CRE22 / CRE20 (CRE20 not registered) and the CRR and how the "
      "workbook treats them."),
-    ("8. Navigate", "The bar in column A of every sheet lists the sheets in sections; click one to go to it, "
+    ("9. Navigate", "The bar in column A of every sheet lists the sheets in sections; click one to go to it, "
      "with or without macros. The small triangle at the top of the bar hides it, with all its shapes, on "
      "every sheet, and shows it again."),
     ("Sign and input conventions", None),
@@ -282,6 +286,9 @@ README = [
      "not eligible [CRR Art. 196, 197, 198(1)]: lent, it takes NonEligibleHaircut (30%) [CRE22.54; CRR Art. 224(4)]; received, it is not "
      "recognised as collateral. A fund takes the H10 entered on its leg. "
      "Unrated debt of an institution is treated as CQS 2-3 [CRE22.34(3)(b), 22.49; Art. 197(4), 224(6)]."),
+    ("Margin balance", "A net margin balance cannot be a transaction of its own: enter it as a cash leg of a "
+     "transaction of its netting set, LENT when posted (E), RECEIVED when received (C). Under netting the result "
+     "is the same; without netting it changes that transaction's E*."),
     ("Protection", "Every sheet is protected against accidental changes, without a password: only the yellow "
      "cells and the rows of the Params tables can be edited. The input sheets can still be filtered, sorted "
      "and extended by inserted rows; the macros write the outputs."),
@@ -321,9 +328,17 @@ README = [
     ("TestCatalogue", "Regression - expected values from tests/derivations/sft_reference.py against Results"),
     ("FormulaTest", "Unit tests of the SFT_* worksheet functions"),
     ("Basel_vs_CRR", "Documentation - Basel CRE22 / CRE20 vs EU CRR and workbook treatment"),
-    ("Placeholders", "Home, Dashboard, BankNettingSets, Reconciliation, BankTransactions, "
-     "TransactionReconciliation and ReconSummary are empty for now: they are built under the v1.0.0 issues "
-     "#365-#367 and hold only their title."),
+    ("BankNettingSets", "Input - a bank's own figures per netting set, with the amount scale and the absolute and "
+     "relative tolerances"),
+    ("Reconciliation", "Output - the bank netting sets against Results, one row per figure, with the difference "
+     "and its class"),
+    ("BankTransactions", "Input - a bank's own figures per transaction, with their scale and tolerances"),
+    ("TransactionReconciliation", "Output - the bank transactions against LegCalc (E, C) and Positions (the "
+     "haircut figures and E* without netting)"),
+    ("ReconSummary", "Output - counts and differences by class, following the filters of the two "
+     "reconciliation sheets"),
+    ("Placeholders", "Home and Dashboard are empty for now: they are built under the v1.0.0 issue #367 and hold "
+     "only their title."),
     ("Worksheet functions (usable in any cell)", None),
     ("SFT_HoldingPeriod(MinimumBD, [LargeOrIlliquid], [Disputes], [OverrideBD], [LargeBD])", "Holding period T_M"),
     ("SFT_ScaledHaircut(H10, HoldingBD, [RemarginBD], [BaseBD])", "Haircut for T_M and N_R"),
@@ -352,8 +367,8 @@ README = [
      "withholds a netting set's E*."),
     ("Code", None),
     ("Modules", "M_Main (macros), CORE_Engine (calculation), SFT_Formulas (public SFT_* functions), "
-     "CORE_Config (layout constants and the regulatory parameter set), CORE_Util (helpers). No external "
-     "references: no Scripting.Dictionary, no WorksheetFunction."),
+     "CORE_Reconcile and M_Reconcile (comparison with the bank sheets), CORE_Config (layout and parameter set), "
+     "CORE_Util (helpers). No external references: no Scripting.Dictionary, no WorksheetFunction."),
 ]
 # Each section: a spacer row, its heading, then its items grouped under the
 # heading (collapsible, with the button on the heading row). Every row is 30
@@ -1112,23 +1127,239 @@ for row in BVC:
 bc.freeze_panes(5, FROZEN_COLS)
 
 # ----------------------------------------------------------------------------
+# BANK SHEETS AND RECONCILIATION
+# ----------------------------------------------------------------------------
+# Figures supplied from outside, compared after each completed run by
+# M_Reconcile and CORE_Reconcile (src/core/CORE_Config.bas, RECONCILIATION):
+# one input sheet per level, with its amount scale and tolerances in three
+# named cells above the table, one output sheet per level and a summary of
+# formulas that follows the filters of the two output sheets.
+F["in_fig"] = fmt(font_size=9, bg_color=INPUT, border=1, border_color=GREY, num_format="#,##0.00")
+F["in_scale"] = fmt(font_size=9, bg_color=INPUT, border=1, border_color=GREY, num_format="#,##0.##########",
+                    align="center")
+F["set_label"] = fmt(font_size=9, font_color="#595959")
+F["rows"] = fmt(font_size=10, italic=True, font_color="#7F6000", num_format='0 "row(s)"', align="right")
+HDR_BANK = 7
+BANK_SETTINGS = [
+    ("Scale", 1, "in_scale", "Amount scale: units of the reporting currency per bank amount (1 = units, 1,000 = "
+     "thousands, 1,000,000 = millions). N, a count, is not scaled.",
+     {"validate": "decimal", "criteria": ">", "value": 0}, ("Invalid scale", "Enter a number above 0.")),
+    ("AbsTol", 1, "in_fig", "Absolute tolerance, in units of the reporting currency.",
+     {"validate": "decimal", "criteria": ">=", "value": 0}, ("Invalid tolerance", "Enter a number of 0 or more.")),
+    ("RelTol", 0.01, "in_pct", "Relative tolerance, as a share of the bank figure. A figure matches when its "
+     "difference is within the absolute or the relative tolerance.",
+     {"validate": "decimal", "criteria": ">=", "value": 0}, ("Invalid tolerance", "Enter a percentage of 0 or more.")),
+]
+BANK_NS_COLS = [("NettingSetID", 16, "in_txt"), ("Sum E (lent)", 15, "in_fig"), ("Sum C (received)", 15, "in_fig"),
+                ("Net exposure", 13, "in_fig"), ("Gross exposure", 13, "in_fig"), ("N (issues)", 8, "in_gen"),
+                ("0.4 x net", 13, "in_fig"), ("0.6 x gross / sqrt(N)", 13, "in_fig"), ("FX term", 13, "in_fig"),
+                ("E* (EAD)", 15, "in_fig"), ("Comment", 44, "in_txt")]
+BANK_TX_COLS = [("TransactionID", 14, "in_txt"), ("NettingSetID", 16, "in_txt"),
+                ("Lent / posted (E)", 15, "in_fig"), ("Received / held (C)", 15, "in_fig"),
+                ("E x (1 + H)", 15, "in_fig"), ("C x (1 - H - Hfx)", 15, "in_fig"), ("E* (transaction)", 15, "in_fig"),
+                ("Comment", 44, "in_txt")]
+
+
+def reach_help(ws: Any, last_col: int, widths: Sequence[float]) -> int:
+    """The last column of the title bands of a sheet whose columns C onwards have these widths: spare
+    columns of width 12 past them until the bands reach under the Help button (1,448 px from the left
+    edge at 7 px a unit, the narrowest a column comes out)."""
+    units = NAV_COL_WIDTH + GUTTER_WIDTH + sum(widths)
+    while units < 210:
+        last_col += 1
+        units += 12
+        ws.set_column(last_col, last_col, 12)
+    return last_col
+
+
+def bank_sheet(tab: str, title: str, prefix: str, columns: Sequence[tuple[str, float, str]], rows: int,
+               note: str, id_prompt: str) -> None:
+    """An input sheet of external figures: its three settings above a table of rows rows."""
+    ws = SHEETS[tab]
+    ws.set_tab_color(TAB_IN)
+    banner(ws, title, reach_help(ws, 2 + len(columns) - 1, [w for _, w, _ in columns]))
+    ws.write(2, 2, note, F["note"])
+    ws.set_row(2, 30)
+    for k, (key, value, style, prompt, rule, error) in enumerate(BANK_SETTINGS):
+        ws.write(3 + k, 2, value, F[style])
+        ws.write(3 + k, 3, prompt, F["set_label"])
+        name(f"{prefix}_{key}", tab, 3 + k, 2)
+        validate(ws, xl_rowcol_to_cell(3 + k, 2), {"Scale": "Amount scale", "AbsTol": "Absolute tolerance",
+                                                    "RelTol": "Relative tolerance"}[key], prompt, rule, error)
+    ws.set_row(HDR_BANK, 44.1)
+    for c, (h, w, style) in enumerate(columns):
+        ws.set_column(2 + c, 2 + c, w)
+        ws.write(HDR_BANK, 2 + c, h, F["hdr_in" if style == "in_txt" else "hdr_in_c"])
+    name(f"{tab}_Header", tab, HDR_BANK, 2)
+    for i in range(rows):
+        for c, (_, _, style) in enumerate(columns):
+            ws.write_blank(HDR_BANK + 1 + i, 2 + c, None, F[style])
+    first = HDR_BANK + 2
+    last = HDR_BANK + 1 + rows
+    validate(ws, f"C{first}:C{last}", columns[0][0], id_prompt)
+    figures = f"{xl_col_to_name(2 + (2 if prefix == 'BankTX' else 1))}{first}:{xl_col_to_name(2 + len(columns) - 2)}{last}"
+    validate(ws, figures, "Bank figure", "A number, in units of the reporting currency times the amount scale. "
+             "Leave it blank when the bank does not supply it: a blank is not compared, never read as zero.")
+    ws.autofilter(HDR_BANK, 2, HDR_BANK + rows, 2 + len(columns) - 1)
+    ws.freeze_panes(HDR_BANK + 1, max(3, FROZEN_COLS))
+
+
+bank_sheet("BankNettingSets", "Bank netting-set figures", "BankNS", BANK_NS_COLS, 200,
+           "The bank's own figures per netting set, compared with Results after each Run SFT on Reconciliation. "
+           "A comparison is a reference, not a validation: agreement does not show that either side is right.",
+           "NettingSetID of the netting set, as on NettingSets. Each ID once: an ID on two rows is not compared.")
+bank_sheet("BankTransactions", "Bank transaction figures", "BankTX", BANK_TX_COLS, 5000,
+           "The bank's own figures per transaction, compared with LegCalc and Positions after each Run SFT on "
+           "TransactionReconciliation. E x (1 + H), C x (1 - H - Hfx) and E* exist per transaction only without "
+           "netting.",
+           "TransactionID, as on Transactions. Each ID once: an ID on two rows is not compared.")
+validate(SHEETS["BankTransactions"], f"D{HDR_BANK + 2}:D{HDR_BANK + 5001}", "Netting set",
+         "Optional. When given, it must be the netting set of the transaction's legs; otherwise the row is "
+         "INVALID INPUT.")
+
+HDR_RC = 5
+RC_LIMIT = 50000  # rows the filter and the shading cover
+RC_TAIL = [("Bank row", 8), ("Calculator status", 30), ("Figure", 20), ("Bank figure (units)", 16),
+           ("Calculator figure", 16), ("Absolute difference", 15), ("Relative difference", 11), ("Result", 22),
+           ("Note", 90)]
+RC_NS_COLS = [("NettingSetID", 16)] + RC_TAIL[:1] + [("MNA", 6)] + RC_TAIL[1:]
+RC_TX_COLS = [("TransactionID", 14)] + RC_TAIL[:1] + [("NettingSetID", 16)] + RC_TAIL[1:]
+RESULT_CLASSES = ["MATCH", "DIFFERENCE", "NOT APPLICABLE", "MISSING IN CALCULATOR", "NOT IN BANK FILE",
+                  "DUPLICATE", "WITHHELD", "EXCLUDED", "INVALID INPUT"]
+
+
+def recon_sheet(tab: str, title: str, columns: Sequence[tuple[str, float]], bank_tab: str, note: str) -> None:
+    """An output sheet of the comparison: its summary line, its row count, a filter and shading by class."""
+    ws = output_sheet(title, tab, HDR_RC, columns, note, f"{tab}_Header")
+    ws.write(3, 2, f"No reconciliation yet: enter figures on {bank_tab} and press Run SFT.", F["runinfo"])
+    name(f"{tab}_RunInfo", tab, 3, 2)
+    ws.write(3, 2 + len(columns) - 1, 0, F["rows"])
+    name(f"{tab}_Rows", tab, 3, 2 + len(columns) - 1)
+    ws.write(4, 2, "MATCH: within the absolute or the relative tolerance. DIFFERENCE: outside both. A blank bank "
+             "figure is not compared. The other classes say why an item is not compared: see Note.", F["runinfo"])
+    area = f"C{HDR_RC + 2}:{xl_col_to_name(2 + len(columns) - 1)}{HDR_RC + 1 + RC_LIMIT}"
+    result = f"$L{HDR_RC + 2}"
+    for criteria, style in ((f'={result}="MATCH"', "cf_pass"), (f'={result}="DIFFERENCE"', "cf_fail"),
+                            (f'=AND({result}<>"",{result}<>"MATCH",{result}<>"DIFFERENCE")', "cf_warn")):
+        ws.conditional_format(area, {"type": "formula", "criteria": criteria, "format": F[style]})
+    ws.autofilter(HDR_RC, 2, HDR_RC + RC_LIMIT, 2 + len(columns) - 1)
+
+
+assert [h for h, _ in RC_NS_COLS][9] == "Result"  # column L, which the shading tests
+recon_sheet("Reconciliation", "Reconciliation", RC_NS_COLS, "BankNettingSets",
+            "The bank netting sets against Results: one row per figure compared, and one per netting set not "
+            "compared, with the reason. Written by Run SFT; every operation empties it first.")
+recon_sheet("TransactionReconciliation", "Transaction reconciliation", RC_TX_COLS, "BankTransactions",
+            "The bank transactions against the calculator: E and C from the OK legs on LegCalc, the other figures "
+            "from Positions. Written by Run SFT; every operation empties it first.")
+
+# The summary: formulas only, over the rows each reconciliation sheet shows.
+# Every range is sized by the sheet's row count (its _Rows name), and
+# SUBTOTAL(103, ...) of each cell is 1 only for a row that a filter leaves
+# visible.
+rsum = SHEETS["ReconSummary"]
+rsum.set_tab_color(TAB_OUT)
+RSUM_WIDTHS = [30, 12, 18, 18, 22, 18, 14]
+for c, w in enumerate(RSUM_WIDTHS):
+    rsum.set_column(2 + c, 2 + c, w)
+banner(rsum, "Reconciliation summary", reach_help(rsum, 8, RSUM_WIDTHS))
+rsum.write(2, 2, "Counts and differences of the rows each reconciliation sheet shows: a filter on Reconciliation or "
+           "TransactionReconciliation changes them. Formulas only.", F["note"])
+rsum.set_row(2, 30)
+F["sum_num"] = fmt(font_size=10, num_format="#,##0", align="center")
+F["sum_amt"] = fmt(font_size=10, num_format="#,##0.00", align="center")
+F["sum_pct"] = fmt(font_size=10, num_format="0.00%", align="center")
+F["sum_txt"] = fmt(font_size=10)
+F["sum_tot"] = fmt(font_size=10, bold=True, top=1, top_color=GREY)
+F["sum_tot_n"] = fmt(font_size=10, bold=True, num_format="#,##0", align="center", top=1, top_color=GREY)
+
+
+def recon_summary(top: int, tab: str, label: str, measures: Sequence[str]) -> int:
+    """One block of the summary for one reconciliation sheet, from row top; returns the next free row."""
+    first = HDR_RC + 1  # 0-based first data row
+
+    def col(header_index: int) -> str:
+        return f"'{tab}'!${xl_col_to_name(2 + header_index)}${first + 1}"
+
+    n = f"MAX(1,{tab}_Rows)"
+    ident, measure, diff, rel, result = col(0), col(4), col(7), col(8), col(9)
+    vis = f"SUBTOTAL(103,OFFSET({ident},ROW(OFFSET({ident},0,0,{n}))-ROW({ident}),0))"
+
+    def rng(cell: str) -> str:
+        return f"OFFSET({cell},0,0,{n})"
+
+    rsum.write(top, 2, label, F["section"])
+    for c in range(3, 9):
+        rsum.write_blank(top, c, None, F["section"])
+    rsum.write_formula(top + 1, 2, f"={tab}_RunInfo", F["runinfo"], "")
+    head = top + 3
+    for c, h in enumerate(["Result", "Rows shown", "Sum of absolute differences", "Largest absolute difference"]):
+        rsum.write(head, 2 + c, h, F["hdr_out_l"] if c == 0 else F["hdr_out"])
+    rsum.set_row(head, 30)
+    for k, cls in enumerate(RESULT_CLASSES):
+        r = head + 1 + k
+        rsum.write(r, 2, cls, F["sum_txt"])
+        rsum.write_formula(r, 3, f'=SUMPRODUCT({vis},--({rng(result)}="{cls}"))', F["sum_num"], 0)
+        if cls in ("MATCH", "DIFFERENCE"):
+            rsum.write_formula(r, 4, f'=SUMPRODUCT({vis},--({rng(result)}="{cls}"),{rng(diff)})', F["sum_amt"], 0)
+            rsum.write_formula(r, 5, f'=SUMPRODUCT(MAX({vis}*({rng(result)}="{cls}")*{rng(diff)}))',
+                               F["sum_amt"], 0)
+    total = head + 1 + len(RESULT_CLASSES)
+    rsum.write(total, 2, "All rows shown", F["sum_tot"])
+    rsum.write_formula(total, 3, f"=SUM({xl_rowcol_to_cell(head + 1, 3)}:{xl_rowcol_to_cell(total - 1, 3)})",
+                       F["sum_tot_n"], 0)
+    for c in (4, 5):
+        rsum.write_blank(total, c, None, F["sum_tot"])
+    # The five largest differences, ties in the order of the sheet.
+    top5 = total + 2
+    for c, h in enumerate(["Largest differences", "Sheet row", "ID", "Figure", "Absolute difference",
+                           "Relative difference"]):
+        rsum.write(top5, 2 + c, h, F["hdr_out_l"] if c == 0 else F["hdr_out"])
+    rsum.set_row(top5, 30)
+    key = f'{vis}*({rng(result)}="DIFFERENCE")*{rng(diff)}'
+    for k in range(1, 6):
+        r = top5 + k
+        value = xl_rowcol_to_cell(r, 6)
+        above = f"{xl_rowcol_to_cell(top5 + 1, 6, row_abs=True, col_abs=True)}:{value}"
+        rsum.write(r, 2, k, F["sum_num"])
+        rsum.write_formula(r, 6, f"=IFERROR(SUMPRODUCT(LARGE({key},{k})),0)", F["sum_amt"], 0)
+        position = f"SMALL(IF({key}={value},ROW({rng(ident)})-ROW({ident})+1),COUNTIF({above},{value}))"
+        rsum.write_array_formula(r, 3, r, 3, f'{{=IF({value}>0,{position}+{first},"")}}', F["sum_num"], "")
+        where = xl_rowcol_to_cell(r, 3)
+        for c, source in ((4, ident), (5, measure), (7, rel)):
+            rsum.write_formula(r, c, f'=IF(ISNUMBER({where}),INDEX({rng(source)},{where}-{first}),"")',
+                               F["sum_pct"] if c == 7 else F["sum_txt"], "")
+    # Each figure: how many rows of each class.
+    by = top5 + 7
+    for c, h in enumerate(["Figure", "MATCH", "DIFFERENCE", "NOT APPLICABLE", "INVALID INPUT"]):
+        rsum.write(by, 2 + c, h, F["hdr_out_l"] if c == 0 else F["hdr_out"])
+    rsum.set_row(by, 30)
+    for k, m in enumerate(measures):
+        r = by + 1 + k
+        rsum.write(r, 2, m, F["sum_txt"])
+        for c, cls in enumerate(["MATCH", "DIFFERENCE", "NOT APPLICABLE", "INVALID INPUT"]):
+            rsum.write_formula(r, 3 + c, f'=SUMPRODUCT({vis},--({rng(result)}="{cls}"),--({rng(measure)}="{m}"))',
+                               F["sum_num"], 0)
+    return by + 1 + len(measures) + 1
+
+
+NS_FIGURES = [h for h, _, _ in BANK_NS_COLS[1:-1]]
+TX_FIGURES = [h for h, _, _ in BANK_TX_COLS[2:-1]]
+after = recon_summary(3, "Reconciliation", "Netting sets (Reconciliation)", NS_FIGURES)
+recon_summary(after + 1, "TransactionReconciliation", "Transactions (TransactionReconciliation)", TX_FIGURES)
+rsum.freeze_panes(3, FROZEN_COLS)
+rsum.fit_to_pages(1, 1)
+rsum.set_landscape()
+
+# ----------------------------------------------------------------------------
 # PLACEHOLDERS
 # ----------------------------------------------------------------------------
-# Sheets of the v1.0.0 plan (#365-#367) that hold only their title and a note
-# for now, so that the tab order is final. No macro reads or writes them.
+# Sheets of the v1.0.0 plan (#367) that hold only their title and a note for
+# now, so that the tab order is final. No macro reads or writes them.
 PLACEHOLDERS = [
     ("Home", "Home", TAB_DOC, "#367", "Start page: what the workbook calculates, the steps of a run and a link to "
      "every sheet."),
     ("Dashboard", "Dashboard", TAB_OUT, "#367", "One-page summary of the last run."),
-    ("BankNettingSets", "Bank netting-set results", TAB_IN, "#365", "The bank's own figures per netting set, "
-     "to compare with Results."),
-    ("Reconciliation", "Reconciliation", TAB_OUT, "#365", "Netting sets of the bank file against Results, with "
-     "the difference and its class."),
-    ("BankTransactions", "Bank transaction results", TAB_IN, "#365", "The bank's own figures per transaction."),
-    ("TransactionReconciliation", "Transaction reconciliation", TAB_OUT, "#365", "Transactions of the bank "
-     "file against LegCalc."),
-    ("ReconSummary", "Reconciliation summary", TAB_OUT, "#365", "Counts and totals by result class, following "
-     "the filters of the reconciliation sheets."),
 ]
 for tab, title, colour, issue, purpose in PLACEHOLDERS:
     ph_ws = SHEETS[tab]
@@ -1161,10 +1392,13 @@ for sheet in wb.worksheets():
 # unlocked (fmt). The input sheets can still be filtered, sorted and extended
 # by inserted rows. M_Main.ProtectSheets applies the same options again, for
 # the user interface only, so that the macros can write the outputs.
-INPUT_SHEETS = {"Params", "NettingSets", "Transactions"}
+INPUT_SHEETS = {"Params", "NettingSets", "Transactions", "BankNettingSets", "BankTransactions"}
+FILTER_SHEETS = {"Reconciliation", "TransactionReconciliation"}
 for sheet in wb.worksheets():
     if sheet.get_name() in INPUT_SHEETS:
         sheet.protect("", {"autofilter": True, "sort": True, "insert_rows": True})
+    elif sheet.get_name() in FILTER_SHEETS:
+        sheet.protect("", {"autofilter": True})
     else:
         sheet.protect()
 
