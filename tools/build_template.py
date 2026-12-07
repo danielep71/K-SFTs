@@ -1286,7 +1286,8 @@ def recon_summary(top: int, tab: str, label: str, measures: Sequence[str]) -> in
 
     n = f"MAX(1,{tab}_Rows)"
     ident, measure, diff, rel, result = col(0), col(4), col(7), col(8), col(9)
-    vis = f"SUBTOTAL(103,OFFSET({ident},ROW(OFFSET({ident},0,0,{n}))-ROW({ident}),0))"
+    # The Result cell is filled on every row (an INVALID INPUT row may have no ID), so it marks the rows shown.
+    vis = f"SUBTOTAL(103,OFFSET({result},ROW(OFFSET({result},0,0,{n}))-ROW({result}),0))"
 
     def rng(cell: str) -> str:
         return f"OFFSET({cell},0,0,{n})"
