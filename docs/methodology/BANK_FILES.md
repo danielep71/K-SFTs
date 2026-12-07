@@ -94,6 +94,8 @@ Nothing is loaded, and the sheet is left as it was, when:
 
 - the file cannot be read, does not exist, is larger than 50 MB, or has another
   extension;
+- the file is a workbook, and a workbook of the same name is open in Excel
+  (it would be closed by the load);
 - the file is empty, or holds a header and no row;
 - a header names no column of the sheet, or two headers name the same column;
 - the header has no ID column (NettingSetID, TransactionID);

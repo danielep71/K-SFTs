@@ -706,7 +706,9 @@ Private Function ReadWorkbookCells( _
 '   "" when the workbook was read; otherwise the reason.
 '
 ' BEHAVIOR
-'   Opens it with AutomationSecurity set to force-disable, without
+'   Refuses a workbook of that name that is already open, which Excel
+'   would hand back instead of opening it, and which must not be closed.
+'   Otherwise opens it with AutomationSecurity set to force-disable, without
 '   updating links, read-only and without adding it to the recent files;
 '   reads the first worksheet's used range; closes it without saving; puts
 '   the security setting back.
@@ -736,16 +738,27 @@ Private Function ReadWorkbookCells( _
     Dim Used                    As Range        'Used range of its first sheet
     Dim Values                  As Variant      'Its values
     Dim RowIndex                As Long         'Row numbered
+    Dim OpenBook                As Workbook     'A workbook open in Excel
+    Dim BookName                As String       'The file's name
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
     'Turn an error into the reason; keep the security setting to restore it
         On Error GoTo ErrorHandler
-        If VBA.Len(VBA.Dir$(FilePath)) = 0 Then
+        BookName = VBA.Dir$(FilePath)
+        If VBA.Len(BookName) = 0 Then
             ReadWorkbookCells = "the file does not exist"
             Exit Function
         End If
+    'Refuse a workbook that is open, so that the user's copy is never closed
+        For Each OpenBook In Application.Workbooks
+            If VBA.StrComp(OpenBook.Name, BookName, vbTextCompare) = 0 Then
+                ReadWorkbookCells = "a workbook named " & BookName & " is open in Excel: close it, then load " & _
+                    "the file again"
+                Exit Function
+            End If
+        Next OpenBook
         SavedSecurity = Application.AutomationSecurity
 
 '------------------------------------------------------------------------------
