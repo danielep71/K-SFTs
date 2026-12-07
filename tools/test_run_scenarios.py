@@ -366,11 +366,12 @@ class EvaluateScenarioTests(unittest.TestCase):
     def test_a_long_bank_sheet_is_checked_by_its_count_and_the_rows_named(self) -> None:
         want = {"netting": {"count": 3, "3": {"NettingSetID": "00123"}}}
         done = run()
-        done.bank = {"netting": [{"NettingSetID": "A"}, {"NettingSetID": "B"}, {"NettingSetID": "00123"}]}
+        rows: list[dict[str, Any]] = [{"NettingSetID": "A"}, {"NettingSetID": "B"}, {"NettingSetID": "00123"}]
+        done.bank = {"netting": rows}
         self.assertTrue(rs.evaluate_scenario(scenario(bank=want), done).passed)
-        done.bank["netting"][2]["NettingSetID"] = 123.0
+        rows[2]["NettingSetID"] = 123.0
         self.assertFalse(rs.evaluate_scenario(scenario(bank=want), done).passed)
-        done.bank["netting"] = done.bank["netting"][:2]
+        done.bank["netting"] = rows[:2]
         self.assertFalse(rs.evaluate_scenario(scenario(bank=want), done).passed)
 
     def test_transaction_rows_are_counted_per_netting_set(self) -> None:
