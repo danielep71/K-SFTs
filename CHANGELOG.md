@@ -124,6 +124,23 @@ to v1.0.0.
   the tolerances, the scale, the margin legs and the summary in LibreOffice
   (`run_scenarios.py` gained the `copy_to_bank` and `hide_rows` steps); not
   yet run in Excel. A bank's figure is a reference, not a validation.
+- **Home** and the **Dashboard** (#367), the last two placeholder sheets,
+  formulas only. Home says what the workbook calculates and refuses, gives
+  the steps of a run with a link to each sheet, the version of the template
+  and the state of the last run (NOT RUN, COMPLETED, STOPPED, VALIDATED or
+  CLEARED, read from the summary line of Results), with the netting sets by
+  status and the errors and warnings on Checks. The Dashboard, on one
+  landscape page: netting sets by status; E\* of the VALID netting sets with
+  the withheld ones counted beside it, never in it, and the illustrative RWA
+  and own funds requirement; E\* by regime and by counterparty class; the ten
+  largest VALID netting sets; the checks by severity; MATCH and DIFFERENCE of
+  each reconciliation sheet. Without a completed run no figure shows and the
+  line under the state says why. No macro writes either sheet; new names
+  `Home_State`, `Dashboard_State`, `Dashboard_EStar` and
+  `Dashboard_Withheld`. `run_scenarios.py` reads both sheets after every
+  fixture run and checks each figure against Results, Checks and the
+  reconciliation, and four scenarios cover an INCOMPLETE, two stopped and a
+  reconciled run; not yet run in Excel.
 
 ### Changed
 

@@ -210,7 +210,9 @@ and makes the run WHAT-IF.
 A layout change (moved column, broken workbook name, missing sheet), an
 unusable parameter or Params table, or no usable netting set stops the run; the
 problem is listed on Checks. A netting set that is not VALID has no figures on
-Results and no rows on Positions.
+Results and no rows on Positions. Home and the Dashboard count the INVALID and
+INCOMPLETE netting sets as withheld beside each total, never in it, and show
+no figure when the last run did not complete (#367).
 
 <a id="regulatory-parameter-set"></a>
 

@@ -173,7 +173,13 @@ ID and optionally the figure and the note), the count of each class
 above each reconciliation table (`recon_info`) and the ReconSummary figures
 (`summary`: the counts, the sum and the largest of the differences, the
 largest rows). A reconciliation table is read to its first row that is blank
-in every column, since a row without an ID is a row.
+in every column, since a row without an ID is a row. `dashboard` (`true`, or
+the run state such as `STOPPED`) checks Home and the Dashboard (#367): after a
+completed run every figure must follow from Results, Checks and the
+reconciliation rows (the statuses, E\* of the VALID netting sets with the
+withheld ones counted apart, E\* by regime and by counterparty class, the ten
+largest, the checks by severity, MATCH and DIFFERENCE); after any other run
+none may show.
 A file that is malformed, a repeated id, an unknown step or a base fixture
 that does not exist fails the run before any case runs.
 
@@ -204,8 +210,10 @@ term and E*, and each transaction's E* follows from its own terms; for both,
 RWA is E* times the risk weight and the own funds requirement is RWA times the
 capital ratio; the total row is the sum of the VALID netting sets and counts
 them; the headers of the risk weight, RWA and own funds columns say
-"(illustrative)" and E* does not; and a netting set that is not VALID shows no
-figure at all on Results, which would read as 0, and no row on Positions.
+"(illustrative)" and E* does not; a netting set that is not VALID shows no
+figure at all on Results, which would read as 0, and no row on Positions; and
+Home and the Dashboard agree with Results, Checks and the reconciliation, as
+the `dashboard` expectation checks.
 
 The report (`test-results/scenario-run.json`) lists each case, scenario and
 reconciliation with its failures, in a fixed order; exit code 0: all passed; 1: one failed or

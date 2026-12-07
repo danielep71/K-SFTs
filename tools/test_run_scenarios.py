@@ -489,6 +489,63 @@ class ReconcileTests(unittest.TestCase):
         self.assertTrue(any("illustrative" in f for f in rs.reconcile(run_, RATIO)))
 
 
+def dashboard_shown(run: rs.ScenarioRun, state: object = True) -> dict[str, Any]:
+    """Home and the Dashboard as they must read after this run: the figures of a completed run, or
+    the state of another with no figure."""
+    if state is not True:
+        return {"state": state, "home_state": state, "figures": {"E* (EAD)": ""}}
+    want = rs.dashboard_expected(run)
+    return {**want, "home_state": "COMPLETED", "home_sets": f"VALID {want['VALID']}, INCOMPLETE 0",
+            "top": [[ident, value or 0.0] for ident, value in want["top"]],
+            "recon": {label: [*values, 0] for label, values in want["recon"].items()}, "figures": {}}
+
+
+class DashboardTests(unittest.TestCase):
+    def run_(self) -> rs.ScenarioRun:
+        results: dict[str, dict[str, Any]] = {"NS-1": {"NettingSetID": "NS-1", "Status": "VALID", "Regime": "CRR", "Exposure class": "INST",
+                            "E* (EAD)": 30.0},
+                   "NS-2": {"NettingSetID": "NS-2", "Status": "VALID", "Regime": "CRR", "Exposure class": "CORP",
+                            "E* (EAD)": 70.0},
+                   "NS-3": {"NettingSetID": "NS-3", "Status": "INCOMPLETE: 1 of 1 transaction(s) rejected",
+                            "Regime": "CRR", "Exposure class": "INST", "E* (EAD)": ""},
+                   "TOTAL CRR": {"NettingSetID": "TOTAL CRR", "Status": "2 of 3 netting set(s) VALID; 1 withheld",
+                                 "Regime": "CRR", "E* (EAD)": 100.0}}
+        return rs.ScenarioRun("OK | x", [{"Severity": "ERROR"}, {"Severity": "INFO"}], results, [], [], [])
+
+    def test_a_dashboard_that_follows_results_agrees(self) -> None:
+        run_ = self.run_()
+        run_.dashboard = dashboard_shown(run_)
+        self.assertEqual(rs.dashboard_findings(run_), [])
+        want = rs.dashboard_expected(run_)
+        self.assertEqual((want["VALID"], want["withheld"], want["E*"]), (2, 1, 100.0))
+        self.assertEqual([ident for ident, _ in want["top"]], ["NS-2", "NS-1"])
+        self.assertEqual(want["class"]["INST"], [1, 30.0, 1])
+
+    def test_a_withheld_netting_set_added_to_the_total_is_found(self) -> None:
+        run_ = self.run_()
+        run_.dashboard = dashboard_shown(run_)
+        run_.dashboard["E*"] = 130.0
+        self.assertTrue(any("E* 130.0" in f for f in rs.dashboard_findings(run_)))
+
+    def test_the_largest_netting_sets_in_another_order_are_found(self) -> None:
+        run_ = self.run_()
+        run_.dashboard = dashboard_shown(run_)
+        run_.dashboard["top"] = list(reversed(run_.dashboard["top"]))
+        self.assertTrue(any("ten largest" in f for f in rs.dashboard_findings(run_)))
+
+    def test_a_figure_after_a_stopped_run_is_found(self) -> None:
+        run_ = rs.ScenarioRun("STOPPED | x", [], {}, [], [], [])
+        run_.dashboard = dashboard_shown(run_, "STOPPED")
+        self.assertEqual(rs.dashboard_findings(run_), [])
+        run_.dashboard["figures"]["E* (EAD)"] = 0.0
+        self.assertTrue(any("did not complete" in f for f in rs.dashboard_findings(run_)))
+        run_.dashboard = dashboard_shown(run_, "COMPLETED")
+        self.assertTrue(any("Home says" in f for f in rs.dashboard_findings(run_)))
+
+    def test_an_unread_dashboard_is_a_finding(self) -> None:
+        self.assertEqual(rs.dashboard_findings(self.run_()), ["Home or the Dashboard could not be read"])
+
+
 class FakeEngine:
     """Answers every case with what it expects, so that a change can break exactly one."""
 
@@ -529,7 +586,9 @@ class FakeEngine:
     def run_scenario(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
                      steps: Sequence[Mapping[str, Any]]) -> rs.ScenarioRun:
         if not self.queue:  # the reconciliation of each fixture: nothing written, nothing to disagree
-            return rs.ScenarioRun("OK", [], {}, [], [])
+            run = rs.ScenarioRun("OK", [], {}, [], [])
+            run.dashboard = dashboard_shown(run)
+            return run
         item = self.queue.pop(0)
         if self.raises and item.id == self.fail:
             raise RuntimeError("UNO went away")
@@ -548,6 +607,8 @@ class FakeEngine:
         run = rs.ScenarioRun(expect["line"] + " | x", None if expect.get("checks_unreadable") else checks,
                              results, transactions, [], [])
         FakeEngine.reconcile(expect, run)
+        if expect.get("dashboard"):
+            run.dashboard = dashboard_shown(run, expect["dashboard"])
         return run
 
     @staticmethod
