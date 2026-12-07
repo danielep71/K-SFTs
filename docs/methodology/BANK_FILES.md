@@ -111,6 +111,7 @@ A row of an accepted file is not loaded when:
 - it has no ID;
 - a figure is not a number;
 - a text value starts with `=`.
+- a cell of a workbook holds an error value, such as `#N/A` or `#VALUE!`.
 
 Each rejected row is listed on **Checks** as a WARNING, with the file, its line
 and its column in Reference. A blank row is skipped and not counted. A row
@@ -146,8 +147,8 @@ The `bank-file-*` scenarios of
 the synthetic files of [`tests/bankfiles/`](../../tests/bankfiles/) and check
 the result line of each load, Checks after it, the rows on the bank sheet and
 the reconciliation of the next run: the delimiters, the decimal comma, the
-encodings, the byte order mark, every refusal above, the rejected rows, a
+encodings, the byte order mark, blank lines before the header, every refusal above, the rejected rows, a
 second load replacing the first, and Clear bank figures. They run in
 LibreOffice (`python tools/run_scenarios.py`), which is not Excel; workbook
-files and the file dialog are Excel only, and the Excel run of the release
-covers them.
+files, their error values and the file dialog are Excel only, and the Excel
+run of the release covers them.

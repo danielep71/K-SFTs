@@ -161,7 +161,7 @@ to v1.0.0.
   names `BankNS_LoadInfo` and `BankTX_LoadInfo`; macros
   `LoadBankNettingSets`, `LoadBankTransactions`, `ClearBankNettingSets`,
   `ClearBankTransactions`, and `LoadBankFile_Silent` and `ClearBank_Silent`
-  for automation. 14 `bank-file-` workbook scenarios load the synthetic files
+  for automation. 15 `bank-file-` workbook scenarios load the synthetic files
   of `tests/bankfiles/` (stored byte for byte) in LibreOffice through the new
   `load_bank` and `clear_bank` steps; workbook files, the file dialog and the
   confirmations are Excel only and not yet run in Excel.

@@ -2348,6 +2348,35 @@
    }
   },
   {
+   "id": "bank-file-leading-blank-lines",
+   "description": "A semicolon-delimited file whose header follows a blank line and a line of delimiters only: the delimiter is read on the header, the blank lines are skipped and not counted (#366)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-leading-blank-lines.csv"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "LOADED | 1 read | 1 loaded | 0 rejected"
+     }
+    ],
+    "bank": {
+     "netting": [
+      {
+       "NettingSetID": "CRR-RR-SINGLE",
+       "Sum E (lent)": 100000,
+       "Sum C (received)": 101000.5
+      }
+     ]
+    }
+   }
+  },
+  {
    "id": "bank-file-rejected-rows",
    "description": "A row without an ID, text in a figure and a formula in a text column are rejected with a WARNING each, naming the line; a blank line is skipped; the valid row loads (#366)",
    "base": "illustrative-single-reverse-repo-bund",

@@ -511,8 +511,13 @@ Private Function ChooseDelimiter( _
 '                        CHOOSE THE DELIMITER OF A FILE
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   The delimiter of the header line, outside quotes: ";" if it holds
-'   one, else ",", else vbTab; "," when it holds none.
+'   The delimiter of the header line, the first line that is not blank,
+'   outside quotes: ";" if it holds one, else ",", else vbTab; "," when it
+'   holds none.
+'
+' NOTES
+'   A line of spaces, delimiters and quotes only is blank: it is a blank
+'   record, which CheckBankRecords skips, and its delimiters are forgotten.
 '
 ' UPDATED
 '   2026-12-07
@@ -524,24 +529,31 @@ Private Function ChooseDelimiter( _
     Dim Position                As Long         'Next character
     Dim Character               As String       'Character read
     Dim InQuotes                As Boolean      'True inside a quoted field
-    Dim Found                   As String       'Delimiters seen, in order of preference
+    Dim Found                   As String       'Delimiters seen on the line, in order of preference
+    Dim LineHasText             As Boolean      'True once the line holds other characters
 
 '------------------------------------------------------------------------------
 ' SCAN THE HEADER LINE
 '------------------------------------------------------------------------------
-    'Note the delimiters outside quotes up to the first line break
+    'Note the delimiters outside quotes up to the end of the first line that
+    'is not blank; a blank line is passed over
         For Position = 1 To VBA.Len(Text)
             Character = VBA.Mid$(Text, Position, 1)
             If Character = """" Then
                 InQuotes = Not InQuotes
-            ElseIf Not InQuotes Then
-                If Character = vbCr Or Character = vbLf Then
+            ElseIf InQuotes Then
+                LineHasText = True
+            ElseIf Character = vbCr Or Character = vbLf Then
+                If LineHasText Then
                     Exit For
-                ElseIf Character = ";" Or Character = "," Or Character = vbTab Then
-                    If VBA.InStr(1, Found, Character, vbBinaryCompare) = 0 Then
-                        Found = Found & Character
-                    End If
                 End If
+                Found = vbNullString
+            ElseIf Character = ";" Or Character = "," Or Character = vbTab Then
+                If VBA.InStr(1, Found, Character, vbBinaryCompare) = 0 Then
+                    Found = Found & Character
+                End If
+            ElseIf Character <> " " Then
+                LineHasText = True
             End If
         Next Position
     'Prefer the semicolon, then the comma, then the tab
@@ -804,9 +816,10 @@ Private Function CheckRecord( _
 '   "" when the record loads; otherwise the reason.
 '
 ' BEHAVIOR
-'   A text field is trimmed and may not start with "="; a figure must be
-'   blank or a number (ParseNumber); a field without a header must be
-'   blank; the ID may not be blank.
+'   A workbook's error value is refused in any field; a text field is
+'   trimmed and may not start with "="; a figure must be blank or a number
+'   (ParseNumber); a field without a header must be blank; the ID may not
+'   be blank.
 '
 ' ERROR POLICY
 '   None
@@ -838,6 +851,14 @@ Private Function CheckRecord( _
         For Field = 1 To UBound(Target)
             Value = Records(Record, Field)
             Column = Target(Field)
+            If IsError(Value) Then
+                If Column > 0 Then
+                    BadColumn = Headers(Column)
+                End If
+                CheckRecord = "an error value in column " & Field & " (such as #N/A or #VALUE!) is not " & _
+                    "loaded; correct it in the file."
+                Exit Function
+            End If
             If IsNumeric(Value) And Not VarType(Value) = vbString Then
                 FieldText = VBA.Trim$(VBA.Str$(Value))
             Else
