@@ -521,6 +521,15 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual([ident for ident, _ in want["top"]], ["NS-2", "NS-1"])
         self.assertEqual(want["class"]["INST"], [1, 30.0, 1])
 
+    def test_a_netting_set_named_total_is_a_netting_set_and_the_total_row_is_not(self) -> None:
+        run_ = self.run_()
+        assert run_.results is not None
+        run_.results["TOTAL CLIENT"] = {"NettingSetID": "TOTAL CLIENT", "MNA": "Y", "Status": "VALID", "Regime": "CRR",
+                                        "Exposure class": "INST", "E* (EAD)": 5.0}
+        want = rs.dashboard_expected(run_)
+        self.assertEqual((want["VALID"], want["E*"]), (3, 105.0))
+        self.assertEqual(want["class"]["INST"], [2, 35.0, 1])
+
     def test_a_withheld_netting_set_added_to_the_total_is_found(self) -> None:
         run_ = self.run_()
         run_.dashboard = dashboard_shown(run_)

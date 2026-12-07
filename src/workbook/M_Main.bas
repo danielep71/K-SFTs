@@ -1634,6 +1634,8 @@ Private Function ExecuteOperation(ByVal Operation As Long) As String
 '     - empties the reconciliation sheets
 '     - runs the operation; a run is followed by the reconciliation with
 '       the bank sheets (M_Reconcile)
+'     - when the captured mode was manual, recalculates ReconSummary, the
+'       Dashboard and Home, which Excel would otherwise leave stale
 '     - restores the captured settings and reports the outcome or the
 '       error
 '
@@ -1644,8 +1646,8 @@ Private Function ExecuteOperation(ByVal Operation As Long) As String
 '
 ' DEPENDENCIES
 '   ProtectSheets, CORE_Engine.Calculate, M_Reconcile.ClearReconciliations,
-'   M_Reconcile.ReconcileAfterRun, ClearAllOutputs, RestoreSettings,
-'   ReportOutcome, ReportFailure
+'   M_Reconcile.ReconcileAfterRun, ClearAllOutputs, RefreshSummaries,
+'   RestoreSettings, ReportOutcome, ReportFailure
 '
 ' NOTES
 '   The error handler resumes at CleanUp, so the restoration and the report
@@ -1751,8 +1753,13 @@ Private Function ExecuteOperation(ByVal Operation As Long) As String
 CleanUp:
     'Restore normal error handling
         On Error GoTo 0
-    'Restore Excel when its settings were captured
+    'Restore Excel when its settings were captured; in manual calculation mode
+    'the formula-only summaries are brought up to date first, or they would
+    'go on showing the outputs this operation replaced
         If StateCaptured Then
+            If SavedCalculation = xlCalculationManual Then
+                RefreshSummaries
+            End If
             CleanupDetails = RestoreSettings(SavedCalculation, SavedEvents, SavedScreen)
         End If
     'Allow the next operation
@@ -1836,6 +1843,47 @@ End Sub
 '
 '------------------------------------------------------------------------------
 '
+
+Private Sub RefreshSummaries()
+'
+'------------------------------------------------------------------------------
+'                    RECALCULATE THE FORMULA-ONLY SUMMARIES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Recalculate ReconSummary, the Dashboard and Home, in that order.
+'
+' WHY THIS EXISTS
+'   In manual calculation mode Excel does not recalculate them when an
+'   operation rewrites the outputs they read, and restoring the mode does
+'   not either; they would show the state and figures of the run before.
+'
+' ERROR POLICY
+'   Best effort: a missing sheet or a failed recalculation is skipped, so
+'   that it never hides the outcome of the operation.
+'
+' UPDATED
+'   2026-12-07
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim SheetName               As Variant      'Each summary sheet
+
+'------------------------------------------------------------------------------
+' RECALCULATE
+'------------------------------------------------------------------------------
+    'Skip what cannot be recalculated
+        On Error Resume Next
+    'Each sheet after the sheets it reads
+        For Each SheetName In VBA.Split(SH_SUMMARIES, ",")
+            ThisWorkbook.Worksheets(VBA.CStr(SheetName)).Calculate
+        Next SheetName
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Sub
 
 Private Function RestoreSettings( _
     ByVal SavedCalculation As XlCalculation, _

@@ -594,9 +594,15 @@ def reconcile(run: ScenarioRun, capital_ratio: float) -> list[str]:
     return found
 
 
+def is_total_row(key: object, row: Mapping[str, Any]) -> bool:
+    """A total row of Results, as CORE_Reconcile.IsTotalRow tells it: an ID starting "TOTAL " and no MNA
+    flag, so that a netting set whose ID happens to start with TOTAL is still a netting set."""
+    return str(key).startswith("TOTAL ") and row.get("MNA") in ("", None)
+
+
 def dashboard_expected(run: ScenarioRun) -> dict[str, Any]:
     """What Home and the Dashboard must show, worked out from Results, Checks and the reconciliation rows."""
-    sets = [row for key, row in (run.results or {}).items() if not str(key).startswith("TOTAL")]
+    sets = [row for key, row in (run.results or {}).items() if not is_total_row(key, row)]
     valid = [row for row in sets if row.get("Status") == "VALID"]
 
     def status(prefix: str) -> int:

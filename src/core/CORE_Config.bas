@@ -75,6 +75,7 @@ Option Private Module
     Public Const SH_RECON       As String = "Reconciliation"            'Bank netting sets against Results
     Public Const SH_BANKTX      As String = "BankTransactions"          'Bank figures per transaction
     Public Const SH_TXRECON     As String = "TransactionReconciliation" 'Bank transactions against the calculator
+    Public Const SH_SUMMARIES   As String = "ReconSummary,Dashboard,Home"   'Formula-only summaries, in order
 
 '------------------------------------------------------------------------------
 ' COMMON LAYOUT

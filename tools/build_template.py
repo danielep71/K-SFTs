@@ -1384,6 +1384,9 @@ def rs_range(header: str) -> str:
 
 RS_STATUS, RS_ESTAR = rs_range("Status"), rs_range("E* (EAD)")
 RS_REGIME, RS_CLASS, RS_ID = rs_range("Regime"), rs_range("Exposure class"), rs_range("NettingSetID")
+# 1 for a netting-set row, 0 for a total row: an ID starting "TOTAL " and no MNA flag, as
+# CORE_Reconcile.IsTotalRow tells them, so that a netting set named "TOTAL ..." still counts.
+NOT_TOTAL = f'(1-(LEFT({RS_ID},6)="TOTAL ")*({rs_range("MNA")}=""))'
 STATUS_TESTS = {  # what a status row counts, as a condition on the Status column
     "VALID": f'{RS_STATUS}="VALID"',
     "INCOMPLETE": f'LEFT({RS_STATUS},10)="INCOMPLETE"',
@@ -1444,7 +1447,7 @@ status_rows = [("VALID", STATUS_TESTS["VALID"]),
                ("INCOMPLETE (withheld)", STATUS_TESTS["INCOMPLETE"]),
                ("INVALID (withheld)", STATUS_TESTS["INVALID"]),
                ("  of which refused: regime BCBS or class QCCP",
-                f'({RS_STATUS}<>"VALID")*(({RS_REGIME}="BCBS")+({RS_CLASS}="QCCP")>0)*(LEFT({RS_ID},6)<>"TOTAL ")'),
+                f'({RS_STATUS}<>"VALID")*(({RS_REGIME}="BCBS")+({RS_CLASS}="QCCP")>0)*{NOT_TOTAL}'),
                ("NO TRANSACTIONS", STATUS_TESTS["NO TRANSACTIONS"])]
 for k, (label, test) in enumerate(status_rows):
     dash.write(8 + k, 2, label, F["sum_txt"])
@@ -1474,7 +1477,7 @@ for block_first, block_label, block_column, block_keys in SPLITS:
     headers(dash, 16, block_first, [block_label, "VALID netting sets", "E* (EAD)", "Withheld"])
     for k, key in enumerate(block_keys):
         code = key.split(" ")[0]
-        match = f'({block_column}="{code}")*(LEFT({RS_ID},6)<>"TOTAL ")'
+        match = f'({block_column}="{code}")*{NOT_TOTAL}'
         dash.write(17 + k, block_first, key, F["sum_txt"])
         dash.write_formula(17 + k, block_first + 1, shown(STATE, f'SUMPRODUCT({match}*({STATUS_TESTS["VALID"]}))'),
                            F["dash_amt"], "")

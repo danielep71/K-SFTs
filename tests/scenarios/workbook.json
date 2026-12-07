@@ -2233,6 +2233,41 @@
     },
     "dashboard": true
    }
+  },
+  {
+   "id": "dashboard-netting-set-named-total",
+   "description": "A netting set whose ID starts with TOTAL is a netting set, not a total row: it is counted by status, regime and class on the Dashboard (#367)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "TOTAL CLIENT"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "E",
+     "row": 1,
+     "value": "TOTAL CLIENT"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "E",
+     "row": 2,
+     "value": "TOTAL CLIENT"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "TOTAL CLIENT": "VALID"
+    },
+    "dashboard": true
+   }
   }
  ]
 }
