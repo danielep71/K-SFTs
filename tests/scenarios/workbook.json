@@ -1426,6 +1426,15 @@
       "INVALID INPUT": 2,
       "MATCH": 1
      }
+    },
+    "summary": {
+     "netting": {
+      "counts": {
+       "INVALID INPUT": 2,
+       "MATCH": 1,
+       "MISSING IN CALCULATOR": 1
+      }
+     }
     }
    }
   },
