@@ -357,7 +357,7 @@ Public Function TransactionFigures( _
     Dim TxCount                 As Long         'Transactions found
     Dim LegRow                  As Long         'LegCalc row
     Dim RowIndex                As Long         'Table, Results or Positions row
-    Dim TxId                    As String       'TransactionID, as written
+    Dim TxID                    As String       'TransactionID, as written
     Dim SetRow                  As Long         'Results row of the netting set
     Dim Status                  As String       'Status of the transaction
     Dim PosRow                  As Long         'Positions row of the transaction
@@ -399,14 +399,14 @@ Public Function TransactionFigures( _
         Set TxIndex = New Collection
     'Add each leg to its transaction, opening the transaction at its first leg
         For LegRow = 1 To RowCount(Legs)
-            TxId = SafeStr(Legs(LegRow, LC_COL_TX))
-            If VBA.Len(TxId) > 0 Then
-                RowIndex = KeyIndex(TxIndex, TxId)
+            TxID = SafeStr(Legs(LegRow, LC_COL_TX))
+            If VBA.Len(TxID) > 0 Then
+                RowIndex = KeyIndex(TxIndex, TxID)
                 If RowIndex = 0 Then
                     TxCount = TxCount + 1
                     RowIndex = TxCount
-                    KeyAdd TxIndex, TxId, RowIndex
-                    Table(RowIndex, CT_ID) = TxId
+                    KeyAdd TxIndex, TxID, RowIndex
+                    Table(RowIndex, CT_ID) = TxID
                     AllExcluded(RowIndex) = True
                 End If
                 If VBA.Len(SafeStr(Table(RowIndex, CT_CONTEXT))) = 0 Then

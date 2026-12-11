@@ -126,7 +126,7 @@ Public Sub RibbonAction( _
 ' RUN THE MACRO
 '------------------------------------------------------------------------------
     'Find the macro mapped to the control
-        Macro = RibbonMacro(Control.Id)
+        Macro = RibbonMacro(Control.ID)
     'Call it by name
         Select Case Macro
             Case "RunSFT"
@@ -148,7 +148,7 @@ Public Sub RibbonAction( _
             Case "ShowSheetHelp"
                 M_Main.ShowSheetHelp
             Case Else
-                VBA.MsgBox "The Ribbon control " & Control.Id & " runs no command.", vbExclamation, MSG_TITLE
+                VBA.MsgBox "The Ribbon control " & Control.ID & " runs no command.", vbExclamation, MSG_TITLE
         End Select
 
 '------------------------------------------------------------------------------
@@ -226,7 +226,7 @@ Public Sub RibbonGoTo( _
 ' FIND THE SHEET
 '------------------------------------------------------------------------------
     'The code name of the entry
-        Target = RibbonSheet(Control.Id)
+        Target = RibbonSheet(Control.ID)
     'The worksheet of this workbook that has it
         If VBA.LenB(Target) > 0 Then
             For Each Sheet In ThisWorkbook.Worksheets
@@ -242,7 +242,7 @@ Public Sub RibbonGoTo( _
 '------------------------------------------------------------------------------
     'Report an entry that has no sheet; otherwise go to the sheet
         If Found Is Nothing Then
-            VBA.MsgBox "This workbook has no sheet for the Ribbon entry " & Control.Id & ".", _
+            VBA.MsgBox "This workbook has no sheet for the Ribbon entry " & Control.ID & ".", _
                 vbExclamation, MSG_TITLE
         Else
             Found.Activate
