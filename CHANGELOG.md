@@ -529,6 +529,17 @@ to v1.0.0.
 
 ### Fixed
 
+- The macro-enabled workbook opens on the K-SFTs tab of the Ribbon instead of
+  Excel's Home tab (#342): `M_Ribbon.RibbonOnLoad` selects it, and selects it
+  once more three seconds later for an add-in that takes the selection when
+  its own tab loads; a new `ThisWorkbook` module cancels that second selection
+  when the workbook closes first. `tools/Sync-KSFT-VBA.ps1 -FromTemplate`
+  imports the `ThisWorkbook` code without asking.
+- The amount scale of the two bank sheets showed a whole number with a
+  trailing separator (`1,`), from the format `#,##0.##########`; it is now
+  General, like the weights of Params, which had the same `0.####` format,
+  and the absolute tolerance is centred like the scale and the relative
+  tolerance (#365).
 - The workflow *Keep milestones issue-only* runs on `pull_request` instead of
   `pull_request_target`, which GitHub blocks by default on public repositories:
   from 2026-12-04 every run of the pull request events ended in a startup

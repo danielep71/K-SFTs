@@ -1,7 +1,9 @@
 {
   "schema_version": 1,
   "description": "The VBA components of each workbook that tools/Sync-KSFT-VBA.ps1 builds from the template; checked by the vba-manifest gate (tools/check_vba_manifest.py).",
-  "document_modules": [],
+  "document_modules": [
+    "src/workbook/ThisWorkbook.cls"
+  ],
   "configurations": {
     "production": {
       "description": "A workbook that calculates: the components under src/, never tests or examples.",

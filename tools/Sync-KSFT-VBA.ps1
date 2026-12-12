@@ -48,7 +48,8 @@ records the run with that.
 Before the workbook is opened the script lists the worksheet and ThisWorkbook
 modules in the source and asks whether to replace their code as well. Answer
 N for a workbook built from a newer template, whose sheet code must stay as
-it is. -IncludeSheets or -SkipSheets gives the answer in advance.
+it is. -IncludeSheets or -SkipSheets gives the answer in advance; a workbook
+built with -FromTemplate takes the source's code without asking.
 
 .NOTES
 Requirements:
@@ -826,15 +827,17 @@ try {
 
     # Worksheet and ThisWorkbook modules: their code is replaced only when the
     # user agrees, so that a workbook built from a newer template can keep
-    # its own sheet code.
+    # its own sheet code. A workbook built here from the template (-FromTemplate)
+    # has no sheet code of its own, so it takes the source's without asking,
+    # unless -SkipSheets says otherwise.
     if ($IncludeSheets -and $SkipSheets) {
         throw "Use -IncludeSheets or -SkipSheets, not both."
     }
 
     $documentFiles = @($sourceFiles | Where-Object { Test-DocumentSource -SourcePath $_.FullName })
     if ($documentFiles.Count -gt 0) {
-        $importSheets = [bool]$IncludeSheets
-        if (-not $IncludeSheets -and -not $SkipSheets) {
+        $importSheets = [bool]$IncludeSheets -or ([bool]$FromTemplate -and -not $SkipSheets)
+        if (-not $importSheets -and -not $SkipSheets) {
             Write-Host "Worksheet and ThisWorkbook modules in the source:"
             foreach ($file in $documentFiles) {
                 Write-Host ("  {0}" -f (Get-VbaComponentName -SourcePath $file.FullName))

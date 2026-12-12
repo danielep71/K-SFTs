@@ -1,0 +1,75 @@
+VERSION 1.0 CLASS
+BEGIN
+  MultiUse = -1  'True
+END
+Attribute VB_Name = "ThisWorkbook"
+Attribute VB_Base = "0{00020819-0000-0000-C000-000000000046}"
+Attribute VB_GlobalNameSpace = False
+Attribute VB_Creatable = False
+Attribute VB_PredeclaredId = True
+Attribute VB_Exposed = True
+Attribute VB_TemplateDerived = False
+Attribute VB_Customizable = True
+
+Option Explicit
+
+'
+'------------------------------------------------------------------------------
+' MODULE: ThisWorkbook
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Answer the workbook's events: today only its closing.
+'
+' WHY THIS EXISTS
+'   M_Ribbon schedules a second selection of the K-SFTs tab a moment after
+'   the workbook opens; Application.OnTime would reopen a workbook closed
+'   before it runs, so the closing cancels it.
+'
+' INPUTS
+'   None at module level
+'
+' RETURNS
+'   Nothing at module level
+'
+' BEHAVIOR
+'   Workbook_BeforeClose: M_Ribbon.CancelTabActivation.
+'
+' ERROR POLICY
+'   None: the procedure it calls never raises.
+'
+' DEPENDENCIES
+'   M_Ribbon
+'
+' NOTES
+'   A document module: tools/Sync-KSFT-VBA.ps1 replaces its code, which it
+'   does without asking for a workbook built from the template.
+'
+' AUTHOR
+'   Daniele Penza
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+
+Private Sub Workbook_BeforeClose(Cancel As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                    CANCEL WHAT WOULD REOPEN THE WORKBOOK
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Cancel the scheduled selection of the K-SFTs tab, which would reopen
+'   the workbook if it ran after the workbook closed.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CANCEL
+'------------------------------------------------------------------------------
+    'The second selection of the tab
+        M_Ribbon.CancelTabActivation
+
+End Sub

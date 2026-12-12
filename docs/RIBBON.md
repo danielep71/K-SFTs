@@ -27,6 +27,10 @@ package, in the `tool-tests`, `ribbon-template` and `ribbon-icons` gates of `pyt
   itself. The navigation bar control is a button, as the triangles on the sheets also hide and show the bar and a toggle would then show a stale state.
 - **Public API.** The callbacks are a host-only surface, like the `M_Main` macros: they are not listed in [PUBLIC_API.txt](PUBLIC_API.txt), which lists
   `src/modules` only ([REPOSITORY_STRUCTURE.md](REPOSITORY_STRUCTURE.md#-public-api-boundary)). `vba-public-api` still checks that every procedure states its visibility.
+- **Opening.** The workbook opens on the K-SFTs tab: `RibbonOnLoad` selects it when the Ribbon loads, and `ActivateRibbonTab` selects it once
+  more three seconds later, while the workbook is the active one, for an add-in that takes the selection when its own tab loads (think-cell, for
+  example). A tab chosen within those seconds is replaced; one chosen later is left alone. `ThisWorkbook.Workbook_BeforeClose` cancels the second
+  selection (`CancelTabActivation`), which would otherwise reopen a workbook closed before it ran.
 - **Icons.** Navy tiles with a white glyph, drawn by `tools/ribbon_icons.py` into `src/workbook/ribbon-icons`; the source names an icon as
   `image="sfiGlyphSize"`, and no built-in `imageMso` is used.
 

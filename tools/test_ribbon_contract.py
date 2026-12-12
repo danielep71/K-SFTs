@@ -24,6 +24,7 @@ MANIFEST = ROOT / "tools" / "vba-projects.json"
 NAMESPACE = "http://schemas.microsoft.com/office/2009/07/customui"
 CALLBACKS = {"RibbonAction": "Public Sub RibbonAction(ByVal Control As IRibbonControl)",
              "RibbonGoTo": "Public Sub RibbonGoTo(ByVal Control As IRibbonControl)"}
+LOAD_CALLBACK = ("RibbonOnLoad", "Public Sub RibbonOnLoad(ByVal Ribbon As IRibbonUI)")
 CALLBACK_ATTRIBUTES = ("onLoad", "onAction", "getEnabled", "getLabel", "getPressed", "getImage", "getVisible",
                        "getScreentip", "getSupertip", "getKeytip")
 
@@ -111,11 +112,12 @@ class RibbonContractTests(unittest.TestCase):
             with self.subTest(control=control_id):
                 self.assertRegex(str(control_id), r"^sf[A-Z][A-Za-z]+$")
 
-    def test_only_the_two_callbacks_are_named(self) -> None:
+    def test_only_the_load_and_the_two_action_callbacks_are_named(self) -> None:
+        self.assertEqual(self.root.get("onLoad"), LOAD_CALLBACK[0])
         for element in self.root.iter():
             for attribute in CALLBACK_ATTRIBUTES:
                 value = element.get(attribute)
-                if value is not None:
+                if value is not None and element is not self.root:
                     with self.subTest(control=element.get("id"), attribute=attribute):
                         self.assertEqual(attribute, "onAction")
                         self.assertIn(value, CALLBACKS)
@@ -129,7 +131,7 @@ class RibbonContractTests(unittest.TestCase):
 
     def test_the_callbacks_exist_with_the_signature_Office_requires(self) -> None:
         text = module_text(M_RIBBON)
-        for name, signature in CALLBACKS.items():
+        for name, signature in [*CALLBACKS.items(), LOAD_CALLBACK]:
             with self.subTest(callback=name):
                 found = re.search(rf"^Public Sub {name}\((?:[^)]|\n)*?\)", text, flags=re.M)
                 self.assertIsNotNone(found, f"M_Ribbon has no public {name}")
@@ -227,3 +229,22 @@ class RibbonContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OpeningTest(unittest.TestCase):
+    """The tab is selected when the workbook opens, and once more a moment later (RIBBON.md, Opening)."""
+
+    def test_the_load_selects_the_tab_and_schedules_a_second_selection(self) -> None:
+        text = module_text(M_RIBBON)
+        self.assertIn('RIBBON_TAB_ID         As String = "sfTab"', text)
+        load = re.search(r"^Public Sub RibbonOnLoad\(.*?^End Sub", text, flags=re.M | re.S)
+        assert load is not None
+        self.assertIn("Ribbon.ActivateTab RIBBON_TAB_ID", load.group(0))
+        self.assertIn("ScheduleTabActivation", load.group(0))
+        self.assertIn("mRibbon.ActivateTab RIBBON_TAB_ID", text)
+
+    def test_closing_the_workbook_cancels_the_second_selection(self) -> None:
+        workbook = module_text(ROOT / "src" / "workbook" / "ThisWorkbook.cls")
+        close = re.search(r"^Private Sub Workbook_BeforeClose\(.*?^End Sub", workbook, flags=re.M | re.S)
+        assert close is not None
+        self.assertIn("M_Ribbon.CancelTabActivation", close.group(0))

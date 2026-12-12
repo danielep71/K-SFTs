@@ -5,10 +5,11 @@
   This file is the canonical RibbonX source. The contract it implements, with
   every control, callback, macro and sheet, is docs/RIBBON.md;
   tools/test_ribbon_contract.py checks that the two agree. Callbacks hold no
-  business logic: RibbonAction calls an existing M_Main macro and RibbonGoTo
-  activates a sheet of this workbook by its CodeName.
+  business logic: RibbonOnLoad selects the tab when the workbook opens,
+  RibbonAction calls an existing M_Main macro and RibbonGoTo activates a
+  sheet of this workbook by its CodeName.
 -->
-<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui" onLoad="RibbonOnLoad">
   <ribbon>
     <tabs>
       <tab id="sfTab" label="K-SFTs" keytip="KS">

@@ -112,7 +112,7 @@ F: dict[str, Any] = {
     "in_txt": fmt(font_size=9, bg_color=INPUT, border=1, border_color=GREY, num_format="@"),
     "in_ctr": fmt(font_size=9, bg_color=INPUT, border=1, border_color=GREY, num_format="@", align="center"),
     "in_amt": fmt(font_size=9, bg_color=INPUT, border=1, border_color=GREY, num_format="#,##0"),
-    "in_num_c": fmt(font_size=9, bg_color=INPUT, border=1, border_color=GREY, num_format="0.####", align="center"),
+    "in_num_c": fmt(font_size=9, bg_color=INPUT, border=1, border_color=GREY, num_format="General", align="center"),
     "in_int": fmt(font_size=9, bg_color=INPUT, border=1, border_color=GREY, num_format="0", align="center"),
     # A number shown as entered, e.g. 365.25 days per year.
     "in_gen": fmt(font_size=9, bg_color=INPUT, border=1, border_color=GREY, num_format="General", align="center"),
@@ -1140,8 +1140,10 @@ bc.freeze_panes(5, FROZEN_COLS)
 # named cells above the table, one output sheet per level and a summary of
 # formulas that follows the filters of the two output sheets.
 F["in_fig"] = fmt(font_size=9, bg_color=INPUT, border=1, border_color=GREY, num_format="#,##0.00")
-F["in_scale"] = fmt(font_size=9, bg_color=INPUT, border=1, border_color=GREY, num_format="#,##0.##########",
-                    align="center")
+# General, not a format with optional decimals such as 0.####, which Excel shows with a trailing separator ("1,")
+# for a whole number; the tolerances centred, as the scale.
+F["in_scale"] = fmt(font_size=9, bg_color=INPUT, border=1, border_color=GREY, num_format="General", align="center")
+F["in_tol"] = fmt(font_size=9, bg_color=INPUT, border=1, border_color=GREY, num_format="#,##0.00", align="center")
 F["set_label"] = fmt(font_size=9, font_color="#595959")
 F["rows"] = fmt(font_size=10, italic=True, font_color="#7F6000", num_format='0 "row(s)"', align="right")
 HDR_BANK = 7
@@ -1149,7 +1151,7 @@ BANK_SETTINGS = [
     ("Scale", 1, "in_scale", "Amount scale: units of the reporting currency per bank amount (1 = units, 1,000 = "
      "thousands, 1,000,000 = millions). N, a count, is not scaled.",
      {"validate": "decimal", "criteria": ">", "value": 0}, ("Invalid scale", "Enter a number above 0.")),
-    ("AbsTol", 1, "in_fig", "Absolute tolerance, in units of the reporting currency.",
+    ("AbsTol", 1, "in_tol", "Absolute tolerance, in units of the reporting currency.",
      {"validate": "decimal", "criteria": ">=", "value": 0}, ("Invalid tolerance", "Enter a number of 0 or more.")),
     ("RelTol", 0.01, "in_pct", "Relative tolerance, as a share of the bank figure. A figure matches when its "
      "difference is within the absolute or the relative tolerance.",
