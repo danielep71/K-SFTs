@@ -87,12 +87,23 @@ Option Explicit
 '   reporting currency changes; ThisWorkbook.Workbook_SheetChange calls it.
 '   RebaseFxTable_Silent: rebase the FX table on a currency without a
 '   dialog; returns a result line.
+'   DownloadClosingPrices: the Download prices button beside the FX table
+'   of Params; writes the closing price of each pair (STOCKHISTORY) or the
+'   ECB reference rate as the rates, after a confirmation.
+'   PollClosingPrices: reads the closing prices when they come; Excel runs
+'   it by name from a timer. CancelPriceLookup: stops a running lookup;
+'   ThisWorkbook.Workbook_BeforeSave and Workbook_BeforeClose call it.
+'   DownloadClosingPrices_Silent: Download prices without a dialog; returns
+'   a result line. EcbRequestUrl and EcbLatestRates: the request to the
+'   ECB and the reading of its answer, public for the tests.
+'   gTestFault, gTestEcbAnswer: test seams of Download prices.
 '   Auto_Open: run by Excel when the workbook opens; protects every sheet
 '   for the user interface only and lets the row groups of the README sheet
 '   expand and collapse.
 '   The sheet buttons call these by name (RunSFT, ValidateInputs,
 '   ClearOutputs, ShowSheetHelp, ToggleNavigationBar, LoadBankNettingSets,
-'   LoadBankTransactions, ClearBankNettingSets, ClearBankTransactions).
+'   LoadBankTransactions, ClearBankNettingSets, ClearBankTransactions,
+'   DownloadClosingPrices).
 '   These macros are not listed in docs/PUBLIC_API.txt.
 '
 ' STATE OWNERSHIP
@@ -103,6 +114,9 @@ Option Explicit
 '   (messages to the Immediate window instead of message boxes, and errors
 '   raised to the caller), the re-entry flag mRunning and the shape that is
 '   pressed, with its place and colour (mPressedShape and its companions).
+'   Owns the lookup of closing prices (mPriceActive and its companions),
+'   which keeps mRunning set until the prices are written or abandoned,
+'   and the test seams gTestFault and gTestEcbAnswer.
 '
 ' KNOWN DEVIATION
 '   This module calls CORE_Engine and CORE_Util in src/core directly; the
@@ -110,7 +124,9 @@ Option Explicit
 '   facade, which has no engine entry point yet.
 '
 ' COMPATIBILITY
-'   Excel VBA; no references beyond the defaults.
+'   Excel VBA; no references beyond the defaults. Download prices needs
+'   Microsoft 365 for STOCKHISTORY, and MSXML2.XMLHTTP.6.0, late bound, for
+'   the one HTTPS request to the ECB data portal.
 '
 ' AUTHOR
 '   Daniele Penza
@@ -147,6 +163,11 @@ Option Explicit
     'Switches messages to the Immediate window and errors to the caller
     Public gSilent                      As Boolean              'Silent mode for automation and tests
 
+    'Test seams of Download prices (#397): a fault to inject and the answer of
+    'the ECB that stands in for the network; empty outside the tests
+    Public gTestFault                   As String               'Fault injected by a test; empty for none
+    Public gTestEcbAnswer               As String               'Answer of the ECB with gTestFault "ecb-answer"
+
 '------------------------------------------------------------------------------
 ' PRIVATE STATE
 '------------------------------------------------------------------------------
@@ -164,6 +185,29 @@ Option Explicit
 
     'What the reconciliation after the last run says, for its message
     Private mReconMessage               As String               'Lines for the run message; empty for none
+
+    'The lookup of closing prices that Download prices started: the FX table,
+    'each row with a pair below its header, what was there before, and the
+    'timer that reads the prices (#397)
+    Private mPriceActive                As Boolean              'A lookup is running
+    Private mPriceWritten               As Boolean              'A rate was written by it
+    Private mPriceHeader                As Range                'Header cell of the FX table
+    Private mPriceLast                  As Long                 'Currency rows below the header
+    Private mPriceCount                 As Long                 'Rows with a pair
+    Private mPriceRows()                As Long                 'Their offsets below the header
+    Private mPricePairs()               As String               'Their pairs, as EUR/USD
+    Private mPriceKept()                As Variant              'Their rates before
+    Private mPriceReportRow             As Long                 'Offset of the reporting currency; 0 for none
+    Private mPriceReportKept            As Variant              'Its rate before
+    Private mPriceKeptDate              As Variant              'FX_PriceDate before
+    Private mPriceKeptSource            As Variant              'FX_PriceSource before
+    Private mPriceKeptPrint             As Variant              'FX_PriceFingerprint before
+    Private mPriceAsOf                  As Variant              'The reporting date asked for
+    Private mPriceMode                  As Long                 'The calculation mode before
+    Private mPriceStarted               As Date                 'When the lookup started
+    Private mPriceDeadline              As Date                 'When the wait ends
+    Private mPollAt                     As Date                 'When the poll is scheduled; 0 for none
+    Private mPollName                   As String               'The procedure the poll runs
 
 
 '
@@ -2250,14 +2294,16 @@ Private Function RebaseFxTable( _
 '     rebase is refused when the rate of Code itself is a formula, which
 '     it would replace by 1
 '   - Then writes them all, with events off, or none
+'   - A table as Download prices wrote it keeps that status: its
+'     fingerprint in FX_PriceFingerprint is written again after the rebase
 '
 ' ERROR POLICY
-'   A refusal is returned, not raised. An error puts every rate back and
-'   is raised again.
+'   A refusal is returned, not raised. An error puts every rate and the
+'   fingerprint back and is raised again.
 '
 ' DEPENDENCIES
-'   FxTableRate, ProtectSheets; CORE_Util for NamedCell, IsBlankCell and
-'   SafeStr.
+'   FxTableRate, ProtectSheets, PutFxPrint; CORE_Engine.FxTableFingerprint;
+'   CORE_Util for NamedCell, IsBlankCell and SafeStr.
 '
 ' NOTES
 '   The divisor is written with Str$, with a decimal point whatever the
@@ -2284,6 +2330,8 @@ Private Function RebaseFxTable( _
     Dim Skipped                 As String       'Currencies whose rate stays
     Dim EventsOn                As Boolean      'Events were enabled
     Dim Started                 As Boolean      'The writing began
+    Dim AsDownloaded            As Boolean      'The table is as Download prices wrote it
+    Dim KeptPrint               As Variant      'FX_PriceFingerprint before
     Dim ErrorNumber             As Long         'The error to raise again
     Dim ErrorDescription        As String       'Its description
 
@@ -2350,6 +2398,12 @@ Private Function RebaseFxTable( _
 '------------------------------------------------------------------------------
 ' WRITE THEM ALL, OR NONE
 '------------------------------------------------------------------------------
+    'A table as downloaded stays so: its fingerprint follows the rebase
+        If Not CORE_Util.NamedCell(NM_FX_PRICE_FP) Is Nothing Then
+            KeptPrint = CORE_Util.NamedCell(NM_FX_PRICE_FP).Value2
+            AsDownloaded = VBA.Len(CORE_Util.SafeStr(KeptPrint)) > 0 And _
+                CORE_Util.SafeStr(KeptPrint) = CORE_Engine.FxTableFingerprint()
+        End If
     'Write with events off, protected for the user interface only
         mRunning = True
         EventsOn = Application.EnableEvents
@@ -2362,6 +2416,7 @@ Private Function RebaseFxTable( _
                 Rebased = Rebased + 1
             End If
         Next RowIndex
+        If AsDownloaded Then PutFxPrint CORE_Engine.FxTableFingerprint()
         Application.EnableEvents = EventsOn
         mRunning = False
     'Return what was done
@@ -2390,6 +2445,7 @@ ErrorHandler:
             For RowIndex = 1 To Rows
                 Header.Offset(RowIndex, 2).Formula = Kept(RowIndex)
             Next RowIndex
+            If AsDownloaded Then PutFxPrint KeptPrint
             Application.EnableEvents = EventsOn
         End If
         mRunning = False
@@ -2505,6 +2561,2559 @@ Private Function RebaseMessage( _
         End If
 
 End Function
+
+'
+'------------------------------------------------------------------------------
+'
+'                                  FX PRICES
+'
+'------------------------------------------------------------------------------
+'
+
+Public Sub DownloadClosingPrices()
+
+'
+'------------------------------------------------------------------------------
+'                      DOWNLOAD THE RATES OF THE FX TABLE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Button macro: look up the rate of each currency of the FX table on the
+'   reporting date from the source chosen in FX_Source and write it as a
+'   value in the rate cell of the currency, after a confirmation with Cancel
+'   as the default.
+'
+' WHY THIS EXISTS
+'   The rates are typed by hand otherwise. The sources are the closing
+'   price of the pair with STOCKHISTORY and the euro reference rate of the
+'   ECB, crossed through the euro; the pair is built from the reporting
+'   currency and the code of the row. No formula, no data request and no
+'   connection is left in the workbook.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   - Shows the press of the button, then refuses while an operation runs,
+'     in silent mode, without a currency with a pair or with an unknown
+'     source
+'   - Asks, with Cancel as the default, whether to replace the rates
+'   - ECB reference rate: LookUpEcbRates asks the ECB data portal over
+'     HTTPS and writes the rates in the same call; the message follows
+'   - Closing price: StartPriceLookup writes the formulas into the hidden
+'     scratch column and the macro returns, as Excel hands the requests of
+'     STOCKHISTORY back only when no macro runs; PollClosingPrices, run
+'     each second, writes the rates when the prices have come
+'
+' ERROR POLICY
+'   Reports an error in a message and never raises. STOCKHISTORY needs
+'   Microsoft 365 and a connection, the ECB a connection to its data
+'   portal: without them no rate is changed. In silent mode, where no
+'   confirmation can be given, nothing is looked up.
+'
+' DEPENDENCIES
+'   PressFeedback, ClosingPricePairs, PriceSource, PriceQuestion,
+'   LookUpEcbRates, StartPriceLookup, SchedulePricePoll, ReportPrices,
+'   ClosingPriceDate, Notify.
+'
+' NOTES
+'   Automation calls DownloadClosingPrices_Silent. The status bar shows the
+'   wait.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.DownloadClosingPrices"
+
+    Dim Pairs                   As Long         'Currencies with a pair
+    Dim Problem                 As String       'Why nothing was looked up
+    Dim Source                  As String       'FX_SOURCE_CLOSING or FX_SOURCE_ECB
+    Dim Priced                  As Long         'Rates an ECB lookup wrote
+    Dim Without                 As String       'Currencies the ECB gave no rate for
+    Dim Fixing                  As String       'The day of the ECB rates, when not the reporting date
+    Dim ErrorDescription        As String       'The description of an error
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Report any error in a message
+        On Error GoTo ErrorHandler
+    'Show the press of the button
+        PressFeedback
+
+'------------------------------------------------------------------------------
+' CONFIRM
+'------------------------------------------------------------------------------
+    'Refuse while an operation runs, and in silent mode
+        If mRunning Then
+            Notify "An SFT operation is already running.", vbExclamation
+            Exit Sub
+        End If
+        If gSilent Then
+            Notify "Nothing was looked up." & vbLf & vbLf & "A lookup is confirmed in a dialog, which silent mode " & _
+                "does not show. Automation calls DownloadClosingPrices_Silent.", vbExclamation
+            Exit Sub
+        End If
+    'Refuse without a pair or with an unknown source
+        Pairs = ClosingPricePairs()
+        If Pairs = 0 Then
+            Notify "No currency of the FX table has a pair: nothing to look up.", vbExclamation
+            Exit Sub
+        End If
+        Source = PriceSource(vbNullString, Problem)
+        If VBA.Len(Problem) > 0 Then
+            Notify "Nothing was looked up." & vbLf & vbLf & Problem, vbExclamation
+            Exit Sub
+        End If
+    'Ask, with Cancel as the default
+        If MsgBox(PriceQuestion(Pairs, Source), vbOKCancel + vbQuestion + vbDefaultButton2, MSG_TITLE) <> vbOK Then
+            Exit Sub
+        End If
+
+'------------------------------------------------------------------------------
+' LOOK UP
+'------------------------------------------------------------------------------
+    'The ECB: one request, answered within this call
+        If Source = FX_SOURCE_ECB Then
+            Application.Cursor = xlWait
+            Application.StatusBar = "Downloading the ECB reference rates of " & ClosingPriceDate() & "..."
+            LookUpEcbRates Priced, Without, Problem, Fixing
+            Application.Cursor = xlDefault
+            Application.StatusBar = False
+            ReportPrices Priced, Without, Problem, Source, Fixing
+            Exit Sub
+        End If
+    'STOCKHISTORY: the formulas now, the prices from the timer
+        If Not StartPriceLookup(Problem) Then
+            ReportPrices 0, vbNullString, Problem, Source
+            Exit Sub
+        End If
+        Application.StatusBar = "Downloading the prices of " & ClosingPriceDate() & "..."
+        SchedulePricePoll
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Leave the timer to read the prices
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error before any other call resets it
+        ErrorDescription = Err.Description
+    'Put the cursor and the status bar back, then report the error
+        On Error Resume Next
+        Application.Cursor = xlDefault
+        Application.StatusBar = False
+        On Error GoTo 0
+        Notify "Download prices: " & ErrorDescription, vbCritical
+
+End Sub
+
+Public Sub PollClosingPrices()
+
+'
+'------------------------------------------------------------------------------
+'                    READ THE CLOSING PRICES WHEN THEY COME
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Look at the scratch cells of the lookup DownloadClosingPrices started:
+'   while a price is still awaited and the wait is not over, run again in
+'   a second; otherwise write the rates and report them.
+'
+' WHY THIS EXISTS
+'   Excel hands the requests of STOCKHISTORY back only when no macro runs,
+'   so the prices are read by a timer, not by the button macro.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   - Does nothing when no lookup is running
+'   - While a scratch cell shows a request in progress and the deadline is
+'     not reached, shows the seconds waited and runs again in a second
+'   - Otherwise FinishPriceLookup writes the rates, or puts everything
+'     back, and ReportPrices shows the outcome
+'
+' ERROR POLICY
+'   An error puts every rate back (AbandonPriceLookup) and is shown in a
+'   message; never raises, as Excel runs it from a timer.
+'
+' DEPENDENCIES
+'   PricesPending, SchedulePricePoll, FinishPriceLookup,
+'   AbandonPriceLookup, ReportPrices, ClosingPriceDate, Notify.
+'
+' NOTES
+'   Application.OnTime runs it by name, so it must stay public.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.PollClosingPrices"
+
+    Dim Priced                  As Long         'Rates written
+    Dim Without                 As String       'Currencies with no price
+    Dim Problem                 As String       'Why no rate was changed
+    Dim ErrorDescription        As String       'The description of an error
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'The poll that ran is no longer scheduled
+        mPollAt = 0
+        If Not mPriceActive Then Exit Sub
+    'Put everything back on any error
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' WAIT OR FINISH
+'------------------------------------------------------------------------------
+    'Wait while a price is awaited and the deadline is not reached
+        If PricesPending() And VBA.Now < mPriceDeadline Then
+            Application.StatusBar = "Downloading the prices of " & ClosingPriceDate() & "... " & _
+                VBA.Format$((VBA.Now - mPriceStarted) * 86400#, "0") & " s"
+            SchedulePricePoll
+            Exit Sub
+        End If
+    'Write the rates, or put everything back, and report
+        FinishPriceLookup Priced, Without, Problem
+        ReportPrices Priced, Without, Problem, FX_SOURCE_CLOSING
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'The lookup is over
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error, put everything back and report it
+        ErrorDescription = Err.Description
+        AbandonPriceLookup
+        Notify "Download closing prices: " & ErrorDescription, vbCritical
+
+End Sub
+
+Public Sub CancelPriceLookup()
+
+'
+'------------------------------------------------------------------------------
+'                       STOP A LOOKUP OF CLOSING PRICES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Stop a lookup of closing prices that is still running, putting back
+'   every rate it wrote and the calculation mode, and empty the scratch
+'   column.
+'
+' WHY THIS EXISTS
+'   A workbook saved or closed while the prices are awaited must not keep
+'   the price formulas, nor leave a timer that runs in a closed workbook.
+'   ThisWorkbook.Workbook_BeforeSave and Workbook_BeforeClose call it.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Does nothing when no lookup is running; otherwise runs
+'   AbandonPriceLookup with events off, then turns them back on as they
+'   were.
+'
+' ERROR POLICY
+'   Never raises: a save or a close must never fail because of it.
+'
+' DEPENDENCIES
+'   AbandonPriceLookup.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.CancelPriceLookup"
+
+    Dim EventsOn                As Boolean      'Events were enabled
+
+'------------------------------------------------------------------------------
+' CANCEL
+'------------------------------------------------------------------------------
+    'Abandon a running lookup with events off
+        If mPriceActive Then
+            On Error Resume Next
+            EventsOn = Application.EnableEvents
+            Application.EnableEvents = False
+            AbandonPriceLookup
+            Application.EnableEvents = EventsOn
+            On Error GoTo 0
+        End If
+
+End Sub
+
+Public Function DownloadClosingPrices_Silent( _
+    Optional ByVal Source As String = vbNullString) As String
+'
+'------------------------------------------------------------------------------
+'                     DOWNLOAD THE RATES WITHOUT A DIALOG
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Download prices for automation and tests: look up the rates from Source,
+'   or from FX_Source when Source is blank, wait for them and return a
+'   result line, without a question or a message.
+'
+' WHY THIS EXISTS
+'   The button asks for a confirmation and shows the outcome in a message;
+'   a script and the tests need the outcome as text.
+'
+' INPUTS
+'   Source
+'     Closing price or ECB reference rate, in any case; blank for the
+'     source chosen in FX_Source.
+'
+' RETURNS
+'   "RESULT=PRICED; rates=N; without_price=M[; codes=A,B][; source=ECB]
+'   [; fixing=yyyy-mm-dd]", or "RESULT=REFUSED; reason=..." when no rate
+'   was changed, for example without STOCKHISTORY or without a connection.
+'
+' BEHAVIOR
+'   - Refuses an unknown source
+'   - ECB reference rate: LookUpEcbRates
+'   - Closing price: LookUpClosingPrices, which waits with DoEvents for
+'     PRICE_WAIT_SECONDS at most
+'
+' ERROR POLICY
+'   Raises ERR_RUN_ACTIVE while an operation runs, and any other error
+'   after every rate is put back.
+'
+' DEPENDENCIES
+'   PriceSource, LookUpEcbRates, LookUpClosingPrices.
+'
+' NOTES
+'   The test seams gTestFault and gTestEcbAnswer stand in for the ECB and
+'   for STOCKHISTORY in the tests.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.DownloadClosingPrices_Silent"
+
+    Dim Priced                  As Long         'Rates written
+    Dim Without                 As String       'Currencies with no price
+    Dim Problem                 As String       'Why no rate was changed
+    Dim Fixing                  As String       'The day of the ECB rates, when not the reporting date
+    Dim Chosen                  As String       'The source used
+
+'------------------------------------------------------------------------------
+' VALIDATE INPUTS
+'------------------------------------------------------------------------------
+    'Refuse a second operation
+        If mRunning Then
+            Err.Raise ERR_RUN_ACTIVE, PROC_NAME, _
+                "An SFT operation is already running."
+        End If
+
+'------------------------------------------------------------------------------
+' LOOK UP
+'------------------------------------------------------------------------------
+    'Look up the rates from the source chosen
+        Chosen = PriceSource(Source, Problem)
+        If VBA.Len(Problem) > 0 Then
+            DownloadClosingPrices_Silent = "RESULT=REFUSED; reason=" & Problem
+        ElseIf Chosen = FX_SOURCE_ECB Then
+            DownloadClosingPrices_Silent = LookUpEcbRates(Priced, Without, Problem, Fixing)
+        Else
+            DownloadClosingPrices_Silent = LookUpClosingPrices(Priced, Without, Problem)
+        End If
+
+End Function
+
+Private Sub ReportPrices( _
+    ByVal Priced As Long, _
+    ByVal Without As String, _
+    ByVal Problem As String, _
+    ByVal Source As String, _
+    Optional ByVal Fixing As String = vbNullString)
+'
+'------------------------------------------------------------------------------
+'                         SAY WHAT DOWNLOAD PRICES DID
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Show how many rates were set and from which source, the currencies left
+'   as they were, or why no rate was changed.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim What                    As String       'The kind of rate, as the message names it
+
+'------------------------------------------------------------------------------
+' REPORT
+'------------------------------------------------------------------------------
+    'No rate changed: say why
+        If VBA.Len(Problem) > 0 Then
+            Notify "No rate was changed." & vbLf & vbLf & Problem, vbExclamation
+            Exit Sub
+        End If
+    'Name the rates set, the day of the fixing and the currencies without a rate
+        What = VBA.IIf(Source = FX_SOURCE_ECB, "ECB reference rate", "closing price")
+        Notify Priced & " rate" & VBA.IIf(Priced = 1, vbNullString, "s") & " set to the " & What & " of " & _
+            ClosingPriceDate() & _
+            VBA.IIf(VBA.Len(Fixing) > 0, " (the fixing of " & Fixing & ", the last one on or before that day)", _
+            vbNullString) & _
+            VBA.IIf(VBA.Len(Without) > 0, "; no " & What & " for " & VBA.Replace(Without, ",", ", ") & _
+            ", whose rate stays as it was.", "."), _
+            VBA.IIf(VBA.Len(Without) > 0, vbExclamation, vbInformation)
+
+End Sub
+
+Private Function PriceQuestion( _
+    ByVal Pairs As Long, _
+    ByVal Source As String) As String
+'
+'------------------------------------------------------------------------------
+'                       ASK WHETHER TO REPLACE THE RATES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The question of Download prices: how many rates are replaced, from
+'   which source and of which day, what it needs and that Undo cannot
+'   bring the rates back.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Currencies              As String       'How many currencies, in words
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Name the currencies, the source and what it needs
+        Currencies = Pairs & " currenc" & VBA.IIf(Pairs = 1, "y", "ies")
+        If Source = FX_SOURCE_ECB Then
+            PriceQuestion = "Replace the rates of " & Currencies & " with the ECB reference rates of " & _
+                ClosingPriceDate() & "?" & vbLf & vbLf & _
+                "The rates now in the table are overwritten and Undo cannot bring them back. The rates are " & _
+                "asked of the ECB data portal over HTTPS, with the currency codes and the dates only; it needs " & _
+                "a connection and takes up to " & PRICE_WAIT_SECONDS & " seconds."
+        Else
+            PriceQuestion = "Replace the rates of " & Currencies & " with the closing prices of " & _
+                ClosingPriceDate() & "?" & vbLf & vbLf & _
+                "The rates now in the table are overwritten and Undo cannot bring them back. It needs " & _
+                "Microsoft 365 and a connection, and takes up to " & PRICE_WAIT_SECONDS & " seconds."
+        End If
+
+End Function
+
+Private Function PriceSource( _
+    ByVal Given As String, _
+    ByRef Problem As String) As String
+'
+'------------------------------------------------------------------------------
+'                         READ THE SOURCE OF THE RATES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return the source of the rates Download prices writes, from Given or
+'   from FX_Source.
+'
+' WHY THIS EXISTS
+'   The button reads FX_Source; automation passes a source of its own.
+'
+' INPUTS
+'   Given
+'     The source asked for; blank for that of FX_Source.
+'
+'   Problem
+'     Set to why there is no source; "" otherwise.
+'
+' RETURNS
+'   FX_SOURCE_CLOSING or FX_SOURCE_ECB; "" with Problem set when the source
+'   is unknown or FX_Source is missing.
+'
+' BEHAVIOR
+'   Case and surrounding spaces are ignored; a blank source is
+'   FX_SOURCE_CLOSING, the default of the reference workbook.
+'
+' ERROR POLICY
+'   Never raises.
+'
+' DEPENDENCIES
+'   CORE_Util for NamedCell and SafeStr.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.PriceSource"
+
+    Dim Cell                    As Range        'FX_Source
+    Dim Text                    As String       'The source as given
+
+'------------------------------------------------------------------------------
+' READ THE SOURCE
+'------------------------------------------------------------------------------
+    'Take the source given, else that of FX_Source
+        Problem = vbNullString
+        Text = VBA.Trim$(Given)
+        If VBA.Len(Text) = 0 Then
+            Set Cell = CORE_Util.NamedCell(NM_FX_SOURCE)
+            If Cell Is Nothing Then
+                Problem = "the workbook name '" & NM_FX_SOURCE & "' is missing."
+                Exit Function
+            End If
+            Text = VBA.Trim$(CORE_Util.SafeStr(Cell.Value2))
+            Set Cell = Nothing
+        End If
+    'Map it to one of the two sources
+        Select Case VBA.LCase$(Text)
+            Case vbNullString, VBA.LCase$(FX_SOURCE_CLOSING)
+                PriceSource = FX_SOURCE_CLOSING
+            Case VBA.LCase$(FX_SOURCE_ECB)
+                PriceSource = FX_SOURCE_ECB
+            Case Else
+                Problem = "the source of the rates is '" & Text & "': choose " & FX_SOURCE_CLOSING & " or " & _
+                    FX_SOURCE_ECB & " beside Download prices on " & SH_PARAMS & "."
+        End Select
+
+End Function
+
+Private Function ClosingPair( _
+    ByVal Header As Range, _
+    ByVal RowIndex As Long) As String
+'
+'------------------------------------------------------------------------------
+'                           BUILD THE PAIR OF A ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The pair of the row RowIndex below the header of the FX table, the
+'   reporting currency then the code of the row (EUR/USD); "" for a blank
+'   code or the reporting currency itself.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Code                    As String       'The currency of the row
+    Dim Reporting               As String       'The reporting currency
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Build the pair from the reporting currency and the code
+        Code = VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(Header.Offset(RowIndex, 0).Value2)))
+        Reporting = ReportingCode()
+        If VBA.Len(Code) = 0 Or VBA.Len(Reporting) = 0 Or Code = Reporting Then Exit Function
+        ClosingPair = Reporting & "/" & Code
+
+End Function
+
+Private Function IsReportingRow( _
+    ByVal Header As Range, _
+    ByVal RowIndex As Long) As Boolean
+'
+'------------------------------------------------------------------------------
+'                    TELL THE ROW OF THE REPORTING CURRENCY
+'------------------------------------------------------------------------------
+' PURPOSE
+'   True when the code of the row RowIndex below the header of the FX table
+'   is the reporting currency.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Code                    As String       'The currency of the row
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Compare the code with the reporting currency
+        Code = VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(Header.Offset(RowIndex, 0).Value2)))
+        IsReportingRow = (VBA.Len(Code) > 0 And Code = ReportingCode())
+
+End Function
+
+Private Function ReportingCode() As String
+
+'
+'------------------------------------------------------------------------------
+'                         READ THE REPORTING CURRENCY
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The reporting currency of Params, trimmed and in capitals; "" when the
+'   name is missing.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Cell                    As Range        'ReportingCcy
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Read the cell when the name is there
+        Set Cell = CORE_Util.NamedCell(PRM_REPCCY)
+        If Cell Is Nothing Then Exit Function
+        ReportingCode = VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(Cell.Value2)))
+        Set Cell = Nothing
+
+End Function
+
+Private Function ClosingPriceDate() As String
+
+'
+'------------------------------------------------------------------------------
+'                           STATE THE REPORTING DATE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The reporting date as yyyy-mm-dd for the messages; "the reporting date"
+'   when it is not a date.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Format the date, or name it when it is not one
+        On Error GoTo NoDate
+        ClosingPriceDate = VBA.Format$(VBA.CDate(CORE_Util.NamedCell(PRM_ASOF).Value2), "yyyy-mm-dd")
+        Exit Function
+NoDate:
+        ClosingPriceDate = "the reporting date"
+
+End Function
+
+Private Function FxTableRows(ByVal Header As Range) As Long
+
+'
+'------------------------------------------------------------------------------
+'                     COUNT THE CURRENCIES OF THE FX TABLE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The currencies listed below the header of the FX table, down to the
+'   first blank code, as the engine reads them.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Count down to the first blank code
+        Do While Not CORE_Util.IsBlankCell(Header.Offset(FxTableRows + 1, 0).Value)
+            FxTableRows = FxTableRows + 1
+        Loop
+
+End Function
+
+Private Function ClosingPricePairs() As Long
+
+'
+'------------------------------------------------------------------------------
+'                       COUNT THE CURRENCIES WITH A PAIR
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The currencies of the FX table other than the reporting currency; 0
+'   when the name of the table is missing.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Header                  As Range        'Header cell of the FX table
+    Dim RowIndex                As Long         'Row below it
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Count the rows whose pair is not blank
+        Set Header = CORE_Util.NamedCell(NM_FX_TABLE)
+        If Header Is Nothing Then Exit Function
+        For RowIndex = 1 To FxTableRows(Header)
+            If VBA.Len(ClosingPair(Header, RowIndex)) > 0 Then
+                ClosingPricePairs = ClosingPricePairs + 1
+            End If
+        Next RowIndex
+        Set Header = Nothing
+
+End Function
+
+Private Sub PutFxPrint(ByVal Fingerprint As Variant)
+
+'
+'------------------------------------------------------------------------------
+'                     KEEP THE FINGERPRINT OF THE FX TABLE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Write Fingerprint into FX_PriceFingerprint as text, with an apostrophe,
+'   so that Excel never reads a fingerprint of digits as a number; a blank
+'   one empties the cell.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' WRITE
+'------------------------------------------------------------------------------
+    'Empty the cell, or write the fingerprint as text
+        If VBA.Len(CORE_Util.SafeStr(Fingerprint)) = 0 Then
+            CORE_Util.NamedCell(NM_FX_PRICE_FP).Value2 = vbNullString
+        Else
+            CORE_Util.NamedCell(NM_FX_PRICE_FP).Value2 = "'" & CORE_Util.SafeStr(Fingerprint)
+        End If
+
+End Sub
+
+Private Function LookUpClosingPrices( _
+    ByRef Priced As Long, _
+    ByRef Without As String, _
+    ByRef Problem As String) As String
+'
+'------------------------------------------------------------------------------
+'                     LOOK UP THE CLOSING PRICES AND WAIT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The closing-price lookup of DownloadClosingPrices_Silent: start it, wait
+'   for the prices with DoEvents for PRICE_WAIT_SECONDS at most, and finish
+'   it.
+'
+' WHY THIS EXISTS
+'   A script has no timer to wait for: DoEvents lets Excel hand the
+'   requests of STOCKHISTORY back while the macro waits.
+'
+' INPUTS
+'   Priced
+'     Set to the rates written.
+'
+'   Without
+'     Set to the currencies with no price, separated by commas.
+'
+'   Problem
+'     Set to why no rate was changed; "" otherwise.
+'
+' RETURNS
+'   The result line of FinishPriceLookup, or "RESULT=REFUSED; reason=..."
+'   when the lookup could not start.
+'
+' BEHAVIOR
+'   StartPriceLookup, a DoEvents loop while PricesPending, then
+'   FinishPriceLookup.
+'
+' ERROR POLICY
+'   An error puts everything back (AbandonPriceLookup) and is raised again.
+'
+' DEPENDENCIES
+'   StartPriceLookup, PricesPending, FinishPriceLookup, AbandonPriceLookup.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.LookUpClosingPrices"
+
+    Dim Deadline                As Double       'When to stop waiting, as Timer counts
+    Dim ErrorNumber             As Long         'The error to raise again
+    Dim ErrorDescription        As String       'Its description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Put everything back on any error
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' START
+'------------------------------------------------------------------------------
+    'Refuse when the formulas cannot be written
+        If Not StartPriceLookup(Problem) Then
+            LookUpClosingPrices = "RESULT=REFUSED; reason=" & Problem
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' WAIT AND FINISH
+'------------------------------------------------------------------------------
+    'Let Excel hand the requests back while a price is awaited
+        Deadline = VBA.Timer + PRICE_WAIT_SECONDS
+        Do While PricesPending() And VBA.Timer < Deadline
+            DoEvents
+        Loop
+    'Write the rates, or put everything back
+        LookUpClosingPrices = FinishPriceLookup(Priced, Without, Problem)
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'The lookup is over
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error, put everything back and raise it again
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+        AbandonPriceLookup
+        Err.Raise ErrorNumber, PROC_NAME, ErrorDescription
+
+End Function
+
+Private Function LookUpEcbRates( _
+    ByRef Priced As Long, _
+    ByRef Without As String, _
+    ByRef Problem As String, _
+    ByRef Fixing As String) As String
+'
+'------------------------------------------------------------------------------
+'                        WRITE THE ECB REFERENCE RATES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Ask the ECB data portal for the euro reference rates of the currencies
+'   of the FX table and of the reporting currency, on the reporting date or
+'   the last fixing before it, cross them through the euro and write them
+'   as the rates, with the reporting currency at 1.
+'
+' WHY THIS EXISTS
+'   The ECB quotes every currency per 1 euro; a rate per 1 unit of the
+'   reporting currency is the rate of the currency per euro divided by that
+'   of the reporting currency per euro.
+'
+' INPUTS
+'   Priced
+'     Set to the rates written.
+'
+'   Without
+'     Set to the currencies the ECB gave no rate for, separated by commas.
+'
+'   Problem
+'     Set to why no rate was changed; "" otherwise.
+'
+'   Fixing
+'     Set to the day of the latest fixing used, yyyy-mm-dd, when it is not
+'     the reporting date; "" otherwise.
+'
+' RETURNS
+'   "RESULT=PRICED; rates=N; without_price=M[; codes=A,B]; source=ECB
+'   [; fixing=yyyy-mm-dd]", or "RESULT=REFUSED; reason=..." when no rate
+'   was changed.
+'
+' BEHAVIOR
+'   - Refuses without the names of the table and of the hidden cells, with
+'     a reporting currency that is not three letters, a reporting date that
+'     is not a date, or no currency with a pair
+'   - Asks the ECB for the three-letter codes only, ECB_LOOKBACK_DAYS days
+'     back at most, with one HTTPS request (EcbAnswer), and reads the
+'     latest rate of each code on or before the reporting date
+'     (EcbLatestRates)
+'   - Refuses when the ECB has no rate of the reporting currency, no rate
+'     at all, or when the reporting date, the reporting currency or a code
+'     changed while the answer was awaited
+'   - Writes each rate found and 1 for the reporting currency, then the
+'     date, the source and the fingerprint of the table into the hidden
+'     cells
+'
+' ERROR POLICY
+'   An error after the first rate is written puts every rate and the hidden
+'   cells back, then is raised again.
+'
+' DEPENDENCIES
+'   ClosingPair, IsReportingRow, FxTableRows, ReportingCode, EcbRequestUrl,
+'   EcbAnswer, EcbLatestRates, IndexOfCode, PutFxPrint, ProtectSheets;
+'   CORE_Engine.FxTableFingerprint; CORE_Util for NamedCell and SafeStr.
+'
+' NOTES
+'   Params stays editable while the answer is awaited, so the inputs are
+'   compared with those asked for before any rate is written.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.LookUpEcbRates"
+
+    Dim Header                  As Range        'Header cell of the FX table
+    Dim Rows                    As Long         'Currencies listed below it
+    Dim RowIndex                As Long         'Row below it
+    Dim PairIndex               As Long         'Row with a pair
+    Dim CodeIndex               As Long         'Currency asked for
+    Dim Count                   As Long         'Rows with a pair
+    Dim PairRows()              As Long         'The rows with a pair
+    Dim Codes()                 As String       'Their currencies
+    Dim Kept()                  As Variant      'The rate each row held
+    Dim KeptDate                As Variant      'The date of the rates before
+    Dim KeptSource              As Variant      'Their source before
+    Dim KeptPrint               As Variant      'The fingerprint of the table as downloaded before
+    Dim Reporting               As String       'The reporting currency
+    Dim AsOfValue               As Variant      'The reporting date as the cell holds it
+    Dim AsOf                    As Date         'The reporting date
+    Dim Asked()                 As String       'The currencies asked of the ECB
+    Dim AskedCount              As Long         'How many
+    Dim Answer                  As String       'What the ECB answered
+    Dim PerEuro()               As Double       'The rate of each currency asked, per euro; 0 for none
+    Dim Days()                  As Date         'The day of each
+    Dim ReportingPer            As Double       'Units of the reporting currency per euro
+    Dim CodePer                 As Double       'Units of a currency per euro
+    Dim NewRates()              As Double       'The rate of each row; 0 for none
+    Dim Latest                  As Date         'The latest fixing used
+    Dim Written                 As Boolean      'A rate was written
+    Dim Changed                 As Boolean      'An input changed while the answer was awaited
+    Dim ReportRow               As Long         'The row of the reporting currency; 0 for none
+    Dim ReportKept              As Variant      'Its rate before
+    Dim ErrorNumber             As Long         'The error to raise again
+    Dim ErrorDescription        As String       'Its description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Put every rate back and raise again on any error
+        On Error GoTo ErrorHandler
+        Priced = 0
+        Without = vbNullString
+        Problem = vbNullString
+        Fixing = vbNullString
+
+'------------------------------------------------------------------------------
+' VALIDATE INPUTS
+'------------------------------------------------------------------------------
+    'Refuse without the table or the hidden cells
+        Set Header = CORE_Util.NamedCell(NM_FX_TABLE)
+        If Header Is Nothing Then
+            Problem = "the workbook name '" & NM_FX_TABLE & "' is missing."
+        ElseIf CORE_Util.NamedCell(NM_FX_PRICE_DATE) Is Nothing Then
+            Problem = "the workbook name '" & NM_FX_PRICE_DATE & "' is missing."
+        ElseIf CORE_Util.NamedCell(NM_FX_PRICE_SRC) Is Nothing Then
+            Problem = "the workbook name '" & NM_FX_PRICE_SRC & "' is missing."
+        ElseIf CORE_Util.NamedCell(NM_FX_PRICE_FP) Is Nothing Then
+            Problem = "the workbook name '" & NM_FX_PRICE_FP & "' is missing."
+        End If
+    'Refuse a reporting currency or a reporting date that cannot be asked for
+        If VBA.Len(Problem) = 0 Then
+            Reporting = ReportingCode()
+            AsOfValue = CORE_Util.NamedCell(PRM_ASOF).Value2
+            If Not Reporting Like "[A-Z][A-Z][A-Z]" Then
+                Problem = "the reporting currency '" & Reporting & "' is not a three-letter code."
+            ElseIf VBA.VarType(AsOfValue) <> vbDouble Then
+                Problem = "the reporting date is not a date."
+            End If
+        End If
+        If VBA.Len(Problem) > 0 Then
+            LookUpEcbRates = "RESULT=REFUSED; reason=" & Problem
+            Exit Function
+        End If
+        AsOf = VBA.CDate(VBA.Int(AsOfValue))
+
+'------------------------------------------------------------------------------
+' LIST THE CURRENCIES
+'------------------------------------------------------------------------------
+    'Keep each row with a pair, its code and its rate, and the row of the reporting currency
+        Rows = FxTableRows(Header)
+        For RowIndex = 1 To Rows
+            If VBA.Len(ClosingPair(Header, RowIndex)) > 0 Then
+                Count = Count + 1
+                ReDim Preserve PairRows(1 To Count)
+                ReDim Preserve Codes(1 To Count)
+                ReDim Preserve Kept(1 To Count)
+                PairRows(Count) = RowIndex
+                Codes(Count) = VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(Header.Offset(RowIndex, 0).Value2)))
+                Kept(Count) = Header.Offset(RowIndex, FX_COL_RATE).Value2
+            ElseIf ReportRow = 0 And IsReportingRow(Header, RowIndex) Then
+                ReportRow = RowIndex
+                ReportKept = Header.Offset(RowIndex, FX_COL_RATE).Value2
+            End If
+        Next RowIndex
+        If Count = 0 Then
+            Problem = "no currency of the FX table has a pair."
+            LookUpEcbRates = "RESULT=REFUSED; reason=" & Problem
+            Exit Function
+        End If
+        KeptDate = CORE_Util.NamedCell(NM_FX_PRICE_DATE).Value2
+        KeptSource = CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2
+        KeptPrint = CORE_Util.NamedCell(NM_FX_PRICE_FP).Value2
+    'Only three-letter codes go into the request: nothing else leaves the workbook
+        ReDim Asked(1 To Count + 1)
+        If Reporting <> "EUR" Then
+            AskedCount = 1
+            Asked(1) = Reporting
+        End If
+        For PairIndex = 1 To Count
+            If Codes(PairIndex) Like "[A-Z][A-Z][A-Z]" And Codes(PairIndex) <> "EUR" Then
+                If IndexOfCode(Asked, AskedCount, Codes(PairIndex)) = 0 Then
+                    AskedCount = AskedCount + 1
+                    Asked(AskedCount) = Codes(PairIndex)
+                End If
+            End If
+        Next PairIndex
+        If AskedCount = 0 Then
+            Problem = "no currency of the FX table is a code the ECB could publish a rate for."
+            LookUpEcbRates = "RESULT=REFUSED; reason=" & Problem
+            Exit Function
+        End If
+        ReDim Preserve Asked(1 To AskedCount)
+
+'------------------------------------------------------------------------------
+' ASK THE ECB
+'------------------------------------------------------------------------------
+    'One request, read into the latest rate of each code
+        mRunning = True
+        Answer = EcbAnswer(EcbRequestUrl(Asked, AsOf), Problem)
+        If VBA.Len(Problem) = 0 Then
+            If Not EcbLatestRates(Answer, Asked, AsOf, PerEuro, Days, Problem) Then
+                If VBA.Len(Problem) = 0 Then Problem = "the answer of the ECB data portal could not be read."
+            End If
+        End If
+        If VBA.Len(Problem) > 0 Then
+            mRunning = False
+            LookUpEcbRates = "RESULT=REFUSED; reason=" & Problem
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' CROSS THROUGH THE EURO
+'------------------------------------------------------------------------------
+    'The reporting currency per euro, which every rate is divided by
+        ReportingPer = 1#
+        If Reporting <> "EUR" Then
+            ReportingPer = PerEuro(IndexOfCode(Asked, AskedCount, Reporting))
+            Latest = Days(IndexOfCode(Asked, AskedCount, Reporting))
+            If ReportingPer <= 0# Then
+                mRunning = False
+                Problem = "the ECB published no reference rate of the reporting currency " & Reporting & " from " & _
+                    VBA.Format$(AsOf - ECB_LOOKBACK_DAYS, "yyyy-mm-dd") & " to " & VBA.Format$(AsOf, "yyyy-mm-dd") & _
+                    ", so no rate can be crossed through the euro."
+                LookUpEcbRates = "RESULT=REFUSED; reason=" & Problem
+                Exit Function
+            End If
+        End If
+    'Each currency per euro, divided by the reporting currency per euro
+        ReDim NewRates(1 To Count)
+        For PairIndex = 1 To Count
+            CodePer = 0#
+            If Codes(PairIndex) = "EUR" Then
+                CodePer = 1#
+            Else
+                CodeIndex = IndexOfCode(Asked, AskedCount, Codes(PairIndex))
+                If CodeIndex > 0 Then
+                    CodePer = PerEuro(CodeIndex)
+                    If CodePer > 0# And Days(CodeIndex) > Latest Then Latest = Days(CodeIndex)
+                End If
+            End If
+            If CodePer > 0# Then
+                NewRates(PairIndex) = CodePer / ReportingPer
+                Priced = Priced + 1
+            Else
+                Without = Without & VBA.IIf(VBA.Len(Without) > 0, ",", vbNullString) & Codes(PairIndex)
+            End If
+        Next PairIndex
+        If Priced = 0 Then
+            mRunning = False
+            Without = vbNullString
+            Problem = "the ECB published no reference rate for any currency of the FX table from " & _
+                VBA.Format$(AsOf - ECB_LOOKBACK_DAYS, "yyyy-mm-dd") & " to " & VBA.Format$(AsOf, "yyyy-mm-dd") & "."
+            LookUpEcbRates = "RESULT=REFUSED; reason=" & Problem
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' CHECK THE INPUTS ARE THOSE ASKED FOR
+'------------------------------------------------------------------------------
+    'Params stays editable while the answer is awaited
+        Changed = (CORE_Util.NamedCell(PRM_ASOF).Value2 <> AsOfValue) Or (ReportingCode() <> Reporting)
+        For PairIndex = 1 To Count
+            If VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(Header.Offset(PairRows(PairIndex), 0).Value2))) <> _
+                Codes(PairIndex) Then Changed = True
+        Next PairIndex
+        If ReportRow > 0 Then
+            If Not IsReportingRow(Header, ReportRow) Then Changed = True
+        End If
+        If Changed Then
+            mRunning = False
+            Priced = 0
+            Without = vbNullString
+            Problem = "the reporting date, the reporting currency or a currency code was changed while the rates " & _
+                "came in, so no rate was changed."
+            LookUpEcbRates = "RESULT=REFUSED; reason=" & Problem
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' WRITE THE RATES
+'------------------------------------------------------------------------------
+    'Each rate found, then 1 for the reporting currency
+        ProtectSheets
+        For PairIndex = 1 To Count
+            If NewRates(PairIndex) > 0# Then
+                Written = True
+                Header.Offset(PairRows(PairIndex), FX_COL_RATE).Value2 = NewRates(PairIndex)
+                If gTestFault = "ecb-write" Then
+                    Err.Raise ERR_INJECTED_FAULT, PROC_NAME, _
+                        "Injected failure while the ECB rates are written."
+                End If
+            End If
+        Next PairIndex
+        If ReportRow > 0 Then
+            Written = True
+            Header.Offset(ReportRow, FX_COL_RATE).Value2 = 1#
+        End If
+    'The date, the source and the fingerprint of the table as downloaded
+        CORE_Util.NamedCell(NM_FX_PRICE_DATE).Value2 = AsOfValue
+        CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2 = FX_SOURCE_ECB
+        PutFxPrint CORE_Engine.FxTableFingerprint()
+        mRunning = False
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Name the rates, the currencies without one and the day of the fixing
+        If Latest <> AsOf And Latest > 0 Then Fixing = VBA.Format$(Latest, "yyyy-mm-dd")
+        LookUpEcbRates = "RESULT=PRICED; rates=" & Priced & "; without_price=" & _
+            VBA.IIf(VBA.Len(Without) > 0, UBound(VBA.Split(Without, ",")) + 1, 0) & _
+            VBA.IIf(VBA.Len(Without) > 0, "; codes=" & Without, vbNullString) & "; source=ECB" & _
+            VBA.IIf(VBA.Len(Fixing) > 0, "; fixing=" & Fixing, vbNullString)
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release the header, then exit before the error handler
+        Set Header = Nothing
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error before any other call resets it
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Put every rate and the hidden cells back
+        On Error Resume Next
+        If Written Then
+            For PairIndex = 1 To Count
+                Header.Offset(PairRows(PairIndex), FX_COL_RATE).Value2 = Kept(PairIndex)
+            Next PairIndex
+            If ReportRow > 0 Then Header.Offset(ReportRow, FX_COL_RATE).Value2 = ReportKept
+            CORE_Util.NamedCell(NM_FX_PRICE_DATE).Value2 = KeptDate
+            CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2 = KeptSource
+            PutFxPrint KeptPrint
+        End If
+        mRunning = False
+        Set Header = Nothing
+        On Error GoTo 0
+    'Raise the error again
+        Err.Raise ErrorNumber, PROC_NAME, ErrorDescription
+
+End Function
+
+Public Function EcbRequestUrl( _
+    ByRef Codes() As String, _
+    ByVal AsOf As Date) As String
+'
+'------------------------------------------------------------------------------
+'                         BUILD THE REQUEST TO THE ECB
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The address of the daily euro reference rates of Codes, from
+'   ECB_LOOKBACK_DAYS days before AsOf to AsOf, as CSV.
+'
+' WHY THIS EXISTS
+'   The request carries the currency codes and two dates only; the tests
+'   check the address without a connection.
+'
+' INPUTS
+'   Codes
+'     The three-letter codes asked for, from index 1.
+'
+'   AsOf
+'     The reporting date.
+'
+' RETURNS
+'   ECB_EXR_URL, the codes joined by "+", ".EUR.SP00.A", the period and
+'   "&format=csvdata&detail=dataonly".
+'
+' BEHAVIOR
+'   Builds the text; sends nothing.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   ECB_EXR_URL and ECB_LOOKBACK_DAYS of CORE_Config.
+'
+' NOTES
+'   For EUR reporting on 2026-09-30 with USD and GBP:
+'       https://data-api.ecb.europa.eu/service/data/EXR/D.USD+GBP.EUR.SP00.A
+'       ?startPeriod=2026-09-23&endPeriod=2026-09-30&format=csvdata
+'       &detail=dataonly
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'The codes, the period and the format
+        EcbRequestUrl = ECB_EXR_URL & VBA.Join(Codes, "+") & ".EUR.SP00.A?startPeriod=" & _
+            VBA.Format$(AsOf - ECB_LOOKBACK_DAYS, "yyyy-mm-dd") & "&endPeriod=" & VBA.Format$(AsOf, "yyyy-mm-dd") & _
+            "&format=csvdata&detail=dataonly"
+
+End Function
+
+Private Function EcbAnswer( _
+    ByVal Url As String, _
+    ByRef Problem As String) As String
+'
+'------------------------------------------------------------------------------
+'                           ASK THE ECB DATA PORTAL
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Send one GET request to Url over HTTPS and return the answer of the ECB
+'   data portal, waiting PRICE_WAIT_SECONDS at most.
+'
+' WHY THIS EXISTS
+'   The ECB reference rates are the one source Download prices reaches
+'   over the network; nothing but the address leaves the workbook.
+'
+' INPUTS
+'   Url
+'     The address of EcbRequestUrl.
+'
+'   Problem
+'     Set to why there is no answer; "" otherwise.
+'
+' RETURNS
+'   The text of the answer; "" when the portal has no data (HTTP 404) or
+'   on a problem.
+'
+' BEHAVIOR
+'   - Refuses an address that is not HTTPS
+'   - Sends the request with MSXML2.XMLHTTP.6.0, asynchronously, and waits
+'     with DoEvents until it is answered or the wait is over
+'   - Turns a network failure, a timeout and an HTTP status other than 200
+'     and 404 into Problem
+'
+' ERROR POLICY
+'   Never raises: every failure is a Problem.
+'
+' DEPENDENCIES
+'   EcbUnreachable; the test seams gTestFault and gTestEcbAnswer.
+'
+' NOTES
+'   With gTestFault "ecb-answer" or "ecb-write" the answer is
+'   gTestEcbAnswer; "ecb-edit" also moves the reporting date, as an edit
+'   while the answer is awaited; "ecb-offline", "ecb-http" and
+'   "ecb-timeout" give the problem of each failure. Nothing is sent then.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.EcbAnswer"
+
+    Dim Request                 As Object       'MSXML2.XMLHTTP
+    Dim Deadline                As Date         'When to stop waiting
+    Dim Status                  As Long         'The HTTP status
+    Dim Failure                 As String       'What the request reported
+
+'------------------------------------------------------------------------------
+' TEST SEAMS
+'------------------------------------------------------------------------------
+    'Answer from the test seam, sending nothing
+        Problem = vbNullString
+        Select Case gTestFault
+            Case "ecb-answer", "ecb-write"
+                EcbAnswer = gTestEcbAnswer
+                Exit Function
+            Case "ecb-edit"
+                EcbAnswer = gTestEcbAnswer
+                CORE_Util.NamedCell(PRM_ASOF).Value2 = CORE_Util.NamedCell(PRM_ASOF).Value2 + 1
+                Exit Function
+            Case "ecb-offline"
+                Problem = EcbUnreachable("the server name could not be resolved")
+                Exit Function
+            Case "ecb-http"
+                Problem = "the ECB data portal answered HTTP 503 (Service Unavailable). Try again later."
+                Exit Function
+            Case "ecb-timeout"
+                Problem = "the ECB data portal did not answer within " & PRICE_WAIT_SECONDS & " seconds. " & _
+                    "Check the connection and try again."
+                Exit Function
+            Case Else
+        End Select
+
+'------------------------------------------------------------------------------
+' SEND THE REQUEST
+'------------------------------------------------------------------------------
+    'Send nothing to an address that is not HTTPS
+        If VBA.LCase$(VBA.Left$(Url, 8)) <> "https://" Then
+            Problem = "the address of the ECB data portal is not HTTPS, so nothing was sent."
+            Exit Function
+        End If
+    'Create the request; an Excel without it cannot look up
+        On Error Resume Next
+        Set Request = VBA.CreateObject("MSXML2.XMLHTTP.6.0")
+        If Request Is Nothing Then
+            Err.Clear
+            On Error GoTo 0
+            Problem = "this Excel cannot send a web request (MSXML2.XMLHTTP is missing), so no rate was looked up."
+            Exit Function
+        End If
+    'Send it without a cached answer
+        Request.Open "GET", Url, True
+        Request.setRequestHeader "Cache-Control", "no-cache"
+        Request.setRequestHeader "If-Modified-Since", "Sat, 01 Jan 2000 00:00:00 GMT"
+        Request.send
+        If Err.Number <> 0 Then
+            Failure = Err.Description
+            Err.Clear
+            On Error GoTo 0
+            Problem = EcbUnreachable(Failure)
+            Set Request = Nothing
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' WAIT FOR THE ANSWER
+'------------------------------------------------------------------------------
+    'Wait until it is answered or the wait is over
+        Deadline = VBA.Now + VBA.TimeSerial(0, 0, PRICE_WAIT_SECONDS)
+        Do While Request.readyState <> 4
+            If VBA.Now >= Deadline Then
+                Request.abort
+                Err.Clear
+                On Error GoTo 0
+                Problem = "the ECB data portal did not answer within " & PRICE_WAIT_SECONDS & " seconds. " & _
+                    "Check the connection and try again."
+                Set Request = Nothing
+                Exit Function
+            End If
+            DoEvents
+        Loop
+        Status = Request.Status
+        If Err.Number <> 0 Then
+            Failure = Err.Description
+            Err.Clear
+            On Error GoTo 0
+            Problem = EcbUnreachable(Failure)
+            Set Request = Nothing
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' READ THE ANSWER
+'------------------------------------------------------------------------------
+    'Windows reports a request that did not reach the server as 0, or 12000 and above
+        Select Case Status
+            Case 200
+                EcbAnswer = Request.responseText
+            Case 404
+                EcbAnswer = vbNullString
+            Case 0, 12000 To 12999
+                Problem = EcbUnreachable(VBA.IIf(Status = 0, "no answer", "network error " & Status))
+            Case Else
+                Problem = "the ECB data portal answered HTTP " & Status & _
+                    VBA.IIf(VBA.Len(CORE_Util.SafeStr(Request.statusText)) > 0, _
+                    " (" & CORE_Util.SafeStr(Request.statusText) & ")", vbNullString) & ". Try again later."
+        End Select
+        If Err.Number <> 0 And VBA.Len(Problem) = 0 Then
+            EcbAnswer = vbNullString
+            Problem = EcbUnreachable(Err.Description)
+        End If
+        Err.Clear
+        On Error GoTo 0
+        Set Request = Nothing
+
+End Function
+
+Private Function EcbUnreachable(ByVal Failure As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                       SAY THE ECB COULD NOT BE REACHED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The problem of a request that did not reach the ECB data portal, with
+'   what the request reported.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Name the failure and the host the network must let through
+        EcbUnreachable = "the ECB data portal could not be reached (" & _
+            VBA.Trim$(VBA.Replace(Failure, vbCrLf, " ")) & _
+            "). Check the connection, and that the network lets Excel reach data-api.ecb.europa.eu."
+
+End Function
+
+Public Function EcbLatestRates( _
+    ByVal Answer As String, _
+    ByRef Codes() As String, _
+    ByVal AsOf As Date, _
+    ByRef PerEuro() As Double, _
+    ByRef Days() As Date, _
+    ByRef Problem As String) As Boolean
+'
+'------------------------------------------------------------------------------
+'                    READ THE LATEST ECB RATE OF EACH CODE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Read the CSV answer of the ECB data portal into the latest rate per
+'   euro of each code of Codes on or before AsOf, with its day.
+'
+' WHY THIS EXISTS
+'   The answer lists every fixing of the period; the rate used is the last
+'   one on or before the reporting date. A malformed answer must change no
+'   rate.
+'
+' INPUTS
+'   Answer
+'     The CSV text: a header line with CURRENCY, TIME_PERIOD and OBS_VALUE,
+'     and CURRENCY_DENOM when present, then one line per fixing.
+'
+'   Codes
+'     The codes asked for, from index 1.
+'
+'   AsOf
+'     The reporting date.
+'
+'   PerEuro
+'     Set to the rate of each code per euro; 0 for none.
+'
+'   Days
+'     Set to the day of each rate.
+'
+'   Problem
+'     Set to why the answer cannot be used; "" otherwise.
+'
+' RETURNS
+'   True when the answer was read, an empty answer included; False with
+'   Problem set when it is malformed.
+'
+' BEHAVIOR
+'   - Finds the columns by the names of the header line
+'   - Refuses a line with an unclosed quote, a number of fields other than
+'     the header's, a rate not against the euro, a date that is not
+'     yyyy-mm-dd or does not exist, or a rate that is not a number above
+'     zero; a blank or NaN rate is no fixing
+'   - Keeps, per code, the rate of the latest day on or before AsOf
+'
+' ERROR POLICY
+'   Never raises on a malformed answer: it returns False with Problem.
+'
+' DEPENDENCIES
+'   CsvLineFields, IndexOfCode, IsDecimalText, EcbMalformed.
+'
+' NOTES
+'   Public so that the tests read sample answers without a connection.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.EcbLatestRates"
+
+    Dim Lines                   As Variant      'The lines of the answer
+    Dim Fields                  As Variant      'The fields of a line
+    Dim LineIndex               As Long         'Line
+    Dim HeaderLine              As Long         'The line of the header; -1 before it is found
+    Dim CodeCol                 As Long         'Column CURRENCY; -1 for none
+    Dim DenomCol                As Long         'Column CURRENCY_DENOM; -1 for none
+    Dim DayCol                  As Long         'Column TIME_PERIOD; -1 for none
+    Dim ValueCol                As Long         'Column OBS_VALUE; -1 for none
+    Dim HeaderLast              As Long         'The last field of the header
+    Dim FieldIndex              As Long         'Column
+    Dim CodeIndex               As Long         'Currency
+    Dim DayText                 As String       'A date as text
+    Dim ValueText               As String       'A rate as text
+    Dim FixingDay               As Date         'A date
+    Dim Missing                 As String       'A column the header lacks
+
+'------------------------------------------------------------------------------
+' FIND THE HEADER
+'------------------------------------------------------------------------------
+    'The first line that is not blank; an empty answer has no rate
+        Problem = vbNullString
+        ReDim PerEuro(LBound(Codes) To UBound(Codes))
+        ReDim Days(LBound(Codes) To UBound(Codes))
+        Lines = VBA.Split(VBA.Replace(Answer, vbCr, vbNullString), vbLf)
+        HeaderLine = -1
+        For LineIndex = LBound(Lines) To UBound(Lines)
+            If VBA.Len(VBA.Trim$(Lines(LineIndex))) > 0 Then
+                HeaderLine = LineIndex
+                Exit For
+            End If
+        Next LineIndex
+        If HeaderLine < 0 Then
+            EcbLatestRates = True
+            Exit Function
+        End If
+    'The columns, by their names
+        Fields = CsvLineFields(VBA.CStr(Lines(HeaderLine)))
+        CodeCol = -1
+        DenomCol = -1
+        DayCol = -1
+        ValueCol = -1
+        If Not VBA.IsEmpty(Fields) Then
+            HeaderLast = UBound(Fields)
+            For FieldIndex = LBound(Fields) To UBound(Fields)
+                Select Case VBA.UCase$(VBA.Trim$(Fields(FieldIndex)))
+                    Case "CURRENCY"
+                        CodeCol = FieldIndex
+                    Case "CURRENCY_DENOM"
+                        DenomCol = FieldIndex
+                    Case "TIME_PERIOD"
+                        DayCol = FieldIndex
+                    Case "OBS_VALUE"
+                        ValueCol = FieldIndex
+                    Case Else
+                End Select
+            Next FieldIndex
+        End If
+        If CodeCol < 0 Then
+            Missing = "CURRENCY"
+        ElseIf DayCol < 0 Then
+            Missing = "TIME_PERIOD"
+        ElseIf ValueCol < 0 Then
+            Missing = "OBS_VALUE"
+        End If
+        If VBA.Len(Missing) > 0 Then
+            Problem = "the answer of the ECB data portal is not the CSV expected: its first line has no column " & _
+                Missing & "."
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' READ THE FIXINGS
+'------------------------------------------------------------------------------
+    'Each line: its code, its day and its rate, checked before any is kept
+        For LineIndex = HeaderLine + 1 To UBound(Lines)
+            If VBA.Len(VBA.Trim$(Lines(LineIndex))) > 0 Then
+                Fields = CsvLineFields(VBA.CStr(Lines(LineIndex)))
+                If VBA.IsEmpty(Fields) Then
+                    Problem = EcbMalformed(LineIndex + 1, "a quote is not closed")
+                    Exit Function
+                End If
+                If UBound(Fields) <> HeaderLast Then
+                    Problem = EcbMalformed(LineIndex + 1, "it has " & (UBound(Fields) + 1) & " fields, the header " & _
+                        (HeaderLast + 1))
+                    Exit Function
+                End If
+                If DenomCol >= 0 Then
+                    If VBA.UCase$(VBA.Trim$(Fields(DenomCol))) <> "EUR" Then
+                        Problem = EcbMalformed(LineIndex + 1, "the rate is not against the euro")
+                        Exit Function
+                    End If
+                End If
+                CodeIndex = IndexOfCode(Codes, UBound(Codes), VBA.UCase$(VBA.Trim$(Fields(CodeCol))))
+                If CodeIndex > 0 Then
+                    DayText = VBA.Trim$(Fields(DayCol))
+                    If Not DayText Like "####-##-##" Then
+                        Problem = EcbMalformed(LineIndex + 1, "the date '" & DayText & "' is not yyyy-mm-dd")
+                        Exit Function
+                    End If
+                    FixingDay = VBA.DateSerial(VBA.CInt(VBA.Left$(DayText, 4)), VBA.CInt(VBA.Mid$(DayText, 6, 2)), _
+                        VBA.CInt(VBA.Right$(DayText, 2)))
+                    If VBA.Format$(FixingDay, "yyyy-mm-dd") <> DayText Then
+                        Problem = EcbMalformed(LineIndex + 1, "the date '" & DayText & "' does not exist")
+                        Exit Function
+                    End If
+                    ValueText = VBA.Trim$(Fields(ValueCol))
+                    If VBA.Len(ValueText) > 0 And VBA.UCase$(ValueText) <> "NAN" Then
+                        If Not IsDecimalText(ValueText) Then
+                            Problem = EcbMalformed(LineIndex + 1, "the rate '" & ValueText & "' is not a number")
+                            Exit Function
+                        End If
+                        If VBA.Val(ValueText) <= 0# Then
+                            Problem = EcbMalformed(LineIndex + 1, "the rate '" & ValueText & "' is not above zero")
+                            Exit Function
+                        End If
+                        If FixingDay <= AsOf And FixingDay > Days(CodeIndex) Then
+                            PerEuro(CodeIndex) = VBA.Val(ValueText)
+                            Days(CodeIndex) = FixingDay
+                        End If
+                    End If
+                End If
+            End If
+        Next LineIndex
+        EcbLatestRates = True
+
+End Function
+
+Private Function EcbMalformed( _
+    ByVal LineNumber As Long, _
+    ByVal What As String) As String
+'
+'------------------------------------------------------------------------------
+'                  SAY A LINE OF THE ECB ANSWER IS MALFORMED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The problem of a malformed line of the answer of the ECB data portal.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Name the line and what is wrong with it
+        EcbMalformed = "line " & LineNumber & " of the answer of the ECB data portal is malformed: " & What & _
+            ", so no rate was used."
+
+End Function
+
+Private Function IndexOfCode( _
+    ByRef Codes() As String, _
+    ByVal Last As Long, _
+    ByVal Code As String) As Long
+'
+'------------------------------------------------------------------------------
+'                            FIND A CODE IN A LIST
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The index of Code in Codes(1 To Last); 0 when it is not there.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim CodeIndex               As Long         'Index
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'The first index that holds the code
+        For CodeIndex = 1 To Last
+            If Codes(CodeIndex) = Code Then
+                IndexOfCode = CodeIndex
+                Exit Function
+            End If
+        Next CodeIndex
+
+End Function
+
+Private Function IsDecimalText(ByVal Text As String) As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                  TELL A DECIMAL NUMBER WRITTEN WITH A POINT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   True for digits with at most one decimal point inside them, as the ECB
+'   writes its rates; Val reads them whatever the locale.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim CharIndex               As Long         'Character
+    Dim Character               As String       'One character
+    Dim Points                  As Long         'Decimal points seen
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Digits and one point at most, not at either end
+        If VBA.Len(Text) = 0 Or VBA.Left$(Text, 1) = "." Or VBA.Right$(Text, 1) = "." Then Exit Function
+        For CharIndex = 1 To VBA.Len(Text)
+            Character = VBA.Mid$(Text, CharIndex, 1)
+            If Character = "." Then
+                Points = Points + 1
+            ElseIf Character < "0" Or Character > "9" Then
+                Exit Function
+            End If
+        Next CharIndex
+        IsDecimalText = (Points <= 1)
+
+End Function
+
+Private Function CsvLineFields(ByVal LineText As String) As Variant
+
+'
+'------------------------------------------------------------------------------
+'                       SPLIT A CSV LINE INTO ITS FIELDS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Split one line of the CSV answer of the ECB into its fields.
+'
+' WHY THIS EXISTS
+'   A field of the answer can be quoted and hold a comma or a doubled
+'   quote, which Split cannot read.
+'
+' INPUTS
+'   LineText
+'     One line, without its line break.
+'
+' RETURNS
+'   The fields, from index 0, without their quotes; Empty when a quote is
+'   not closed.
+'
+' BEHAVIOR
+'   Reads the line character by character; a comma outside quotes ends a
+'   field, a doubled quote inside them is one quote.
+'
+' ERROR POLICY
+'   Never raises.
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.CsvLineFields"
+
+    Dim Result()                As String       'The fields
+    Dim Count                   As Long         'Fields found
+    Dim Current                 As String       'The field being read
+    Dim Quoted                  As Boolean      'Inside quotes
+    Dim CharIndex               As Long         'Character
+    Dim Character               As String       'One character
+
+'------------------------------------------------------------------------------
+' SPLIT
+'------------------------------------------------------------------------------
+    'Read each character, inside or outside quotes
+        ReDim Result(0 To 0)
+        CharIndex = 1
+        Do While CharIndex <= VBA.Len(LineText)
+            Character = VBA.Mid$(LineText, CharIndex, 1)
+            If Quoted Then
+                If Character = """" Then
+                    If VBA.Mid$(LineText, CharIndex + 1, 1) = """" Then
+                        Current = Current & """"
+                        CharIndex = CharIndex + 1
+                    Else
+                        Quoted = False
+                    End If
+                Else
+                    Current = Current & Character
+                End If
+            ElseIf Character = """" Then
+                Quoted = True
+            ElseIf Character = "," Then
+                ReDim Preserve Result(0 To Count)
+                Result(Count) = Current
+                Count = Count + 1
+                Current = vbNullString
+            Else
+                Current = Current & Character
+            End If
+            CharIndex = CharIndex + 1
+        Loop
+    'An unclosed quote is no line
+        If Quoted Then Exit Function
+        ReDim Preserve Result(0 To Count)
+        Result(Count) = Current
+        CsvLineFields = Result
+
+End Function
+
+Private Function StartPriceLookup(ByRef Problem As String) As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                       START A LOOKUP OF CLOSING PRICES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Keep the rates and the hidden cells as they are, then write the
+'   STOCKHISTORY formula of each pair into the hidden scratch column, with
+'   automatic calculation, so that Excel asks for the prices.
+'
+' WHY THIS EXISTS
+'   The prices come through formulas that Excel evaluates when no macro
+'   runs; what was there before is kept so that a failed lookup changes
+'   nothing.
+'
+' INPUTS
+'   Problem
+'     Set to why the lookup did not start; "" otherwise.
+'
+' RETURNS
+'   True when the formulas are written and the lookup runs; False with
+'   Problem set otherwise.
+'
+' BEHAVIOR
+'   - Refuses without the names of the table and of the hidden cells, or
+'     without a currency with a pair
+'   - Keeps, in the module state, each row with a pair, its pair and its
+'     rate, the row of the reporting currency and its rate, the hidden
+'     cells, the reporting date and the calculation mode
+'   - Sets mRunning and mPriceActive, turns calculation to automatic,
+'     empties the scratch column and writes each formula with Formula2
+'   - An Excel that refuses Formula2 has no STOCKHISTORY: everything is put
+'     back and the lookup is refused
+'
+' ERROR POLICY
+'   An error puts everything back (AbandonPriceLookup) and is raised again.
+'
+' DEPENDENCIES
+'   FxTableRows, ClosingPair, IsReportingRow, PriceFormula,
+'   ClearPriceScratch, AbandonPriceLookup, ProtectSheets; the test seam
+'   gTestFault.
+'
+' NOTES
+'   Formula2 is set with CallByName, late bound, so that the module
+'   compiles in an Excel without it. With gTestFault "prices-unavailable"
+'   no formula is written; "prices-name-error", "prices-fixed" and
+'   "prices-none" write formulas that stand in for STOCKHISTORY.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.StartPriceLookup"
+
+    Dim RowIndex                As Long         'Row below the header
+    Dim PairIndex               As Long         'Row with a pair
+    Dim PriceCell               As Range        'A scratch cell
+    Dim Formula                 As String       'The formula written into a scratch cell
+    Dim Refused                 As Boolean      'The formula could not be written
+    Dim ErrorNumber             As Long         'The error to raise again
+    Dim ErrorDescription        As String       'Its description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Put everything back and raise again on any error
+        On Error GoTo ErrorHandler
+        Problem = vbNullString
+
+'------------------------------------------------------------------------------
+' VALIDATE INPUTS
+'------------------------------------------------------------------------------
+    'Refuse without the table or the hidden cells
+        Set mPriceHeader = CORE_Util.NamedCell(NM_FX_TABLE)
+        If mPriceHeader Is Nothing Then
+            Problem = "the workbook name '" & NM_FX_TABLE & "' is missing."
+        ElseIf CORE_Util.NamedCell(NM_FX_PRICE_DATE) Is Nothing Then
+            Problem = "the workbook name '" & NM_FX_PRICE_DATE & "' is missing."
+        ElseIf CORE_Util.NamedCell(NM_FX_PRICE_SRC) Is Nothing Then
+            Problem = "the workbook name '" & NM_FX_PRICE_SRC & "' is missing."
+        ElseIf CORE_Util.NamedCell(NM_FX_PRICE_FP) Is Nothing Then
+            Problem = "the workbook name '" & NM_FX_PRICE_FP & "' is missing."
+        End If
+        If VBA.Len(Problem) > 0 Then
+            Set mPriceHeader = Nothing
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' KEEP WHAT IS THERE
+'------------------------------------------------------------------------------
+    'Each row with a pair, its pair and its rate, and the row of the reporting currency
+        mPriceLast = FxTableRows(mPriceHeader)
+        mPriceCount = 0
+        mPriceReportRow = 0
+        If mPriceLast > 0 Then
+            ReDim mPriceRows(1 To mPriceLast)
+            ReDim mPricePairs(1 To mPriceLast)
+            ReDim mPriceKept(1 To mPriceLast)
+        End If
+        For RowIndex = 1 To mPriceLast
+            If VBA.Len(ClosingPair(mPriceHeader, RowIndex)) > 0 Then
+                mPriceCount = mPriceCount + 1
+                mPriceRows(mPriceCount) = RowIndex
+                mPricePairs(mPriceCount) = ClosingPair(mPriceHeader, RowIndex)
+                mPriceKept(mPriceCount) = mPriceHeader.Offset(RowIndex, FX_COL_RATE).Value2
+            ElseIf mPriceReportRow = 0 And IsReportingRow(mPriceHeader, RowIndex) Then
+                mPriceReportRow = RowIndex
+                mPriceReportKept = mPriceHeader.Offset(RowIndex, FX_COL_RATE).Value2
+            End If
+        Next RowIndex
+        If mPriceCount = 0 Then
+            Problem = "no currency of the FX table has a pair."
+            Set mPriceHeader = Nothing
+            Exit Function
+        End If
+    'The hidden cells, the reporting date and the calculation mode
+        mPriceKeptDate = CORE_Util.NamedCell(NM_FX_PRICE_DATE).Value2
+        mPriceKeptSource = CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2
+        mPriceKeptPrint = CORE_Util.NamedCell(NM_FX_PRICE_FP).Value2
+        mPriceAsOf = CORE_Util.NamedCell(PRM_ASOF).Value2
+
+'------------------------------------------------------------------------------
+' START THE LOOKUP
+'------------------------------------------------------------------------------
+    'Refuse a second operation, then turn calculation to automatic
+        mRunning = True
+        mPriceActive = True
+        mPriceWritten = False
+        mPriceMode = Application.Calculation
+        ProtectSheets
+        Application.Calculation = xlCalculationAutomatic
+
+'------------------------------------------------------------------------------
+' WRITE THE FORMULAS
+'------------------------------------------------------------------------------
+    'One formula per pair; a refusal means no STOCKHISTORY
+        ClearPriceScratch
+        On Error Resume Next
+        For PairIndex = 1 To mPriceCount
+            Refused = (gTestFault = "prices-unavailable")
+            If Not Refused Then
+                Set PriceCell = mPriceHeader.Offset(mPriceRows(PairIndex), FX_COL_PRICE)
+                Formula = PriceFormula(mPricePairs(PairIndex))
+                Select Case gTestFault
+                    Case "prices-name-error"
+                        Formula = "=#NAME?"
+                    Case "prices-fixed"
+                        Formula = VBA.IIf(PairIndex = 1, "=NA()", "=2")
+                    Case "prices-none"
+                        Formula = "=NA()"
+                    Case Else
+                End Select
+                VBA.CallByName PriceCell, "Formula2", VbLet, Formula
+                Refused = (Err.Number <> 0)
+            End If
+            If Refused Then Exit For
+        Next PairIndex
+        Err.Clear
+        On Error GoTo ErrorHandler
+        If Refused Then
+            AbandonPriceLookup
+            Problem = "STOCKHISTORY is not available in this Excel (Microsoft 365 is needed), so no price was " & _
+                "looked up."
+            Set PriceCell = Nothing
+            Exit Function
+        End If
+    'Start the clock of the wait
+        mPriceStarted = VBA.Now
+        mPriceDeadline = VBA.Now + VBA.TimeSerial(0, 0, PRICE_WAIT_SECONDS)
+        StartPriceLookup = True
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release the cell, then exit before the error handler
+        Set PriceCell = Nothing
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error, put everything back and raise it again
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+        Set PriceCell = Nothing
+        AbandonPriceLookup
+        Err.Raise ErrorNumber, PROC_NAME, ErrorDescription
+
+End Function
+
+Private Function FinishPriceLookup( _
+    ByRef Priced As Long, _
+    ByRef Without As String, _
+    ByRef Problem As String) As String
+'
+'------------------------------------------------------------------------------
+'                    WRITE THE CLOSING PRICES AS THE RATES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Read the prices of the scratch column and write each one above zero as
+'   the rate of its row, with the reporting currency at 1, then the date,
+'   the source and the fingerprint into the hidden cells; or put everything
+'   back when no price can be used.
+'
+' WHY THIS EXISTS
+'   The end of a lookup, whether the timer or LookUpClosingPrices ends it.
+'
+' INPUTS
+'   Priced
+'     Set to the rates written.
+'
+'   Without
+'     Set to the currencies with no price, separated by commas.
+'
+'   Problem
+'     Set to why no rate was changed; "" otherwise.
+'
+' RETURNS
+'   "RESULT=PRICED; rates=N; without_price=M[; codes=A,B]", or
+'   "RESULT=REFUSED; reason=..." when no rate was changed.
+'
+' BEHAVIOR
+'   - Refuses when a scratch cell shows #NAME? (no STOCKHISTORY), or when
+'     the reporting date, the reporting currency or a code changed while
+'     the prices came in
+'   - Writes each price above zero; a row without one keeps its rate and
+'     is listed
+'   - Refuses when no price came, saying what the first scratch cell
+'     showed and whether the wait ran out
+'   - Empties the scratch column and restores the calculation mode
+'
+' ERROR POLICY
+'   An error puts everything back (AbandonPriceLookup) and is raised again.
+'
+' DEPENDENCIES
+'   PricesPending, CellErrorNumber, ScratchState, ClosingPair,
+'   IsReportingRow, AbandonPriceLookup, ReleasePriceLookup, PutFxPrint;
+'   CORE_Engine.FxTableFingerprint.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.FinishPriceLookup"
+
+    Dim PairIndex               As Long         'Row with a pair
+    Dim Found                   As Variant      'What a scratch cell returned; Empty when no price
+    Dim Unavailable             As Boolean      'A formula evaluated to #NAME?: STOCKHISTORY is unknown
+    Dim Changed                 As Boolean      'An input changed while the data came in
+    Dim TimedOut                As Boolean      'A price was still awaited
+    Dim FirstState              As String       'What the first scratch cell returned
+    Dim CalcText                As String       'The calculation state
+    Dim Code                    As String       'A currency
+    Dim ErrorNumber             As Long         'The error to raise again
+    Dim ErrorDescription        As String       'Its description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Put everything back on any error
+        Priced = 0
+        Without = vbNullString
+        Problem = vbNullString
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' CHECK THE LOOKUP
+'------------------------------------------------------------------------------
+    'What the wait ended on, for the message
+        TimedOut = PricesPending()
+        Select Case Application.CalculationState
+            Case xlDone
+                CalcText = "done"
+            Case xlCalculating
+                CalcText = "calculating"
+            Case Else
+                CalcText = "pending"
+        End Select
+        FirstState = ScratchState(mPriceHeader.Offset(mPriceRows(1), FX_COL_PRICE).Value2)
+    'An Excel that takes the formula but does not know STOCKHISTORY returns #NAME?
+        For PairIndex = 1 To mPriceCount
+            Found = mPriceHeader.Offset(mPriceRows(PairIndex), FX_COL_PRICE).Value2
+            If VBA.IsError(Found) Then
+                If CellErrorNumber(Found) = 2029 Then Unavailable = True
+            End If
+        Next PairIndex
+    'The reporting date and the pairs must still be the ones asked for
+        Changed = (CORE_Util.NamedCell(PRM_ASOF).Value2 <> mPriceAsOf)
+        For PairIndex = 1 To mPriceCount
+            If ClosingPair(mPriceHeader, mPriceRows(PairIndex)) <> mPricePairs(PairIndex) Then Changed = True
+        Next PairIndex
+        If mPriceReportRow > 0 Then
+            If Not IsReportingRow(mPriceHeader, mPriceReportRow) Then Changed = True
+        End If
+        If Unavailable Or Changed Then
+            If Unavailable Then
+                Problem = "STOCKHISTORY is not available in this Excel (Microsoft 365 is needed), so no price was " & _
+                    "looked up."
+            Else
+                Problem = "the reporting date, the reporting currency or a currency code was changed while the " & _
+                    "prices came in, so no rate was changed."
+            End If
+            AbandonPriceLookup
+            FinishPriceLookup = "RESULT=REFUSED; reason=" & Problem
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' WRITE THE RATES
+'------------------------------------------------------------------------------
+    'Each price above zero; a row without one keeps its rate
+        For PairIndex = 1 To mPriceCount
+            Found = mPriceHeader.Offset(mPriceRows(PairIndex), FX_COL_PRICE).Value2
+            If VBA.VarType(Found) = vbDouble Then
+                If Found <= 0# Then Found = Empty
+            Else
+                Found = Empty
+            End If
+            If VBA.IsEmpty(Found) Then
+                Code = VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(mPriceHeader.Offset(mPriceRows(PairIndex), 0).Value2)))
+                Without = Without & VBA.IIf(VBA.Len(Without) > 0, ",", vbNullString) & Code
+            Else
+                mPriceWritten = True
+                mPriceHeader.Offset(mPriceRows(PairIndex), FX_COL_RATE).Value2 = Found
+                Priced = Priced + 1
+            End If
+        Next PairIndex
+    'No price at all: no rate and no date changes
+        If Priced = 0 Then
+            If TimedOut Then
+                Problem = "no price came within " & PRICE_WAIT_SECONDS & " seconds (the first, " & mPricePairs(1) & _
+                    ", showed " & FirstState & "; the calculation was " & CalcText & "). Check the connection and " & _
+                    "try again."
+            Else
+                Problem = "no price came for any currency (the first, " & mPricePairs(1) & ", returned " & _
+                    FirstState & "). Check the connection and that this Excel can look up prices."
+            End If
+            AbandonPriceLookup
+            FinishPriceLookup = "RESULT=REFUSED; reason=" & Problem
+            Exit Function
+        End If
+    'The reporting currency is 1 unit of itself, as a run requires
+        If mPriceReportRow > 0 Then mPriceHeader.Offset(mPriceReportRow, FX_COL_RATE).Value2 = 1#
+    'The date, the source and the fingerprint of the table as downloaded
+        CORE_Util.NamedCell(NM_FX_PRICE_DATE).Value2 = mPriceAsOf
+        CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2 = FX_SOURCE_CLOSING
+        PutFxPrint CORE_Engine.FxTableFingerprint()
+        ReleasePriceLookup
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Name the rates and the currencies without one
+        FinishPriceLookup = "RESULT=PRICED; rates=" & Priced & "; without_price=" & _
+            VBA.IIf(VBA.Len(Without) > 0, UBound(VBA.Split(Without, ",")) + 1, 0) & _
+            VBA.IIf(VBA.Len(Without) > 0, "; codes=" & Without, vbNullString)
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'The lookup is over
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error, put everything back and raise it again
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+        AbandonPriceLookup
+        Err.Raise ErrorNumber, PROC_NAME, ErrorDescription
+
+End Function
+
+Private Sub AbandonPriceLookup()
+
+'
+'------------------------------------------------------------------------------
+'                        PUT BACK WHAT A LOOKUP CHANGED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Put back every rate and hidden cell a running lookup wrote, then end
+'   it (ReleasePriceLookup). Never raises.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim PairIndex               As Long         'Row with a pair
+
+'------------------------------------------------------------------------------
+' PUT BACK
+'------------------------------------------------------------------------------
+    'Every rate and hidden cell written, then end the lookup
+        On Error Resume Next
+        If mPriceActive And mPriceWritten Then
+            For PairIndex = 1 To mPriceCount
+                mPriceHeader.Offset(mPriceRows(PairIndex), FX_COL_RATE).Value2 = mPriceKept(PairIndex)
+            Next PairIndex
+            If mPriceReportRow > 0 Then mPriceHeader.Offset(mPriceReportRow, FX_COL_RATE).Value2 = mPriceReportKept
+            CORE_Util.NamedCell(NM_FX_PRICE_DATE).Value2 = mPriceKeptDate
+            CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2 = mPriceKeptSource
+            PutFxPrint mPriceKeptPrint
+        End If
+        ReleasePriceLookup
+
+End Sub
+
+Private Sub ReleasePriceLookup()
+
+'
+'------------------------------------------------------------------------------
+'                        END A LOOKUP OF CLOSING PRICES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Cancel the timer, empty the scratch column, restore the calculation
+'   mode, the status bar and the re-entry flag. Never raises.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RELEASE
+'------------------------------------------------------------------------------
+    'The timer, the scratch column and the calculation mode
+        On Error Resume Next
+        CancelPricePoll
+        If mPriceActive Then
+            ClearPriceScratch
+            Application.Calculation = mPriceMode
+        End If
+    'The flags and the status bar
+        mPriceActive = False
+        mRunning = False
+        Application.StatusBar = False
+        Set mPriceHeader = Nothing
+
+End Sub
+
+Private Sub SchedulePricePoll()
+
+'
+'------------------------------------------------------------------------------
+'                           RUN THE POLL IN A SECOND
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Schedule PollClosingPrices one second from now, by its full name in
+'   this workbook, so that another open workbook is never asked.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' SCHEDULE
+'------------------------------------------------------------------------------
+    'Keep the time and the name, to cancel it
+        mPollAt = VBA.Now + VBA.TimeSerial(0, 0, 1)
+        mPollName = "'" & VBA.Replace(ThisWorkbook.Name, "'", "''") & "'!M_Main.PollClosingPrices"
+        Application.OnTime mPollAt, mPollName
+
+End Sub
+
+Private Sub CancelPricePoll()
+
+'
+'------------------------------------------------------------------------------
+'                               CANCEL THE POLL
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Cancel the scheduled PollClosingPrices, if any. Never raises.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CANCEL
+'------------------------------------------------------------------------------
+    'Ask Excel to drop the scheduled run, then forget it
+        On Error Resume Next
+        If mPollAt <> 0 Then Application.OnTime mPollAt, mPollName, , False
+        On Error GoTo 0
+        mPollAt = 0
+        mPollName = vbNullString
+
+End Sub
+
+Private Function PriceFormula(ByVal Pair As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                         BUILD THE FORMULA OF A PAIR
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The STOCKHISTORY formula of the last close of Pair (EUR/USD, written
+'   EUR:USD) in the week up to the reporting date.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'The last row of the closes from a week before the reporting date to it
+        PriceFormula = "=LET(r,STOCKHISTORY(""" & VBA.Replace(Pair, "/", ":") & """," & PRM_ASOF & "-7," & _
+            PRM_ASOF & ",0,0,1),INDEX(r,ROWS(r)))"
+
+End Function
+
+Private Function PricesPending() As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                    TELL WHETHER A PRICE IS STILL AWAITED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   True while a scratch cell is empty or shows an error that is not final,
+'   such as #BUSY! while the request runs.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim PairIndex               As Long         'Pair
+    Dim Value                   As Variant      'What a scratch cell holds
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'The first cell still waiting
+        For PairIndex = 1 To mPriceCount
+            Value = mPriceHeader.Offset(mPriceRows(PairIndex), FX_COL_PRICE).Value2
+            If VBA.IsError(Value) Then
+                If Not IsFinalError(CellErrorNumber(Value)) Then PricesPending = True
+            ElseIf VBA.IsEmpty(Value) Then
+                PricesPending = True
+            End If
+            If PricesPending Then Exit Function
+        Next PairIndex
+
+End Function
+
+Private Function CellErrorNumber(ByVal Value As Variant) As Long
+
+'
+'------------------------------------------------------------------------------
+'                       READ THE NUMBER OF A CELL ERROR
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The number of a cell error value ("Error 2042" gives 2042).
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'The digits after "Error "
+        CellErrorNumber = VBA.CLng(VBA.Val(VBA.Mid$(VBA.CStr(Value), 7)))
+
+End Function
+
+Private Function IsFinalError(ByVal Number As Long) As Boolean
+
+'
+'------------------------------------------------------------------------------
+'                           TELL A FINAL CELL ERROR
+'------------------------------------------------------------------------------
+' PURPOSE
+'   True for the cell errors a formula ends on, as opposed to the busy
+'   state of a request in progress.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'The errors of Excel that are an outcome
+        Select Case Number
+            Case 2000, 2007, 2015, 2023, 2029, 2036, 2042, 2045 To 2050
+                IsFinalError = True
+            Case Else
+        End Select
+
+End Function
+
+Private Function ScratchState(ByVal Value As Variant) As String
+
+'
+'------------------------------------------------------------------------------
+'                      DESCRIBE WHAT A SCRATCH CELL SHOWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Describe what a scratch cell shows, for the message of a lookup
+'   without a price.
+'
+' WHY THIS EXISTS
+'   VBA reads a cell error as a number; the message names it as Excel
+'   shows it.
+'
+' INPUTS
+'   Value
+'     The Value2 of a scratch cell.
+'
+' RETURNS
+'   The error as Excel shows it (#N/A), the busy state of a request, "an
+'   empty cell", "text" or "a value that is not a price".
+'
+' BEHAVIOR
+'   Maps the numbers of the cell errors to their texts.
+'
+' ERROR POLICY
+'   Never raises.
+'
+' DEPENDENCIES
+'   CellErrorNumber.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'The error as Excel shows it, or the kind of value
+        If VBA.IsError(Value) Then
+            Select Case CellErrorNumber(Value)
+                Case 2000
+                    ScratchState = "#NULL!"
+                Case 2007
+                    ScratchState = "#DIV/0!"
+                Case 2015
+                    ScratchState = "#VALUE!"
+                Case 2023
+                    ScratchState = "#REF!"
+                Case 2029
+                    ScratchState = "#NAME?"
+                Case 2036
+                    ScratchState = "#NUM!"
+                Case 2042
+                    ScratchState = "#N/A"
+                Case 2045
+                    ScratchState = "#SPILL!"
+                Case 2046
+                    ScratchState = "#CONNECT!"
+                Case 2047
+                    ScratchState = "#BLOCKED!"
+                Case 2048
+                    ScratchState = "#UNKNOWN!"
+                Case 2049
+                    ScratchState = "#FIELD!"
+                Case 2050
+                    ScratchState = "#CALC!"
+                Case Else
+                    ScratchState = "the busy state of a request (error " & CellErrorNumber(Value) & _
+                        "), the data had not come"
+            End Select
+        ElseIf VBA.IsEmpty(Value) Then
+            ScratchState = "an empty cell"
+        ElseIf VBA.VarType(Value) = vbString Then
+            ScratchState = "text"
+        Else
+            ScratchState = "a value that is not a price"
+        End If
+
+End Function
+
+Private Sub ClearPriceScratch()
+
+'
+'------------------------------------------------------------------------------
+'                           EMPTY THE SCRATCH COLUMN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Empty the scratch cells of every currency row of the running lookup,
+'   so that no formula is left in the workbook.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CLEAR
+'------------------------------------------------------------------------------
+    'From the first currency row to the last
+        If mPriceHeader Is Nothing Or mPriceLast < 1 Then Exit Sub
+        mPriceHeader.Offset(1, FX_COL_PRICE).Resize(mPriceLast, 1).ClearContents
+
+End Sub
 
 '
 '------------------------------------------------------------------------------
@@ -3447,7 +6056,8 @@ Private Function ReportOutcome( _
                     Message = "The run stopped: see the Checks sheet."
                 End If
                 ReportOutcome = ReportOutcome & " | " & CORE_Engine.RunClass & " | errors " & _
-                    CORE_Engine.ErrorCount & " | warnings " & CORE_Engine.WarningCount
+                    CORE_Engine.ErrorCount & " | warnings " & CORE_Engine.WarningCount & _
+                    " | FX " & CORE_Engine.FxSourceText()
                 If VBA.Len(Totals) > 0 Then
                     ReportOutcome = ReportOutcome & " | " & Totals
                 End If

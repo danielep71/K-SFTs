@@ -105,6 +105,7 @@ F: dict[str, Any] = {
     "ref_in": fmt(font_size=9, font_color="#595959", locked=False),
     "desc": fmt(font_size=9),
     "desc_c": fmt(font_size=9, align="center"),
+    "desc_date": fmt(font_size=9, num_format="yyyy-mm-dd"),
     "ref": fmt(font_size=9, font_color="#595959"),
     "ref_wrap": fmt(font_size=9, font_color="#595959", text_wrap=True, valign="top"),
     "in_txt": fmt(font_size=9, bg_color=INPUT, border=1, border_color=GREY, num_format="@"),
@@ -596,6 +597,31 @@ prm.write(r, 3, "ST_ = every transaction of the netting set has an original matu
 r += 2
 prm.set_row(r, 26.1)
 prm.write(r, 2, "FX rates", F["section"])
+# Download prices (#397), as in the reference workbook: the source of the rates is chosen in D, the button sits in E
+# and F, and G states the source and the date of the rates last downloaded. The date, the source and the
+# fingerprint of the table as downloaded are kept in hidden cells of column AQ; column AR holds the price formulas
+# while a lookup runs. The template has no download: its fingerprint is blank, so a run records its rates as Manual.
+FX_SOURCES = ["Closing price", "ECB reference rate"]
+prm.write(r, 3, FX_SOURCES[0], F["in_ctr"])
+name("FX_Source", "Params", r, 3)
+validate(prm, f"D{r + 1}", "Source of the rates", "What Download prices writes into the FX table: the closing "
+         "price of each pair on the reporting date (STOCKHISTORY, Microsoft 365), or the euro reference rate of the "
+         "ECB, crossed through the euro.", {"validate": "list", "source": FX_SOURCES},
+         ("Invalid source", "Choose Closing price or ECB reference rate."))
+FX_HIDDEN_COL = 42  # AQ
+price_date = date(P["AsOfDate"])
+assert price_date is not None
+prm.write_datetime(r - 2, FX_HIDDEN_COL, price_date, F["desc_date"])  # on the two rows above the title and on it
+name("FX_PriceDate", "Params", r - 2, FX_HIDDEN_COL)
+prm.write(r - 1, FX_HIDDEN_COL, FX_SOURCES[1], F["desc"])  # the demo rates are the ECB fixings of the reporting date
+name("FX_PriceSource", "Params", r - 1, FX_HIDDEN_COL)
+prm.write_blank(r, FX_HIDDEN_COL, None, F["desc"])
+name("FX_PriceFingerprint", "Params", r, FX_HIDDEN_COL)
+prm.write_formula(r, 6, '=IF(OR(FX_PriceDate="",NOT(ISNUMBER(FX_PriceDate))),"",IF(FX_PriceSource="ECB reference '
+                  'rate","ECB reference rates of ","Closing prices of ")&YEAR(FX_PriceDate)&"-"&TEXT(MONTH('
+                  'FX_PriceDate),"00")&"-"&TEXT(DAY(FX_PriceDate),"00"))', F["ref"],
+                  f"ECB reference rates of {P['AsOfDate']}")
+FX_TITLE_ROW = r
 r += 1
 prm.set_row(r, 50.25)
 for c, h in enumerate(["Currency Code", "Currency Description", "Units of ccy per 1 unit of reporting ccy", "Pair"]):
@@ -1743,9 +1769,50 @@ def column_lefts(sheet_xml: str, count: int = 60) -> list[int]:
     return lefts
 
 
+def group_xml(column: int, offset_px: int, row: int, row_offset_px: int, first_id: int,
+              commands: list[tuple[str, str, str, str]], left_px: int, top_px: int) -> str:
+    """A group of buttons anchored to one cell, the buttons side by side from its left edge."""
+    widths = [button_width_px(label) for _, _, label, _ in commands]
+    total = sum(widths) + GAP_PX * (len(widths) - 1)
+    shapes, x = "", 0
+    for i, ((name_, macro, label, fill), width) in enumerate(zip(commands, widths, strict=True)):
+        shapes += shape_xml(first_id + 1 + i, name_, macro, label, fill, x * EMU, width)
+        x += width + GAP_PX
+    return (f'<xdr:oneCellAnchor><xdr:from><xdr:col>{column}</xdr:col><xdr:colOff>{offset_px * EMU}</xdr:colOff>'
+            f'<xdr:row>{row}</xdr:row><xdr:rowOff>{row_offset_px * EMU}</xdr:rowOff></xdr:from><xdr:ext '
+            f'cx="{total * EMU}" cy="{HEIGHT_PX * EMU}"/><xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id="{first_id}" '
+            f'name="btn_Group"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr><a:xfrm><a:off x="{left_px * EMU}" '
+            f'y="{top_px * EMU}"/><a:ext cx="{total * EMU}" cy="{HEIGHT_PX * EMU}"/><a:chOff x="0" y="0"/>'
+            f'<a:chExt cx="{total * EMU}" cy="{HEIGHT_PX * EMU}"/></a:xfrm></xdr:grpSpPr>{shapes}</xdr:grpSp>'
+            f'<xdr:clientData fPrintsWithSheet="0"/></xdr:oneCellAnchor>')
+
+
+# The Download prices button of Params (#397) sits beside the FX table, on the row of its title, from column E and
+# clear of the date stamp in G, as in the reference workbook; no other button of the template leaves the title row.
+PRICE_BUTTON = ("btn_DownloadClosingPrices", "DownloadClosingPrices", "Download prices", NAVY)
+PRICE_BUTTON_OFFSET_PX = 4
+
+
+def row_tops(sheet_xml: str, count: int) -> list[int]:
+    """Top edge in pixels of rows 1 to count (index 0 is row 1), at 4/3 px a point."""
+    match = re.search(r'<sheetFormatPr[^>]*defaultRowHeight="([\d.]+)"', sheet_xml)
+    default = float(match.group(1)) if match else 15.0
+    heights = {int(row): float(height) for row, height in re.findall(r'<row r="(\d+)"[^>]*\bht="([\d.]+)"', sheet_xml)}
+    tops = [0]
+    for row in range(1, count):
+        tops.append(tops[-1] + round(heights.get(row, default) * 4 / 3))
+    return tops
+
+
 def anchors_xml(sheet_name: str, sheet_xml: str, first_id: int) -> str:
     """The anchors of a sheet: its group of commands, if any."""
     out = ""
+    if sheet_name == "Params":
+        lefts = column_lefts(sheet_xml)
+        tops = row_tops(sheet_xml, FX_TITLE_ROW + 2)
+        row_offset = (tops[FX_TITLE_ROW + 1] - tops[FX_TITLE_ROW] - HEIGHT_PX) // 2
+        out += group_xml(4, PRICE_BUTTON_OFFSET_PX, FX_TITLE_ROW, row_offset, first_id, [PRICE_BUTTON],
+                         lefts[4] + PRICE_BUTTON_OFFSET_PX, tops[FX_TITLE_ROW] + row_offset)
     commands = BUTTONS.get(sheet_name, [])
     if commands:
         lefts = column_lefts(sheet_xml)

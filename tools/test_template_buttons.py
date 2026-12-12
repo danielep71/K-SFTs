@@ -38,6 +38,8 @@ BANK_COMMANDS = {
     sheet: (("btn_ImportFile", f"Load{sheet}", "Import file", NAVY), ("btn_ClearBank", f"Clear{sheet}", "Clear bank figures", BLUE))
     for sheet in ("BankNettingSets", "BankTransactions")}
 COMMAND_SHEETS = RUN_SHEETS | BANK_COMMANDS
+# The one button outside the title row: Download prices, beside the FX table of Params (#397).
+PRICE_SHEET = {"Params": (("btn_DownloadClosingPrices", "DownloadClosingPrices", "Download prices", NAVY),)}
 EMU = 9525
 GAP_PX = 8
 COMMANDS_RIGHT_PX = 1368  # the commands end at least GAP_PX left of this place from the left edge of every sheet
@@ -155,7 +157,7 @@ class TemplateButtonTests(unittest.TestCase):
 
     def test_every_sheet_has_the_expected_shapes_with_their_macros(self) -> None:
         for name in TAB_ORDER:
-            expected = COMMAND_SHEETS.get(name, ())
+            expected = (COMMAND_SHEETS | PRICE_SHEET).get(name, ())
             found = []
             for shape in self.drawing(name).iter(XDR + "sp"):
                 if shape_name(shape).startswith("btn_"):
@@ -170,7 +172,7 @@ class TemplateButtonTests(unittest.TestCase):
 
     def test_every_macro_of_a_button_is_a_public_procedure_of_m_main(self) -> None:
         source = MAIN_MODULE.read_bytes().decode("cp1252")
-        for macro in {macro for shapes in COMMAND_SHEETS.values() for _, macro, _, _ in shapes}:
+        for macro in {macro for shapes in (COMMAND_SHEETS | PRICE_SHEET).values() for _, macro, _, _ in shapes}:
             self.assertRegex(source, rf"\nPublic Sub {macro}\(\)\r?\n", macro)
 
     def test_shape_identifiers_are_unique_in_each_drawing(self) -> None:
@@ -191,6 +193,8 @@ class TemplateButtonTests(unittest.TestCase):
             # The groups of the navigation bar (tools/navigation_bar.py) are not commands.
             groups = [anchor for anchor in self.drawing(name)
                       if anchor.find(f"{XDR}grpSp/{XDR}nvGrpSpPr/{XDR}cNvPr[@name='btn_Group']") is not None]
+            if name in PRICE_SHEET:
+                continue  # beside the FX table: test_the_price_button_sits_beside_the_fx_table
             if name not in COMMAND_SHEETS:
                 self.assertEqual(groups, [], name)
                 continue
@@ -228,6 +232,30 @@ class TemplateButtonTests(unittest.TestCase):
                 edge = left + int(extent.attrib["cx"]) // EMU
             # The last command ends at least GAP_PX left of the right limit of the commands.
             self.assertLessEqual(edge + GAP_PX, COMMANDS_RIGHT_PX, name)
+
+    def test_the_price_button_sits_beside_the_fx_table_clear_of_the_date_stamp(self) -> None:
+        # As in the reference workbook: on the row of the FX rates title, from column E, ending before the stamp
+        # of the source and the date of the rates in G; the source is chosen in D, left of the button.
+        strings = [re.sub("<[^>]+>", "", item) for item in
+                   re.findall(r"<si>(.*?)</si>", self.package.read("xl/sharedStrings.xml").decode("utf-8"), re.S)]
+        sheet = self.sheet("Params")
+        title = next(int(row) for row, index in re.findall(r'<c r="C(\d+)"[^>]*t="s"[^>]*><v>(\d+)</v>', sheet)
+                     if strings[int(index)] == "FX rates")
+        groups = [anchor for anchor in self.drawing("Params")
+                  if anchor.find(f"{XDR}grpSp/{XDR}nvGrpSpPr/{XDR}cNvPr[@name='btn_Group']") is not None]
+        self.assertEqual(len(groups), 1)
+        anchor = groups[0]
+        self.assertEqual(anchor.tag, XDR + "oneCellAnchor")
+        self.assertEqual(int(anchor.findtext(f"{XDR}from/{XDR}row") or "-1") + 1, title)
+        lefts = column_lefts(sheet, PX_PER_UNIT)
+        start = lefts[int(anchor.findtext(f"{XDR}from/{XDR}col") or "0")] + \
+            int(anchor.findtext(f"{XDR}from/{XDR}colOff") or "0") // EMU
+        extent = anchor.find(f"{XDR}ext")
+        assert extent is not None
+        self.assertTrue(lefts[4] <= start < lefts[5], (start, lefts[4:6]))  # it starts in column E
+        self.assertLessEqual(start + int(extent.attrib["cx"]) // EMU, lefts[6])  # and ends before G
+        self.assertIn(f'<c r="G{title}"', sheet)  # the stamp
+        self.assertIn(f'<c r="D{title}"', sheet)  # the source
 
     def test_every_sheet_freezes_its_title_rows_so_that_the_buttons_never_scroll(self) -> None:
         for name in TAB_ORDER:

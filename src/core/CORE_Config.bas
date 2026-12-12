@@ -290,6 +290,27 @@ Option Private Module
     'that still has it gets a note to invert every rate and rename the header
     Public Const FX_HEADER_BEFORE_MARKET    As String = "Units of reporting ccy per 1 unit"     'Old rate header
 
+    'Download prices (#397): the source chosen beside the button on Params, the
+    'hidden cells that keep the date, the source and the fingerprint of the
+    'rates it wrote, and the hidden scratch column of the price formulas, 41
+    'columns right of the code column C (AR). The ECB answers over HTTPS with
+    'the euro reference rates of the last ECB_LOOKBACK_DAYS days
+    Public Const NM_FX_SOURCE       As String = "FX_Source"             'The source Download prices uses
+    Public Const NM_FX_PRICE_DATE   As String = "FX_PriceDate"          'Hidden cell: the date of the rates downloaded
+    Public Const NM_FX_PRICE_SRC    As String = "FX_PriceSource"        'Hidden cell: the source of those rates
+    Public Const NM_FX_PRICE_FP     As String = "FX_PriceFingerprint"   'Hidden cell: the FX table as downloaded
+    Public Const FX_COL_RATE        As Long = 2                         'Rate column, right of the code column
+    Public Const FX_COL_PRICE       As Long = 41                        'Scratch column AR, right of the code column
+    Public Const FX_SOURCE_CLOSING  As String = "Closing price"         'Source: STOCKHISTORY closing price
+    Public Const FX_SOURCE_ECB      As String = "ECB reference rate"    'Source: ECB euro reference rate
+    Public Const FX_SOURCE_MANUAL   As String = "Manual"                'Rates typed or edited by hand
+    Public Const FX_FP_FORMAT       As String = "FX1"                   'Version of the FX table fingerprint
+    Public Const PRICE_WAIT_SECONDS As Long = 30                        'Longest wait for the prices, seconds
+    Public Const ECB_LOOKBACK_DAYS  As Long = 7                         'Days before the reporting date searched
+
+    'The daily euro reference rates of the ECB data portal, asked over HTTPS
+    Public Const ECB_EXR_URL        As String = "https://data-api.ecb.europa.eu/service/data/EXR/D."   'ECB data portal
+
     'Header texts of the two parameter columns
     Public Const PRM_CODE_HEADER    As String = "Code"      'Params header of the code column
     Public Const PRM_VALUE_HEADER   As String = "Value"     'Params header of the value column
@@ -471,6 +492,7 @@ Option Private Module
     Public Const ERR_FORMULA_DOMAIN     As Long = vbObjectError + 2055  'SFT_* function rejected engine inputs
     Public Const ERR_RECALC_PENDING     As Long = vbObjectError + 2056  'Inputs not recalculated before a run
     Public Const ERR_OUTPUT_LAYOUT      As Long = vbObjectError + 2058  'Output table header name missing
+    Public Const ERR_INJECTED_FAULT     As Long = vbObjectError + 2059  'Test seam: a fault injected on purpose
 
 '------------------------------------------------------------------------------
 ' SEVERITY LABELS
