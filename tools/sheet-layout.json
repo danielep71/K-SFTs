@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "description": "The layout standard of the workbook template (docs/LAYOUT.md), checked on src/workbook/SFT_Template.xlsx by tools/check_sheet_layout.py and read by tools/build_template.py.",
+  "font": "Aptos",
+  "banner_rows": 3,
+  "gridlines": false,
+  "zoom": 100,
+  "max_key_columns": 2,
+  "roles": {
+    "home": {"tab_color": "1F3864", "header_fill": "1F3864", "header_font_size": 9},
+    "input": {"tab_color": "BF9000", "header_fill": "1F3864", "header_font_size": 9, "override_fill": "C00000"},
+    "output": {"tab_color": "2E75B6", "header_fill": "2E75B6", "header_font_size": 10},
+    "test": {"tab_color": "548235", "header_fill": "2E75B6", "header_font_size": 10},
+    "reference": {"tab_color": "1F3864", "header_fill": "1F3864", "header_font_size": 9}
+  },
+  "groups": [
+    {"name": "home", "sheets": [
+      {"name": "Home", "role": "home", "header_rows": [], "one_page": true}
+    ]},
+    {"name": "input", "sheets": [
+      {"name": "Params", "role": "input", "header_rows": [5, 22, 61, 99]},
+      {"name": "NettingSets", "role": "input", "header_rows": [6]},
+      {"name": "Transactions", "role": "input", "header_rows": [4]}
+    ]},
+    {"name": "output", "sheets": [
+      {"name": "Dashboard", "role": "output", "header_rows": [8, 17, 24, "C30:F30"], "one_page": true},
+      {"name": "Results", "role": "output", "header_rows": [6]},
+      {"name": "Positions", "role": "output", "header_rows": [5]},
+      {"name": "LegCalc", "role": "output", "header_rows": [5]},
+      {"name": "Checks", "role": "output", "header_rows": [5]}
+    ]},
+    {"name": "reconciliation", "sheets": [
+      {"name": "BankNettingSets", "role": "input", "header_rows": [8]},
+      {"name": "Reconciliation", "role": "output", "header_rows": [6]},
+      {"name": "BankTransactions", "role": "input", "header_rows": [8]},
+      {"name": "TransactionReconciliation", "role": "output", "header_rows": [6]},
+      {"name": "ReconSummary", "role": "output", "header_rows": [7, 19, 26, 41, 53, 60], "one_page": true}
+    ]},
+    {"name": "test", "sheets": [
+      {"name": "TestCatalogue", "role": "test", "header_rows": [6]},
+      {"name": "FormulaTest", "role": "test", "header_rows": [6]}
+    ]},
+    {"name": "reference", "sheets": [
+      {"name": "Basel_vs_CRR", "role": "reference", "header_rows": [5]},
+      {"name": "README", "role": "reference", "header_rows": []}
+    ]}
+  ]
+}

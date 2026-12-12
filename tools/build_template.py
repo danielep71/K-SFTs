@@ -22,6 +22,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+import check_sheet_layout as layout
 import navigation_bar
 import ribbon_template
 import xlsxwriter  # type: ignore[import-untyped,import-not-found,unused-ignore]
@@ -56,6 +57,7 @@ wb.formats[0].set_font_size(10)
 TAB_ORDER = ["Home", "Params", "NettingSets", "Transactions", "Dashboard", "Results", "Positions", "LegCalc",
              "Checks", "BankNettingSets", "Reconciliation", "BankTransactions", "TransactionReconciliation",
              "ReconSummary", "TestCatalogue", "FormulaTest", "Basel_vs_CRR", "README"]
+assert TAB_ORDER == layout.SHEET_ORDER, "the sheet order of tools/sheet-layout.json"
 SHEETS = {sheet_name: wb.add_worksheet(sheet_name) for sheet_name in TAB_ORDER}
 
 _cache: dict[tuple[tuple[str, Any], ...], Any] = {}
@@ -85,10 +87,6 @@ F: dict[str, Any] = {
     "section": fmt(font_size=14, bold=True, font_color=NAVY, bottom=2, bottom_color=NAVY),
     "hdr_in": fmt(font_size=9, bold=True, font_color="#FFFFFF", bg_color=NAVY, text_wrap=True, border=1,
                   border_color=GREY),
-    "hdr_prm": fmt(font_size=11, bold=True, font_color="#FFFFFF", bg_color=NAVY, text_wrap=True, border=1,
-                   border_color=GREY),
-    "hdr_prm_c": fmt(font_size=11, bold=True, font_color="#FFFFFF", bg_color=NAVY, text_wrap=True, border=1,
-                     border_color=GREY, align="center"),
     "hdr_in_c": fmt(font_size=9, bold=True, font_color="#FFFFFF", bg_color=NAVY, text_wrap=True, border=1,
                     border_color=GREY, align="center"),
     # Header of an override that makes the run WHAT-IF or bypasses a table.
@@ -507,7 +505,7 @@ prm.write(2, 2, "Codes in column C are read by the engine through the workbook n
 prm.set_row(2, 30)
 prm.set_row(4, 30)
 for c, h in enumerate(["Code", "Description", "Value", "Reference"]):
-    prm.write(4, 2 + c, h, F["hdr_prm_c" if h == "Value" else "hdr_prm"])
+    prm.write(4, 2 + c, h, F["hdr_in_c" if h == "Value" else "hdr_in"])
 name("Params_Code", "Params", 4, 2)
 name("Params_Value", "Params", 4, 4)
 r = 5
@@ -534,7 +532,7 @@ r += 1
 prm.set_row(r, 30)
 for c, h in enumerate(["HC_Key", "Asset type", "Issuer category", "Credit quality", "Residual maturity",
                        "Haircut H10", "Regimes", "Reference"]):
-    prm.write(r, 2 + c, h, F["hdr_prm_c" if 2 <= c <= 6 else "hdr_prm"])
+    prm.write(r, 2 + c, h, F["hdr_in_c" if 2 <= c <= 6 else "hdr_in"])
 name("HC_Table", "Params", r, 2)
 r += 1
 first = r
@@ -567,7 +565,7 @@ prm.write(r, 2, "Risk weights (illustrative) - CRE20 / CRR Art. 114, 120-122 (no
 r += 1
 prm.set_row(r, 30)
 for c, h in enumerate(["RW_Key", "Exposure class", "Grade", "Risk weight", "Regimes", "Reference"]):
-    prm.write(r, 2 + c, h, F["hdr_prm_c" if 2 <= c <= 4 else "hdr_prm"])
+    prm.write(r, 2 + c, h, F["hdr_in_c" if 2 <= c <= 4 else "hdr_in"])
 name("RW_Table", "Params", r, 2)
 r += 1
 first = r
@@ -599,7 +597,7 @@ prm.write(r, 2, "FX rates (illustrative - replace with market rates)", F["sectio
 r += 1
 prm.set_row(r, 50.25)
 for c, h in enumerate(["FX_Ccy", "Currency", "Units of reporting ccy per 1 unit"]):
-    prm.write(r, 2 + c, h, F["hdr_prm_c" if c == 2 else "hdr_prm"])
+    prm.write(r, 2 + c, h, F["hdr_in_c" if c == 2 else "hdr_in"])
 name("FX_Table", "Params", r, 2)
 r += 1
 first = r
@@ -1359,8 +1357,6 @@ TX_FIGURES = [h for h, _, _ in BANK_TX_COLS[2:-1]]
 after = recon_summary(3, "Reconciliation", "Netting sets (Reconciliation)", NS_FIGURES)
 recon_summary(after + 1, "TransactionReconciliation", "Transactions (TransactionReconciliation)", TX_FIGURES)
 rsum.freeze_panes(3, FROZEN_COLS)
-rsum.fit_to_pages(1, 1)
-rsum.set_landscape()
 
 # ----------------------------------------------------------------------------
 # HOME AND DASHBOARD
@@ -1528,8 +1524,6 @@ for k in range(1, 11):
                        F["dash_pct"], "")
 dash.freeze_panes(3, FROZEN_COLS)
 dash.print_area(0, 2, 34, 10)
-dash.fit_to_pages(1, 1)
-dash.set_landscape()
 
 # Home: what the workbook calculates, the steps of a run, each linked to its
 # sheet, and the state of the workbook, by formula as on the Dashboard.
@@ -1596,7 +1590,6 @@ home.write_formula(25, 3, '=IF(OR(Home_State="COMPLETED",Home_State="STOPPED",Ho
                    f'"errors "&COUNTIF({CHECKS_SEVERITY},"ERROR")&", warnings "&COUNTIF({CHECKS_SEVERITY},'
                    '"WARNING"),"No checks: no run since the outputs were last cleared.")', F["home_v"], "")
 home.freeze_panes(3, FROZEN_COLS)
-home.fit_to_pages(1, 1)
 
 # Code names, sh + noun (docs/VBA_HOUSE_STYLE.md). Without them Excel assigns
 # defaults when the VBA project is first opened, which the import script
@@ -1613,6 +1606,12 @@ assert list(CODE_NAMES) == TAB_ORDER
 wb.set_vba_name("ThisWorkbook")
 for sheet in wb.worksheets():
     sheet.set_vba_name(CODE_NAMES[sheet.get_name()])
+
+# Every sheet prints landscape, one page wide; the three summary sheets
+# print on one page (docs/LAYOUT.md, Printing).
+for sheet in wb.worksheets():
+    sheet.set_landscape()
+    sheet.fit_to_pages(1, 1 if sheet.get_name() in layout.ONE_PAGE else 0)
 
 # Every sheet is protected without a password; only the input cells are
 # unlocked (fmt). The input sheets can still be filtered, sorted and extended
