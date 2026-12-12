@@ -31,6 +31,13 @@ def column_row(ref: str) -> tuple[str, int]:
 
 
 class FxTableTests(unittest.TestCase):
+    sheet: ElementTree.Element
+    workbook: str
+    locked: list[bool]
+    cells: dict[str, tuple[str | None, int]]
+    header: int
+    fx: dict[str, float]
+
     @classmethod
     def setUpClass(cls) -> None:
         with zipfile.ZipFile(TEMPLATE) as package:
@@ -46,7 +53,7 @@ class FxTableTests(unittest.TestCase):
         for xf in xfs:
             protection = xf.find(MAIN + "protection")
             cls.locked.append(protection is None or protection.attrib.get("locked", "1") != "0")
-        cls.cells: dict[str, tuple[str | None, int]] = {}
+        cls.cells = {}
         for cell in cls.sheet.iter(MAIN + "c"):
             value = cell.findtext(MAIN + "v")
             formula = cell.findtext(MAIN + "f")
