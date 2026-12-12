@@ -6,7 +6,7 @@ src/core/CORE_Config.bas describes: every table in column C, located through
 the workbook name of its first header cell; every parameter read through the
 workbook name equal to its code. The template holds no VBA: save it as .xlsm
 and import the modules of src/ (see INSTALLATION.md). The sheet buttons call
-RunSFT, ValidateInputs and ClearOutputs by name, and Help calls ShowSheetHelp.
+RunSFT, ValidateInputs and ClearOutputs by name; the help of a sheet is the Ribbon's Sheet help.
 
 Usage: python tools/build_template.py
 """
@@ -1183,8 +1183,8 @@ BANK_TX_COLS = [("TransactionID", 14, "in_txt"), ("NettingSetID", 16, "in_txt"),
 
 def reach_help(ws: Any, last_col: int, widths: Sequence[float]) -> int:
     """The last column of the title bands of a sheet whose columns C onwards have these widths: spare
-    columns of width 12 past them until the bands reach under the Help button (1,448 px from the left
-    edge at 7 px a unit, the narrowest a column comes out)."""
+    columns of width 12 past them until the bands reach 210 units (1,470 px at 7 px a unit, the
+    narrowest a column comes out), so that every sheet shows the same bands."""
     units = NAV_COL_WIDTH + GUTTER_WIDTH + sum(widths)
     while units < 210:
         last_col += 1
@@ -1539,7 +1539,6 @@ for k in range(1, 11):
     dash.write_formula(r, 10, f'=IF(AND(ISNUMBER({value}),N(Dashboard_EStar)>0),{value}/Dashboard_EStar,"")',
                        F["dash_pct"], "")
 dash.freeze_panes(3, FROZEN_COLS)
-dash.print_area(0, 2, 34, 10)
 
 # Home: what the workbook calculates, the steps of a run, each linked to its
 # sheet, and the state of the workbook, by formula as on the Dashboard.
@@ -1623,11 +1622,36 @@ wb.set_vba_name("ThisWorkbook")
 for sheet in wb.worksheets():
     sheet.set_vba_name(CODE_NAMES[sheet.get_name()])
 
+def filled_extent(ws: Any) -> tuple[int, int]:
+    """The last row and column (zero-based) of a cell with a value or a formula, below the banner, or of
+    an image, such as the calculation reference of README; a formatted empty cell, such as an empty input
+    row, does not count."""
+    cells = [(row, col) for row, columns in ws.table.items() if row >= layout.BANNER_ROWS
+             for col, cell in columns.items() if type(cell).__name__ != "Blank"]
+    for image in ws.images:
+        # The cell under the bottom-right corner, placed as xlsxwriter places the image when it writes it.
+        width = image._width * image._x_scale * 96.0 / image._x_dpi
+        height = image._height * image._y_scale * 96.0 / image._y_dpi
+        corner = ws._position_object_emus(image._col, image._row, image._x_offset, image._y_offset, width,
+                                          height, image._anchor)
+        cells.append((corner[5], corner[4]))
+    return max(row for row, _ in cells), max(col for _, col in cells)
+
+
 # Every sheet prints landscape, one page wide; the three summary sheets
-# print on one page (docs/LAYOUT.md, Printing).
+# print on one page. The print area starts in column C, without the
+# navigation bar, and ends at the last filled row and column; a sheet that
+# prints on several pages repeats its rows down to its table header, or its
+# banner (docs/LAYOUT.md, Printing). With macros, M_Main.FitPrintAreas
+# moves the end of the area to the last filled row when the sheet prints.
 for sheet in wb.worksheets():
+    sheet_name = sheet.get_name()
     sheet.set_landscape()
-    sheet.fit_to_pages(1, 1 if sheet.get_name() in layout.ONE_PAGE else 0)
+    sheet.fit_to_pages(1, 1 if sheet_name in layout.ONE_PAGE else 0)
+    last_row, last_col = filled_extent(sheet)
+    sheet.print_area(0, FROZEN_COLS, last_row, last_col)
+    if sheet_name not in layout.ONE_PAGE:
+        sheet.repeat_rows(0, layout.TITLE_ROWS[sheet_name] - 1)
 
 # Every sheet is protected without a password; only the input cells are
 # unlocked (fmt). The input sheets can still be filtered, sorted and extended
@@ -1651,10 +1675,9 @@ wb.close()
 # Every command is a rounded-rectangle shape with its macro assigned, in the
 # title row (row 2); the template holds no form control. The commands of a
 # sheet form one group (btn_Group), anchored to a cell, right of the title and
-# of the frozen columns. Help is a shape of its own, on every sheet, with an
-# absolute anchor: the same place from the left edge of every sheet, at the
-# far right of the title row, 8 px right of the commands. xlsxwriter cannot
-# write a shape with a macro, a group or an absolute anchor, so the package is
+# of the frozen columns, ending before the right end of the title bands. The
+# help of a sheet is the Ribbon's Sheet help, so no sheet has a Help button.
+# xlsxwriter cannot write a shape with a macro or a group, so the package is
 # edited as XML after it is written.
 COMMANDS = [("btn_RunSFT", "RunSFT", "Run SFT", NAVY), ("btn_ValidateInputs", "ValidateInputs", "Validate inputs", NAVY),
             ("btn_ClearOutputs", "ClearOutputs", "Clear outputs", "#DDEBF7")]
@@ -1662,9 +1685,8 @@ BUTTONS = {"NettingSets": COMMANDS, "Transactions": COMMANDS, "Results": COMMAND
     sheet: [("btn_ImportFile", f"Load{sheet}", "Import file", NAVY),
             ("btn_ClearBank", f"Clear{sheet}", "Clear bank figures", "#DDEBF7")]
     for sheet in ("BankNettingSets", "BankTransactions")}  # #366
-HELP = ("btn_Help", "ShowSheetHelp", "Help", "#DDEBF7")
 EMU, GAP_PX, HEIGHT_PX = 9525, 8, 26
-HELP_LEFT_PX, TOP_PX = 1368, 33  # TOP_PX: 1 px into row 2, under the 24 pt (32 px) row 1
+COMMANDS_RIGHT_PX, TOP_PX = 1368, 33  # the commands end left of 1,368 px; TOP_PX: 1 px into row 2
 PX_PER_UNIT = 8  # width of a column unit, in the 11 pt metrics the layout is checked with
 TITLE_PX_PER_CHARACTER = 16  # the 18 pt bold title, rounded up
 TITLE_CLEARANCE_PX = 64
@@ -1682,7 +1704,7 @@ def button_width_px(label: str) -> int:
 
 
 def shape_xml(shape_id: int, name_: str, macro: str, label: str, fill: str, x: int, width_px: int) -> str:
-    """One button: a rounded rectangle at x EMU in its group (or in the sheet, for Help)."""
+    """One button: a rounded rectangle at x EMU in its group."""
     dark = fill == NAVY
     line = "172B4D" if dark else NAVY.lstrip("#")
     text = "FFFFFF" if dark else NAVY.lstrip("#")
@@ -1714,7 +1736,7 @@ def column_lefts(sheet_xml: str, count: int = 60) -> list[int]:
 
 
 def anchors_xml(sheet_name: str, sheet_xml: str, first_id: int) -> str:
-    """The anchors of a sheet: its group of commands, if any, and its Help button."""
+    """The anchors of a sheet: its group of commands, if any."""
     out = ""
     commands = BUTTONS.get(sheet_name, [])
     if commands:
@@ -1726,8 +1748,8 @@ def anchors_xml(sheet_name: str, sheet_xml: str, first_id: int) -> str:
         offset = start - lefts[column]
         widths = [button_width_px(label) for _, _, label, _ in commands]
         total = sum(widths) + GAP_PX * (len(widths) - 1)
-        if start + total + GAP_PX > HELP_LEFT_PX:
-            raise ValueError(f"the commands of {sheet_name} reach the Help button")
+        if start + total + GAP_PX > COMMANDS_RIGHT_PX:
+            raise ValueError(f"the commands of {sheet_name} reach past {COMMANDS_RIGHT_PX} px")
         shapes, x = "", 0
         for i, ((name_, macro, label, fill), width) in enumerate(zip(commands, widths, strict=True)):
             shapes += shape_xml(first_id + 1 + i, name_, macro, label, fill, x * EMU, width)
@@ -1739,14 +1761,6 @@ def anchors_xml(sheet_name: str, sheet_xml: str, first_id: int) -> str:
                 f'y="{TOP_PX * EMU}"/><a:ext cx="{total * EMU}" cy="{HEIGHT_PX * EMU}"/><a:chOff x="0" y="0"/>'
                 f'<a:chExt cx="{total * EMU}" cy="{HEIGHT_PX * EMU}"/></a:xfrm></xdr:grpSpPr>{shapes}</xdr:grpSp>'
                 f'<xdr:clientData fPrintsWithSheet="0"/></xdr:oneCellAnchor>')
-    name_, macro, label, fill = HELP
-    width = button_width_px(label)
-    help_shape = shape_xml(first_id + 20, name_, macro, label, fill, HELP_LEFT_PX * EMU, width)
-    help_shape = help_shape.replace(f'<a:off x="{HELP_LEFT_PX * EMU}" y="0"/>',
-                                    f'<a:off x="{HELP_LEFT_PX * EMU}" y="{TOP_PX * EMU}"/>')
-    out += (f'<xdr:absoluteAnchor><xdr:pos x="{HELP_LEFT_PX * EMU}" y="{TOP_PX * EMU}"/><xdr:ext '
-            f'cx="{width * EMU}" cy="{HEIGHT_PX * EMU}"/>{help_shape}<xdr:clientData fPrintsWithSheet="0"/>'
-            f'</xdr:absoluteAnchor>')
     return out
 
 

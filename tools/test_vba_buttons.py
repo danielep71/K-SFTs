@@ -20,9 +20,7 @@ import test_ribbon_contract as ribbon
 from test_template_buttons import (
     BANK_COMMANDS,
     COMMANDS,
-    HELP,
-    HELP_LEFT_PX,
-    HELP_TOP_PX,
+    HELP_BUTTON,
     RUN_SHEETS,
     TAB_ORDER,
 )
@@ -115,13 +113,11 @@ class ButtonSuiteTest(unittest.TestCase):
         self.assertLess(
             click.index("Not BoundHere(Button)"), click.index("        Application.Run ")
         )
-        for case in ("CaseHelpOnEverySheet", "CaseCommandsInGroups"):
-            self.assertIn("BoundHere(Button)", self.cases[case], case)
+        self.assertIn("BoundHere(Button)", self.cases["CaseCommandsInGroups"])
         for name in (
             "CaseClickRunButton",
             "CaseClickValidateButton",
             "CaseClickClearButton",
-            "CaseClickHelpButton",
         ):
             body = self.cases[name]
             self.assertLess(
@@ -129,7 +125,7 @@ class ButtonSuiteTest(unittest.TestCase):
             )
 
     def test_the_sheets_are_the_template_sheets_in_tab_order(self) -> None:
-        self.assertEqual(string_constant(self.text, "HELP_SHEETS").split(","), list(TAB_ORDER))
+        self.assertEqual(string_constant(self.text, "ALL_SHEETS").split(","), list(TAB_ORDER))
         self.assertEqual(
             string_constant(self.text, "COMMAND_SHEETS").split(","), list(RUN_SHEETS)
         )
@@ -141,19 +137,16 @@ class ButtonSuiteTest(unittest.TestCase):
         written = {name: macro for name, macro, *_ in COMMANDS}
         for name, macro in zip(names, macros):
             self.assertEqual(written.get(name), macro, name)
-        self.assertEqual(string_constant(self.text, "HELP_BUTTON"), HELP[0])
-        self.assertEqual(string_constant(self.text, "HELP_MACRO"), HELP[1])
         main = source(MAIN)
-        for macro in macros + [string_constant(self.text, "HELP_MACRO")]:
+        for macro in macros:
             self.assertRegex(main, rf"Public Sub {macro}\(\)")
 
-    def test_the_fixed_place_of_help_is_the_one_the_builder_writes(self) -> None:
-        # The template draws in pixels at 96 dpi; the shape is read back in points
-        for name, pixels in (("HELP_LEFT_POINTS", HELP_LEFT_PX), ("HELP_TOP_POINTS", HELP_TOP_PX)):
-            match = re.search(rf"Const {name}\s+As Double\s*=\s*([\d.]+)", self.text)
-            self.assertIsNotNone(match, name)
-            assert match is not None
-            self.assertAlmostEqual(float(match.group(1)), pixels * 0.75, places=2, msg=name)
+    def test_the_suite_checks_that_no_sheet_has_the_help_shape(self) -> None:
+        # The help of a sheet is the Ribbon's Sheet help: the suite fails if a sheet has the shape again
+        self.assertEqual(string_constant(self.text, "HELP_BUTTON"), HELP_BUTTON)
+        body = self.cases["CaseNoHelpButton"]
+        self.assertIn("VBA.Split(ALL_SHEETS", body)
+        self.assertIn("FindButton(Sheet, HELP_BUTTON, vbNullString)", body)
 
     def test_every_button_macro_shows_the_press_before_its_operation(self) -> None:
         main = procedures(source(MAIN))
@@ -212,14 +205,14 @@ class ButtonSuiteTest(unittest.TestCase):
         self.assertIn("ShowHelpOf CodeName", main["ShowSheetHelpNow"])
         self.assertIn("Notify", main["ShowHelpOf"])
 
-    def test_the_press_case_looks_at_help_and_the_three_commands(self) -> None:
+    def test_the_press_case_looks_at_the_three_commands(self) -> None:
         body = self.cases["CasePressFeedback"]
         self.assertIn("        M_Main.PressShape Button", body)
         self.assertLess(
             body.index("            M_Main.PressShape Button"),
             body.index("            M_Main.ReleaseShape"),
         )
-        self.assertIn('HELP_BUTTON & "," & COMMAND_BUTTONS', body)
+        self.assertIn("VBA.Split(COMMAND_BUTTONS", body)
 
     def test_the_clicked_buttons_are_on_the_sheets_the_template_gives_them(self) -> None:
         for case, sheet, button in (
@@ -269,8 +262,8 @@ class ButtonSuiteTest(unittest.TestCase):
         commands = string_constant(self.text, "RIBBON_COMMAND_CONTROLS").split(",")
         macros = string_constant(self.text, "RIBBON_COMMAND_MACROS").split(",")
         self.assertEqual(dict(zip(commands, macros, strict=True)), ribbon.vba_map("RibbonMacro"))
-        # The macros are those the sheet buttons run, plus the toggle and Help.
-        sheet_buttons = {macro for _, macro, _, _ in COMMANDS} | {HELP[1], navigation_bar.TOGGLE_MACRO[4:]} | {
+        # The macros are those the sheet buttons run, plus the toggle and the Sheet help (ShowSheetHelp).
+        sheet_buttons = {macro for _, macro, _, _ in COMMANDS} | {"ShowSheetHelp", navigation_bar.TOGGLE_MACRO[4:]} | {
             macro for shapes in BANK_COMMANDS.values() for _, macro, _, _ in shapes}
         self.assertEqual(set(macros), sheet_buttons)
         body = self.cases["CaseRibbon"]
