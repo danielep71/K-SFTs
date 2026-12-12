@@ -115,6 +115,14 @@ class LayoutTest(unittest.TestCase):
         self.sheet("README", lambda xml: re.sub(r"<sheetProtection [^>]*/>", "", xml))
         self.assertFinding("README: must be protected")
 
+    def test_print_area_and_titles(self) -> None:
+        rewrite(self.folder / TEMPLATE, "xl/workbook.xml",
+                lambda xml: xml.replace(">Transactions!$C$1:", ">Transactions!$A$1:", 1))
+        self.assertFinding("Transactions: the print area must start in C1")
+        rewrite(self.folder / TEMPLATE, "xl/workbook.xml",
+                lambda xml: re.sub(r"Results!\$1:\$\d+", "Results!$1:$3", xml, count=1))
+        self.assertFinding("Results: the printed pages must repeat rows 1 to 6")
+
     def test_validation_messages(self) -> None:
         self.sheet("NettingSets", lambda xml: re.sub(r' errorTitle="[^"]*" error="[^"]*"', "", xml, count=1))
         self.assertFinding("a validation rule needs an error message")
@@ -123,6 +131,44 @@ class LayoutTest(unittest.TestCase):
         rewrite(self.folder / TEMPLATE, "xl/styles.xml",
                 lambda xml: xml.replace('<name val="Aptos"/>', '<name val="Calibri"/>', 1))
         self.assertFinding("font Calibri: every cell format uses Aptos")
+
+
+class PrintMacroTests(unittest.TestCase):
+    """With macros, every print first ends the print area at the last row with a value."""
+
+    def test_before_print_fits_the_print_areas(self) -> None:
+        workbook = (ROOT / "src/workbook/ThisWorkbook.cls").read_bytes().decode("cp1252")
+        handler = re.search(r"Private Sub Workbook_BeforePrint\(Cancel As Boolean\)(.*?)End Sub", workbook, re.S)
+        self.assertIsNotNone(handler)
+        assert handler is not None
+        self.assertIn("M_Main.FitPrintAreas", handler.group(1))
+        main = (ROOT / "src/workbook/M_Main.bas").read_bytes().decode("cp1252")
+        self.assertRegex(main, r"\r\nPublic Sub FitPrintAreas\(\)\r\n")
+        body = re.search(r"\r\nPrivate Sub FitPrintArea\(ByVal Sheet As Worksheet\)(.*?)\r\nEnd Sub", main, re.S)
+        self.assertIsNotNone(body)
+        assert body is not None
+        # A one-page sheet keeps its area; the search reads values, from the end, by rows; a picture is whole
+        for needed in ("FitToPagesTall", "SearchDirection:=xlPrevious", "SearchOrder:=xlByRows", "PrintTitleRows",
+                       "MSO_PICTURE", "BottomRightCell.Row"):
+            self.assertIn(needed, body.group(1))
+        # Excel does not tell the handler what it prints: Print Entire Workbook prints unselected sheets
+        fit_all = re.search(r"\r\nPublic Sub FitPrintAreas\(\)(.*?)\r\nEnd Sub", main, re.S)
+        assert fit_all is not None
+        self.assertIn("For Each Sheet In ThisWorkbook.Worksheets", fit_all.group(1))
+        self.assertNotIn("SelectedSheets", fit_all.group(1))
+
+    def test_the_print_area_of_readme_holds_its_picture(self) -> None:
+        with zipfile.ZipFile(TEMPLATE) as package:
+            workbook = package.read("xl/workbook.xml").decode("utf-8")
+            pictures = [package.read(name).decode("utf-8") for name in package.namelist()
+                        if name.startswith("xl/drawings/drawing") and name.endswith(".xml")]
+        area = re.search(r">README!\$C\$1:\$[A-Z]+\$(\d+)<", workbook)
+        assert area is not None
+        bottoms = [int(row) + 1 for drawing in pictures for anchor in re.findall(r"<xdr:twoCellAnchor.*?</xdr:twoCellAnchor>",
+                                                                                drawing, re.S)
+                   if "<xdr:pic>" in anchor for row in re.findall(r"<xdr:to>.*?<xdr:row>(\d+)</xdr:row>", anchor, re.S)]
+        self.assertTrue(bottoms)
+        self.assertGreaterEqual(int(area.group(1)), max(bottoms))
 
 
 if __name__ == "__main__":

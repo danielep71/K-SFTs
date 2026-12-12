@@ -1,6 +1,6 @@
-"""Tests of the Help button of every sheet.
+"""Tests of the help of every sheet.
 
-Every Help button runs M_Main.ShowSheetHelp, which shows the text M_Main.SheetHelpText gives for the sheet's code
+The Ribbon's Sheet help runs M_Main.ShowSheetHelp, which shows the text M_Main.SheetHelpText gives for the sheet's code
 name. These tests check that every sheet of the template has a text, that no text is for a sheet that does not
 exist, and that each text fits a message box (under 1,000 characters).
 """

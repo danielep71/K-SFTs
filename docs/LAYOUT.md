@@ -26,7 +26,7 @@ from row 7), and the layout adapts to them, not the reverse.
 | Input cells | Light yellow (`FFF2CC`), unlocked, with a grey border; every other cell is locked | by `tools/build_template.py`: the fill unlocks a cell |
 | Number formats | Dates `yyyy-mm-dd`; amounts `#,##0`, bank figures and tolerances `#,##0.00`; percentages `0.00%` (`0.000%` where a rate has three decimals); counts and integers `0`; a value shown as entered `General` | no |
 | Validation messages | Every validated cell has an input message; every rule (a list, a range, a formula) has an error message too | yes |
-| Printing | Landscape, one page wide; Home, Dashboard and ReconSummary on one page. The Dashboard prints C1:K35 | yes |
+| Printing | Landscape, one page wide; Home, Dashboard and ReconSummary on one page. The print area starts in column C, without the navigation bar and its gutter, and ends at the last filled row and column of the template, or the bottom of a picture; the other sheets repeat their rows down to the table header (the banner, for Params and README) on every page. With macros enabled, every print or print preview first ends the print area of every worksheet at its last row with a value or the bottom of its last picture (`ThisWorkbook.Workbook_BeforePrint`, `M_Main.FitPrintAreas`) | yes |
 | Protection | Every sheet protected, without a password. The input sheets also allow filtering, sorting and inserting rows; Reconciliation and TransactionReconciliation allow filtering | protection by this gate, options by `tools/build_template.py` |
 
 ## Inventory

@@ -18,12 +18,13 @@ Option Explicit
 ' MODULE: ThisWorkbook
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Answer the workbook's events: today only its closing.
+'   Answer the workbook's events: its closing and its printing.
 '
 ' WHY THIS EXISTS
 '   M_Ribbon schedules a second selection of the K-SFTs tab a moment after
 '   the workbook opens; Application.OnTime would reopen a workbook closed
-'   before it runs, so the closing cancels it.
+'   before it runs, so the closing cancels it. The print areas end at the
+'   last filled row only when a sheet prints, as the tables grow and shrink.
 '
 ' INPUTS
 '   None at module level
@@ -33,12 +34,13 @@ Option Explicit
 '
 ' BEHAVIOR
 '   Workbook_BeforeClose: M_Ribbon.CancelTabActivation.
+'   Workbook_BeforePrint: M_Main.FitPrintAreas.
 '
 ' ERROR POLICY
-'   None: the procedure it calls never raises.
+'   None: the procedures they call never raise.
 '
 ' DEPENDENCIES
-'   M_Ribbon
+'   M_Ribbon, M_Main
 '
 ' NOTES
 '   A document module: tools/Sync-KSFT-VBA.ps1 replaces its code, which it
@@ -71,5 +73,27 @@ Private Sub Workbook_BeforeClose(Cancel As Boolean)
 '------------------------------------------------------------------------------
     'The second selection of the tab
         M_Ribbon.CancelTabActivation
+
+End Sub
+
+Private Sub Workbook_BeforePrint(Cancel As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                          PRINT ONLY THE FILLED ROWS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   End the print area of the sheets about to print at their last filled
+'   row, before the print or the print preview.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' FIT
+'------------------------------------------------------------------------------
+    'The print areas of the selected sheets
+        M_Main.FitPrintAreas
 
 End Sub

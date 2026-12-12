@@ -61,8 +61,8 @@ Option Explicit
 '   RunSFT: validate the inputs, calculate and write every output sheet.
 '   ValidateInputs: validate only; findings go to the Checks sheet.
 '   ClearOutputs: empty every output sheet.
-'   ShowSheetHelp: show the help of the active sheet; the Help button of
-'   every sheet calls it. The help opens as soon as the macro has returned
+'   ShowSheetHelp: show the help of the active sheet; the Sheet help of the
+'   Ribbon calls it. The help opens as soon as the macro has returned
 '   (ShowSheetHelpNow, which Excel runs by name), so that the released
 '   button is drawn first; in silent mode it is shown at once.
 '   PressFeedback: show the press of the shape that was clicked; every
@@ -81,6 +81,8 @@ Option Explicit
 '   the sheet, with its load cell and its reconciliation, after a
 '   confirmation. ClearBank_Silent: the same without one.
 '   gSilent: Public flag for silent mode, set by RunSFT_Silent.
+'   FitPrintAreas: end the print area of the sheets about to print at
+'   their last filled row; ThisWorkbook.Workbook_BeforePrint calls it.
 '   Auto_Open: run by Excel when the workbook opens; protects every sheet
 '   for the user interface only and lets the row groups of the README sheet
 '   expand and collapse.
@@ -110,7 +112,7 @@ Option Explicit
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-07
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -962,13 +964,12 @@ Public Sub ShowSheetHelp()
 '                         SHOW THE HELP OF THE SHEET
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Button macro: show what the active sheet is for, how to fill or read it
+'   Ribbon macro: show what the active sheet is for, how to fill or read it
 '   and its rules.
 '
 ' WHY THIS EXISTS
-'   Every sheet has a Help button in the title row, at the same place, so
-'   that the explanation of a sheet is one click away and takes no room above
-'   its table.
+'   The Sheet help of the Ribbon calls it, so that the explanation of a sheet
+'   is one click away and takes no room above its table.
 '
 ' INPUTS
 '   None
@@ -977,15 +978,15 @@ Public Sub ShowSheetHelp()
 '   Nothing
 '
 ' BEHAVIOR
-'   - Shows the press of the button (PressFeedback)
+'   - Shows the press of the clicked shape, if any (PressFeedback)
 '   - In silent mode shows the help of the active sheet at once
 '   - Otherwise notes the code name of the active sheet and has Excel run
 '     ShowSheetHelpNow as soon as this macro has returned, so that Excel has
-'     drawn the released button before the message box opens over it
+'     drawn the sheet before the message box opens over it
 '
 ' ERROR POLICY
 '   An error is reported in a message box, never raised: the macro runs from
-'   a button. If the help cannot be scheduled it is shown at once.
+'   the Ribbon. If the help cannot be scheduled it is shown at once.
 '
 ' DEPENDENCIES
 '   PressFeedback, ShowHelpOf, ShowSheetHelpNow; Application.OnTime
@@ -1053,8 +1054,8 @@ Public Sub ShowSheetHelpNow()
 '   Show the help of the sheet noted by ShowSheetHelp.
 '
 ' WHY THIS EXISTS
-'   Excel runs it after ShowSheetHelp has returned, so that the Help button
-'   has been drawn in its place before the message box opens.
+'   Excel runs it after ShowSheetHelp has returned, so that Excel has drawn
+'   the sheet again before the message box opens.
 '
 ' INPUTS
 '   None
@@ -1434,8 +1435,7 @@ Public Sub PressFeedback()
 '
 ' WHY THIS EXISTS
 '   A shape does not react to a click by itself, so that the user cannot see
-'   that the click was taken, least of all for a Help button that answers
-'   with a message box a moment later.
+'   that the click was taken.
 '
 ' INPUTS
 '   None
@@ -1449,7 +1449,7 @@ Public Sub PressFeedback()
 '   - Finds the shape that was clicked, presses it, lets Excel draw it for
 '     PRESS_HOLD_SECONDS, releases it and lets Excel draw it again for
 '     PRESS_REDRAW_SECONDS, so that a message box opened at once by the
-'     operation (Help) does not appear over a button still drawn pressed
+'     operation does not appear over a button still drawn pressed
 '
 ' ERROR POLICY
 '   Never raises: the feedback must not stop the operation of the button. A
@@ -2012,6 +2012,212 @@ ErrorHandler:
         Err.Raise ErrorNumber, PROC_NAME, "A sheet could not be changed: " & ErrorDescription
 
 End Function
+
+'
+'------------------------------------------------------------------------------
+'
+'                                   PRINTING
+'
+'------------------------------------------------------------------------------
+'
+
+Public Sub FitPrintAreas()
+
+'
+'------------------------------------------------------------------------------
+'                  END THE PRINT AREAS AT THE LAST FILLED ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   End the print area of every worksheet of this workbook at its last
+'   filled row, so that the empty rows of a table are not printed.
+'
+' WHY THIS EXISTS
+'   The input tables hold thousands of formatted empty rows, and the output
+'   tables grow with each run; a fixed print area would print the empty
+'   rows or cut the filled ones. ThisWorkbook.Workbook_BeforePrint calls it
+'   before every print and print preview.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   For each worksheet of this workbook: FitPrintArea. Every worksheet, not
+'   only the selected ones: Excel does not tell the handler what it prints,
+'   and Print Entire Workbook prints sheets that are not selected. The
+'   workbook's Saved flag is kept, so that a print does not ask to save.
+'
+' ERROR POLICY
+'   Best effort: an error leaves the print area as it was and is not
+'   reported, so that it never stops the print.
+'
+' DEPENDENCIES
+'   FitPrintArea
+'
+' NOTES
+'   The template sets the print areas from column C, without the
+'   navigation bar, and the rows repeated on every page
+'   (tools/build_template.py, docs/LAYOUT.md); this moves only their last
+'   row.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.FitPrintAreas"
+
+    Dim ErrorNumber             As Long         'The error's number, not reported
+    Dim WasSaved                As Boolean      'The Saved flag before the change
+    Dim Sheet                   As Worksheet    'A worksheet of this workbook
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Never stop the print
+        On Error GoTo ErrorHandler
+        WasSaved = ThisWorkbook.Saved
+
+'------------------------------------------------------------------------------
+' FIT EACH SELECTED SHEET
+'------------------------------------------------------------------------------
+    'Every worksheet of this workbook, whichever of them Excel prints
+        For Each Sheet In ThisWorkbook.Worksheets
+            FitPrintArea Sheet
+        Next Sheet
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Keep the Saved flag, then exit before the error handler
+        ThisWorkbook.Saved = WasSaved
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error, which never stops the print
+        ErrorNumber = Err.Number
+        Debug.Print PROC_NAME & ": error " & ErrorNumber & " left the print area as it was"
+    'Leave the print as Excel has it
+        On Error Resume Next
+        ThisWorkbook.Saved = WasSaved
+        On Error GoTo 0
+
+End Sub
+
+Private Sub FitPrintArea(ByVal Sheet As Worksheet)
+
+'
+'------------------------------------------------------------------------------
+'                  END ONE PRINT AREA AT ITS LAST FILLED ROW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   End the print area of a sheet that prints on several pages at the last
+'   row with a value in its columns, the bottom of its last picture, or its
+'   repeated rows.
+'
+' WHY THIS EXISTS
+'   FitPrintAreas fits each sheet the same way.
+'
+' INPUTS
+'   Sheet
+'     The worksheet whose print area is fitted.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   A sheet without a print area, or one that prints on one page, is left
+'   alone. The rows searched run to the last row of the used range, so that
+'   an area ended earlier grows again with the table. A picture, such as
+'   the calculation reference of README, is printed whole. The area is
+'   written only when it changes.
+'
+' ERROR POLICY
+'   Excel's errors are raised to FitPrintAreas.
+'
+' DEPENDENCIES
+'   Excel object model: PageSetup, Range.Find, Shapes.
+'
+' NOTES
+'   The type of a picture is written as a number (MSO_PICTURE), so that the
+'   module needs no Office constant.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.FitPrintArea"
+    Const MSO_PICTURE           As Long = 13    'Shape type of a picture (msoPicture)
+
+    Dim Area                    As Range        'The print area as it stands
+    Dim Searched                As Range        'Its columns, down to the used range
+    Dim Found                   As Range        'The last cell with a value
+    Dim LastRow                 As Long         'The last row to print
+    Dim TitleRows               As String       'The rows repeated on every page
+    Dim Picture                 As Object       'A shape of the sheet
+    Dim Fitted                  As String       'The address of the fitted area
+
+'------------------------------------------------------------------------------
+' VALIDATE THE SHEET
+'------------------------------------------------------------------------------
+    'Leave a sheet without a print area, or printed on one page
+        If VBA.Len(Sheet.PageSetup.PrintArea) = 0 Then Exit Sub
+        If VBA.VarType(Sheet.PageSetup.FitToPagesTall) <> vbBoolean Then Exit Sub
+
+'------------------------------------------------------------------------------
+' FIND THE LAST FILLED ROW
+'------------------------------------------------------------------------------
+    'The columns of the area, down to the last row of the used range
+        Set Area = Sheet.Range(Sheet.PageSetup.PrintArea)
+        LastRow = Sheet.UsedRange.Row + Sheet.UsedRange.Rows.Count - 1
+        If LastRow < Area.Row Then LastRow = Area.Row
+        Set Searched = Sheet.Range(Area.Cells(1, 1), Sheet.Cells(LastRow, Area.Column + Area.Columns.Count - 1))
+    'The last cell that shows a value, empty formulas and formatting aside
+        Set Found = Searched.Find(What:="*", After:=Searched.Cells(1, 1), LookIn:=xlValues, _
+            LookAt:=xlPart, SearchOrder:=xlByRows, SearchDirection:=xlPrevious)
+        LastRow = Area.Row
+        If Not Found Is Nothing Then LastRow = Found.Row
+    'Down to the bottom of every picture, which holds no value
+        For Each Picture In Sheet.Shapes
+            If Picture.Type = MSO_PICTURE Then
+                If Picture.BottomRightCell.Row > LastRow Then LastRow = Picture.BottomRightCell.Row
+            End If
+        Next Picture
+    'Never above the rows repeated on every page
+        TitleRows = Sheet.PageSetup.PrintTitleRows
+        If VBA.Len(TitleRows) > 0 Then
+            If Sheet.Range(TitleRows).Row + Sheet.Range(TitleRows).Rows.Count - 1 > LastRow Then
+                LastRow = Sheet.Range(TitleRows).Row + Sheet.Range(TitleRows).Rows.Count - 1
+            End If
+        End If
+
+'------------------------------------------------------------------------------
+' SET THE PRINT AREA
+'------------------------------------------------------------------------------
+    'The same columns, down to that row, written only when it changes
+        Fitted = Sheet.Range(Area.Cells(1, 1), Sheet.Cells(LastRow, Area.Column + Area.Columns.Count - 1)).Address
+        If Fitted <> Area.Address Then Sheet.PageSetup.PrintArea = Fitted
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release the ranges and the shape
+        Set Picture = Nothing
+        Set Found = Nothing
+        Set Searched = Nothing
+        Set Area = Nothing
+
+End Sub
 
 '
 '------------------------------------------------------------------------------

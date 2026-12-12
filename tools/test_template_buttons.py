@@ -2,9 +2,8 @@
 
 Every command on a sheet is a rounded-rectangle shape with its macro assigned, in the title row of the sheet,
 and the template holds no form control. The commands of a sheet form one group, anchored to a cell, right of the
-title and of the frozen columns. The Help button is a shape of its own with an absolute anchor, at the same place
-from the left edge of every sheet, at the far right of the title row. The title texts are in C1 and C2, without
-indent. The sheet order is the template's contract: Home first, README last.
+title and of the frozen columns, ending at least 8 px left of 1,368 px from the left edge of the sheet. No sheet has
+a Help button: the help of a sheet is the Ribbon's Sheet help. The title texts are in C1 and C2, without indent. The sheet order is the template's contract: Home first, README last.
 """
 
 from __future__ import annotations
@@ -29,10 +28,10 @@ TAB_ORDER = ["Home", "Params", "NettingSets", "Transactions", "Dashboard", "Resu
              "Checks", "BankNettingSets", "Reconciliation", "BankTransactions", "TransactionReconciliation",
              "ReconSummary", "TestCatalogue", "FormulaTest", "Basel_vs_CRR", "README"]
 NAVY, BLUE = "1F3864", "DDEBF7"  # BLUE: the light fill of a secondary command, with navy text
-HELP = ("btn_Help", "ShowSheetHelp", "Help", BLUE)
+HELP_BUTTON = "btn_Help"  # the shape no sheet has: the Ribbon's Sheet help runs ShowSheetHelp
 COMMANDS = (("btn_RunSFT", "RunSFT", "Run SFT", NAVY), ("btn_ValidateInputs", "ValidateInputs", "Validate inputs", NAVY),
             ("btn_ClearOutputs", "ClearOutputs", "Clear outputs", BLUE))
-# Sheet: (name, macro, label, fill) of each command shape, in order from the left; every sheet also has HELP.
+# Sheet: (name, macro, label, fill) of each command shape, in order from the left.
 # RUN_SHEETS carry the three commands of a run; the two bank sheets load or clear their own figures (#366).
 RUN_SHEETS = {"NettingSets": COMMANDS, "Transactions": COMMANDS, "Results": COMMANDS}
 BANK_COMMANDS = {
@@ -41,8 +40,7 @@ BANK_COMMANDS = {
 COMMAND_SHEETS = RUN_SHEETS | BANK_COMMANDS
 EMU = 9525
 GAP_PX = 8
-HELP_LEFT_PX = 1368  # the place of the Help button from the left edge of every sheet
-HELP_TOP_PX = 33  # 1 px into row 2, under the 24 pt (32 px) row 1
+COMMANDS_RIGHT_PX = 1368  # the commands end at least GAP_PX left of this place from the left edge of every sheet
 TITLE_ROW_BOTTOM_PX = 32 + 35  # row 2 is 26.1 pt
 PX_PER_UNIT = 8  # 11 pt metrics, as the layout is drawn
 SMALLEST_PX_PER_UNIT = 7  # the 10 pt metrics of the template's own font, the narrowest a column can come out
@@ -157,7 +155,7 @@ class TemplateButtonTests(unittest.TestCase):
 
     def test_every_sheet_has_the_expected_shapes_with_their_macros(self) -> None:
         for name in TAB_ORDER:
-            expected = COMMAND_SHEETS.get(name, ()) + (HELP,)
+            expected = COMMAND_SHEETS.get(name, ())
             found = []
             for shape in self.drawing(name).iter(XDR + "sp"):
                 if shape_name(shape).startswith("btn_"):
@@ -172,7 +170,7 @@ class TemplateButtonTests(unittest.TestCase):
 
     def test_every_macro_of_a_button_is_a_public_procedure_of_m_main(self) -> None:
         source = MAIN_MODULE.read_bytes().decode("cp1252")
-        for macro in {macro for shapes in (*COMMAND_SHEETS.values(), (HELP,)) for _, macro, _, _ in shapes}:
+        for macro in {macro for shapes in COMMAND_SHEETS.values() for _, macro, _, _ in shapes}:
             self.assertRegex(source, rf"\nPublic Sub {macro}\(\)\r?\n", macro)
 
     def test_shape_identifiers_are_unique_in_each_drawing(self) -> None:
@@ -181,40 +179,14 @@ class TemplateButtonTests(unittest.TestCase):
                                                                          ).decode("utf-8"))
             self.assertEqual(len(ids), len(set(ids)), name)
 
-    def test_the_help_button_has_the_same_fixed_place_on_every_sheet(self) -> None:
-        # A shape of its own, not moving with the cells, at the same distance from the left edge of every sheet,
-        # in the title row, clear of the title, of the commands and of every other value of the title row, and
-        # inside the title bands.
+    def test_no_sheet_has_a_help_button(self) -> None:
+        # The help of a sheet is the Ribbon's Sheet help; a Help shape on the sheet would only repeat it.
         for name in TAB_ORDER:
-            sheet = self.sheet(name)
-            drawing = self.drawing(name)
-            anchors = [anchor for anchor in drawing if "btn_Help" in [shape_name(item) for item in anchor.iter(XDR + "sp")]]
-            self.assertEqual(len(anchors), 1, name)
-            anchor = anchors[0]
-            self.assertEqual(anchor.tag, XDR + "absoluteAnchor", name)
-            self.assertEqual(len(list(anchor.iter(XDR + "sp"))), 1, name)
-            position, size = anchor.find(XDR + "pos"), anchor.find(XDR + "ext")
-            assert position is not None and size is not None
-            left, top = int(position.attrib["x"]) // EMU, int(position.attrib["y"]) // EMU
-            right, bottom = left + int(size.attrib["cx"]) // EMU, top + int(size.attrib["cy"]) // EMU
-            self.assertEqual((left, top), (HELP_LEFT_PX, HELP_TOP_PX), name)
-            self.assertLessEqual(bottom, TITLE_ROW_BOTTOM_PX, name)
-            shape_position = anchor.find(f"{XDR}sp/{XDR}spPr/{A}xfrm/{A}off")
-            assert shape_position is not None
-            self.assertEqual((shape_position.attrib["x"], shape_position.attrib["y"]),
-                             (position.attrib["x"], position.attrib["y"]), name)
-            lefts = column_lefts(sheet, PX_PER_UNIT)
-            title = re.search(r'<c r="C2"[^>]*t="s"[^>]*><v>(\d+)</v>', sheet)
-            assert title is not None
-            strings = [re.sub("<[^>]+>", "", item) for item in
-                       re.findall(r"<si>(.*?)</si>", self.package.read("xl/sharedStrings.xml").decode("utf-8"), re.S)]
-            self.assertLess(lefts[2] + TITLE_PX_PER_CHARACTER * len(strings[int(title.group(1))]), left,
-                            f"{name}: the Help button covers the title")
-            # The title bands reach under the whole button, with the narrowest columns the template can come out with.
-            narrow = column_lefts(sheet, SMALLEST_PX_PER_UNIT)
-            self.assertGreaterEqual(narrow[band_last_column(sheet)], right, f"{name}: the bands end before Help")
+            shapes = [shape_name(shape) for shape in self.drawing(name).iter(XDR + "sp")]
+            self.assertNotIn(HELP_BUTTON, shapes, name)
+            self.assertFalse([anchor for anchor in self.drawing(name) if anchor.tag == XDR + "absoluteAnchor"], name)
 
-    def test_the_commands_sit_in_one_group_clear_of_the_title_the_frozen_columns_and_help(self) -> None:
+    def test_the_commands_sit_in_one_group_clear_of_the_title_and_the_frozen_columns(self) -> None:
         for name in TAB_ORDER:
             # The groups of the navigation bar (tools/navigation_bar.py) are not commands.
             groups = [anchor for anchor in self.drawing(name)
@@ -254,8 +226,8 @@ class TemplateButtonTests(unittest.TestCase):
                 if shape is not next(anchor.iter(XDR + "sp")):
                     self.assertEqual(left - edge, GAP_PX, f"{name}: {shape_name(shape)}")
                 edge = left + int(extent.attrib["cx"]) // EMU
-            # The last command ends at least GAP_PX left of the Help button.
-            self.assertLessEqual(edge + GAP_PX, HELP_LEFT_PX, name)
+            # The last command ends at least GAP_PX left of the right limit of the commands.
+            self.assertLessEqual(edge + GAP_PX, COMMANDS_RIGHT_PX, name)
 
     def test_every_sheet_freezes_its_title_rows_so_that_the_buttons_never_scroll(self) -> None:
         for name in TAB_ORDER:
