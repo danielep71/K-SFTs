@@ -7,9 +7,9 @@ Option Explicit
 ' MODULE: M_Ribbon
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Answer the callbacks of the workbook's K-SFTs Ribbon tab (#342): run the
-'   existing M_Main macro of a command and activate the sheet of a Go to
-'   entry.
+'   Answer the callbacks of the workbook's K-SFTs Ribbon tab (#342): select
+'   the tab when the workbook opens, run the existing M_Main macro of a
+'   command and activate the sheet of a Go to entry.
 '
 ' WHY THIS EXISTS
 '   The tab is defined in src/workbook/customUI14.xml, which names its
@@ -26,6 +26,10 @@ Option Explicit
 '
 ' BEHAVIOR
 '   Manages:
+'     - RibbonOnLoad: select the K-SFTs tab when the Ribbon loads, and once
+'       more TAB_RETRY_SECONDS later (ActivateRibbonTab), for an add-in
+'       that takes the selection when its own tab loads; CancelTabActivation
+'       cancels that second selection when the workbook closes first
 '     - RibbonAction: run the macro mapped to a command control
 '     - RibbonGoTo: activate the sheet mapped to a Go to control, found by
 '       its code name, so that a renamed sheet tab cannot break the entry
@@ -48,7 +52,9 @@ Option Explicit
 '   workbook; the navigation bar of the sheets needs no macro.
 '
 ' PUBLIC SURFACE
-'   RibbonAction, RibbonGoTo: the callbacks the Ribbon source names.
+'   RibbonOnLoad, RibbonAction, RibbonGoTo: the callbacks the Ribbon source
+'   names. ActivateRibbonTab: run by Application.OnTime.
+'   CancelTabActivation: called by ThisWorkbook.Workbook_BeforeClose.
 '   RibbonMacro, RibbonSheet: the maps behind them.
 '   These are a host-only surface like the M_Main macros: they are not
 '   listed in docs/PUBLIC_API.txt, which lists src/modules only.
@@ -60,7 +66,7 @@ Option Explicit
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -68,6 +74,197 @@ Option Explicit
 '------------------------------------------------------------------------------
     'Title of every message box
     Private Const MSG_TITLE             As String = "K-SFTs"    'The project name
+
+    'The tab of customUI14.xml selected when the workbook opens
+    Private Const RIBBON_TAB_ID         As String = "sfTab"     'The id of the K-SFTs tab
+    Private Const TAB_RETRY_SECONDS     As Long = 3             'Delay of the second selection
+
+'------------------------------------------------------------------------------
+' PRIVATE STATE
+'------------------------------------------------------------------------------
+    Private mRibbon                     As IRibbonUI            'The Ribbon, from RibbonOnLoad
+    Private mTabAt                      As Date                 'When the second selection runs; 0 for none
+    Private mTabName                    As String               'The procedure it was scheduled with
+
+
+Public Sub RibbonOnLoad( _
+    ByVal Ribbon As IRibbonUI)
+
+'
+'------------------------------------------------------------------------------
+'                 SELECT THE K-SFTS TAB WHEN THE RIBBON LOADS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Keep the Ribbon Excel passes when it loads the tab, select the K-SFTs
+'   tab, and schedule its selection once more (ScheduleTabActivation).
+'
+' WHY THIS EXISTS
+'   Excel opens a workbook on its Home tab. An add-in that loads its own
+'   tab after this one (think-cell, for example) takes the selection away,
+'   hence the second selection a moment later.
+'
+' INPUTS
+'   Ribbon
+'     The Ribbon Excel passes to the onLoad callback
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Stores the Ribbon, selects RIBBON_TAB_ID, schedules ActivateRibbonTab.
+'
+' ERROR POLICY
+'   Best effort: a tab that cannot be selected never stops the load.
+'
+' DEPENDENCIES
+'   IRibbonUI.ActivateTab (Office 2010 and later), ScheduleTabActivation
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' SELECT THE TAB
+'------------------------------------------------------------------------------
+    'Keep the Ribbon for the second selection
+        Set mRibbon = Ribbon
+    'Select the tab, without letting a failure stop the load
+        On Error Resume Next
+        Ribbon.ActivateTab RIBBON_TAB_ID
+        On Error GoTo 0
+    'Select it once more in a moment
+        ScheduleTabActivation
+
+End Sub
+
+Public Sub ActivateRibbonTab()
+
+'
+'------------------------------------------------------------------------------
+'                       SELECT THE K-SFTS TAB ONCE MORE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Select the K-SFTs tab again, TAB_RETRY_SECONDS after the Ribbon loaded,
+'   for an add-in that took the selection when its own tab loaded.
+'
+' WHY THIS EXISTS
+'   Application.OnTime runs it once, scheduled by RibbonOnLoad.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Selects the tab only while this workbook is the active one, so that
+'   another open workbook keeps its own tab. Only the load of the workbook
+'   schedules it: a tab the user chooses later is left alone. Excel cannot
+'   say which tab is selected, so a tab chosen within those seconds is
+'   replaced.
+'
+' ERROR POLICY
+'   Never raises: the tab stays where it is when it cannot be selected.
+'
+' DEPENDENCIES
+'   IRibbonUI.ActivateTab
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Leave the tab where it is on any error
+        On Error GoTo ErrorHandler
+    'Nothing is scheduled any more
+        mTabAt = 0
+        mTabName = vbNullString
+
+'------------------------------------------------------------------------------
+' SELECT THE TAB
+'------------------------------------------------------------------------------
+    'Select the tab while this workbook is the active one
+        If Not mRibbon Is Nothing Then
+            If Application.ActiveWorkbook Is ThisWorkbook Then
+                mRibbon.ActivateTab RIBBON_TAB_ID
+            End If
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Leave before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'The tab stays where it is
+        Err.Clear
+
+End Sub
+
+Public Sub CancelTabActivation()
+
+'
+'------------------------------------------------------------------------------
+'                    CANCEL THE SECOND SELECTION OF THE TAB
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Cancel the scheduled selection of the tab, when there is one.
+'
+' WHY THIS EXISTS
+'   Application.OnTime reopens a closed workbook to run its procedure:
+'   without this, a workbook closed within TAB_RETRY_SECONDS of opening
+'   would open again.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Cancels the OnTime entry of ScheduleTabActivation and forgets it.
+'   ThisWorkbook.Workbook_BeforeClose calls it.
+'
+' ERROR POLICY
+'   Never raises: a selection that already ran cannot be cancelled, and
+'   that is the expected case.
+'
+' DEPENDENCIES
+'   Application.OnTime
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CANCEL
+'------------------------------------------------------------------------------
+    'Cancel the entry that is still waiting
+        On Error Resume Next
+        If mTabAt <> 0 Then
+            Application.OnTime mTabAt, mTabName, , False
+        End If
+        On Error GoTo 0
+    'Forget it
+        mTabAt = 0
+        mTabName = vbNullString
+
+End Sub
 
 
 Public Sub RibbonAction( _
@@ -423,3 +620,38 @@ Public Function RibbonSheet( _
         End Select
 
 End Function
+
+Private Sub ScheduleTabActivation()
+
+'
+'------------------------------------------------------------------------------
+'                   SCHEDULE THE SECOND SELECTION OF THE TAB
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Schedule ActivateRibbonTab TAB_RETRY_SECONDS from now, by the name of
+'   this workbook, quoted with an apostrophe doubled, as Excel requires.
+'
+' ERROR POLICY
+'   Never raises: when it cannot be scheduled, the tab is not selected
+'   again.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' SCHEDULE
+'------------------------------------------------------------------------------
+    'Run ActivateRibbonTab once, in a moment
+        On Error GoTo Failed
+        mTabAt = Now + VBA.TimeSerial(0, 0, TAB_RETRY_SECONDS)
+        mTabName = "'" & VBA.Replace(ThisWorkbook.Name, "'", "''") & "'!M_Ribbon.ActivateRibbonTab"
+        Application.OnTime mTabAt, mTabName
+        Exit Sub
+
+Failed:
+    'Nothing is scheduled
+        mTabAt = 0
+        mTabName = vbNullString
+
+End Sub

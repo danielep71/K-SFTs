@@ -145,6 +145,23 @@ class EvidenceTest(unittest.TestCase):
             (folder / "exported/Module1.bas").write_bytes(b"x")
         self.assertFinding(extra, "Module1.bas: not a VBA component of the commit")
 
+    def test_a_document_module_is_compared_by_its_code(self) -> None:
+        self.assertIn("ThisWorkbook.cls", check_excel_run.document_modules(ROOT, COMMIT))
+        # Excel writes the header of ThisWorkbook and may keep blank lines around its code.
+        def excel_header(folder: Path) -> None:
+            path = folder / "exported/ThisWorkbook.cls"
+            text = path.read_bytes().decode("cp1252")
+            code = text[text.index("\r\n\r\n"):]
+            path.write_bytes(("VERSION 1.0 CLASS\r\nBEGIN\r\n  MultiUse = -1  'True\r\nEND\r\n"
+                              'Attribute VB_Name = "ThisWorkbook"\r\n'
+                              "Attribute VB_Exposed = True\r\n\r\n" + code + "\r\n\r\n")
+                             .encode("cp1252"))
+        self.assertEqual(findings(excel_header), [])
+        self.assertFinding(edit("exported/ThisWorkbook.cls", "CancelTabActivation",
+                                "CancelTabActivationX"), "ThisWorkbook.cls: differs")
+        self.assertFinding(lambda folder: (folder / "exported/ThisWorkbook.cls").unlink(),
+                           "ThisWorkbook.cls: not exported")
+
     def test_incomplete_logs(self) -> None:
         def truncate(folder: Path) -> None:
             lines = (folder / "examples.log").read_bytes().splitlines()

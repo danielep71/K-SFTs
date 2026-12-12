@@ -48,7 +48,8 @@ records the run with that.
 Before the workbook is opened the script lists the worksheet and ThisWorkbook
 modules in the source and asks whether to replace their code as well. Answer
 N for a workbook built from a newer template, whose sheet code must stay as
-it is. -IncludeSheets or -SkipSheets gives the answer in advance.
+it is. -IncludeSheets or -SkipSheets gives the answer in advance; a workbook
+built with -FromTemplate takes the source's code without asking.
 
 .NOTES
 Requirements:
@@ -642,7 +643,8 @@ function Export-RunEvidence {
     # export the workbook's modules for check_excel_run.py.
     param(
         [Parameter(Mandatory = $true)]$VBProject,
-        [Parameter(Mandatory = $true)][string]$FolderPath
+        [Parameter(Mandatory = $true)][string]$FolderPath,
+        [string[]]$DocumentNames = @()
     )
 
     $exportedPath = Join-Path $FolderPath "exported"
@@ -667,6 +669,11 @@ function Export-RunEvidence {
         $type = [int]$component.Type
         if ($extensions.ContainsKey($type)) {
             $component.Export((Join-Path $exportedPath ($component.Name + $extensions[$type])))
+            $count++
+        } elseif ($type -eq $vbext_ct_Document -and $DocumentNames -contains $component.Name) {
+            # A document module the repository tracks (ThisWorkbook): the
+            # other sheet modules are Excel's own and not exported.
+            $component.Export((Join-Path $exportedPath ($component.Name + ".cls")))
             $count++
         }
     }
@@ -826,15 +833,17 @@ try {
 
     # Worksheet and ThisWorkbook modules: their code is replaced only when the
     # user agrees, so that a workbook built from a newer template can keep
-    # its own sheet code.
+    # its own sheet code. A workbook built here from the template (-FromTemplate)
+    # has no sheet code of its own, so it takes the source's without asking,
+    # unless -SkipSheets says otherwise.
     if ($IncludeSheets -and $SkipSheets) {
         throw "Use -IncludeSheets or -SkipSheets, not both."
     }
 
     $documentFiles = @($sourceFiles | Where-Object { Test-DocumentSource -SourcePath $_.FullName })
     if ($documentFiles.Count -gt 0) {
-        $importSheets = [bool]$IncludeSheets
-        if (-not $IncludeSheets -and -not $SkipSheets) {
+        $importSheets = [bool]$IncludeSheets -or ([bool]$FromTemplate -and -not $SkipSheets)
+        if (-not $importSheets -and -not $SkipSheets) {
             Write-Host "Worksheet and ThisWorkbook modules in the source:"
             foreach ($file in $documentFiles) {
                 Write-Host ("  {0}" -f (Get-VbaComponentName -SourcePath $file.FullName))
@@ -954,7 +963,13 @@ try {
     }
 
     if ($null -ne $evidencePath) {
-        $exportedCount = Export-RunEvidence -VBProject $vbProject -FolderPath $evidencePath
+        # The document modules tools\vba-projects.json tracks are exported too.
+        $manifestPath = Join-Path (Join-Path $repoFullPath "tools") "vba-projects.json"
+        $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $documentNames = @(foreach ($entry in @($manifest.document_modules)) {
+            [System.IO.Path]::GetFileNameWithoutExtension([string]$entry)
+        })
+        $exportedCount = Export-RunEvidence -VBProject $vbProject -FolderPath $evidencePath -DocumentNames $documentNames
         Write-Host "Evidence:   $exportedCount modules exported to $(Join-Path $evidencePath 'exported'); earlier run files removed"
     }
 
