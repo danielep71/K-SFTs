@@ -2028,8 +2028,8 @@ Public Sub FitPrintAreas()
 '                  END THE PRINT AREAS AT THE LAST FILLED ROW
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   End the print area of every sheet about to print at its last filled
-'   row, so that the empty rows of a table are not printed.
+'   End the print area of every worksheet of this workbook at its last
+'   filled row, so that the empty rows of a table are not printed.
 '
 ' WHY THIS EXISTS
 '   The input tables hold thousands of formatted empty rows, and the output
@@ -2044,7 +2044,9 @@ Public Sub FitPrintAreas()
 '   Nothing
 '
 ' BEHAVIOR
-'   For each worksheet selected in the active window: FitPrintArea. The
+'   For each worksheet of this workbook: FitPrintArea. Every worksheet, not
+'   only the selected ones: Excel does not tell the handler what it prints,
+'   and Print Entire Workbook prints sheets that are not selected. The
 '   workbook's Saved flag is kept, so that a print does not ask to save.
 '
 ' ERROR POLICY
@@ -2071,7 +2073,7 @@ Public Sub FitPrintAreas()
 
     Dim ErrorNumber             As Long         'The error's number, not reported
     Dim WasSaved                As Boolean      'The Saved flag before the change
-    Dim Sheet                   As Object       'A selected sheet
+    Dim Sheet                   As Worksheet    'A worksheet of this workbook
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -2083,12 +2085,10 @@ Public Sub FitPrintAreas()
 '------------------------------------------------------------------------------
 ' FIT EACH SELECTED SHEET
 '------------------------------------------------------------------------------
-    'Only the sheets of this workbook that are about to print
-        If ActiveWorkbook Is ThisWorkbook Then
-            For Each Sheet In ActiveWindow.SelectedSheets
-                If TypeOf Sheet Is Worksheet Then FitPrintArea Sheet
-            Next Sheet
-        End If
+    'Every worksheet of this workbook, whichever of them Excel prints
+        For Each Sheet In ThisWorkbook.Worksheets
+            FitPrintArea Sheet
+        Next Sheet
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -2119,15 +2119,35 @@ Private Sub FitPrintArea(ByVal Sheet As Worksheet)
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   End the print area of a sheet that prints on several pages at the last
-'   row with a value in its columns, or at its repeated rows.
+'   row with a value in its columns, the bottom of its last picture, or its
+'   repeated rows.
+'
+' WHY THIS EXISTS
+'   FitPrintAreas fits each sheet the same way.
+'
+' INPUTS
+'   Sheet
+'     The worksheet whose print area is fitted.
+'
+' RETURNS
+'   Nothing
 '
 ' BEHAVIOR
 '   A sheet without a print area, or one that prints on one page, is left
 '   alone. The rows searched run to the last row of the used range, so that
-'   an area ended earlier grows again with the table.
+'   an area ended earlier grows again with the table. A picture, such as
+'   the calculation reference of README, is printed whole. The area is
+'   written only when it changes.
 '
 ' ERROR POLICY
 '   Excel's errors are raised to FitPrintAreas.
+'
+' DEPENDENCIES
+'   Excel object model: PageSetup, Range.Find, Shapes.
+'
+' NOTES
+'   The type of a picture is written as a number (MSO_PICTURE), so that the
+'   module needs no Office constant.
 '
 ' UPDATED
 '   2026-12-12
@@ -2137,12 +2157,15 @@ Private Sub FitPrintArea(ByVal Sheet As Worksheet)
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Main.FitPrintArea"
+    Const MSO_PICTURE           As Long = 13    'Shape type of a picture (msoPicture)
 
     Dim Area                    As Range        'The print area as it stands
     Dim Searched                As Range        'Its columns, down to the used range
     Dim Found                   As Range        'The last cell with a value
     Dim LastRow                 As Long         'The last row to print
     Dim TitleRows               As String       'The rows repeated on every page
+    Dim Picture                 As Object       'A shape of the sheet
+    Dim Fitted                  As String       'The address of the fitted area
 
 '------------------------------------------------------------------------------
 ' VALIDATE THE SHEET
@@ -2164,6 +2187,12 @@ Private Sub FitPrintArea(ByVal Sheet As Worksheet)
             LookAt:=xlPart, SearchOrder:=xlByRows, SearchDirection:=xlPrevious)
         LastRow = Area.Row
         If Not Found Is Nothing Then LastRow = Found.Row
+    'Down to the bottom of every picture, which holds no value
+        For Each Picture In Sheet.Shapes
+            If Picture.Type = MSO_PICTURE Then
+                If Picture.BottomRightCell.Row > LastRow Then LastRow = Picture.BottomRightCell.Row
+            End If
+        Next Picture
     'Never above the rows repeated on every page
         TitleRows = Sheet.PageSetup.PrintTitleRows
         If VBA.Len(TitleRows) > 0 Then
@@ -2175,14 +2204,15 @@ Private Sub FitPrintArea(ByVal Sheet As Worksheet)
 '------------------------------------------------------------------------------
 ' SET THE PRINT AREA
 '------------------------------------------------------------------------------
-    'The same columns, down to that row
-        Sheet.PageSetup.PrintArea = Sheet.Range(Area.Cells(1, 1), _
-            Sheet.Cells(LastRow, Area.Column + Area.Columns.Count - 1)).Address
+    'The same columns, down to that row, written only when it changes
+        Fitted = Sheet.Range(Area.Cells(1, 1), Sheet.Cells(LastRow, Area.Column + Area.Columns.Count - 1)).Address
+        If Fitted <> Area.Address Then Sheet.PageSetup.PrintArea = Fitted
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
 '------------------------------------------------------------------------------
-    'Release the ranges
+    'Release the ranges and the shape
+        Set Picture = Nothing
         Set Found = Nothing
         Set Searched = Nothing
         Set Area = Nothing

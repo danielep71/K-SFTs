@@ -74,12 +74,14 @@ to v1.0.0.
   Dashboard and ReconSummary on one page; no data column, row, formula or
   defined name moved. The print area of every sheet starts in column C,
   without the navigation bar, and ends at the last filled row and column of
-  the template, so an empty input sheet no longer prints dozens of blank
+  the template (or the bottom of a picture, such as the calculation reference
+  of README), so an empty input sheet no longer prints dozens of blank
   pages; every sheet but the three one-page ones repeats its rows down to the
   table header on each page. With macros enabled, `Workbook_BeforePrint`
   calls the new `M_Main.FitPrintAreas` before every print or print preview,
-  which ends the print area of each sheet being printed at its last row with
-  a value, so the rows a user added are printed too.
+  which ends the print area of every worksheet at its last row with a value
+  or the bottom of its last picture, so the rows a user added are printed
+  too, also by Print Entire Workbook.
 - A navigation bar in column A of every sheet, and a triangle that hides and
   shows it (#341). The bar lists the 18 sheets in six sections (Start,
   Inputs, Outputs, Reconciliation, Tests, Reference), each sheet a button with

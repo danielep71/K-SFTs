@@ -147,9 +147,28 @@ class PrintMacroTests(unittest.TestCase):
         body = re.search(r"\r\nPrivate Sub FitPrintArea\(ByVal Sheet As Worksheet\)(.*?)\r\nEnd Sub", main, re.S)
         self.assertIsNotNone(body)
         assert body is not None
-        # A one-page sheet keeps its area; the search reads values, from the end, by rows
-        for needed in ("FitToPagesTall", "SearchDirection:=xlPrevious", "SearchOrder:=xlByRows", "PrintTitleRows"):
+        # A one-page sheet keeps its area; the search reads values, from the end, by rows; a picture is whole
+        for needed in ("FitToPagesTall", "SearchDirection:=xlPrevious", "SearchOrder:=xlByRows", "PrintTitleRows",
+                       "MSO_PICTURE", "BottomRightCell.Row"):
             self.assertIn(needed, body.group(1))
+        # Excel does not tell the handler what it prints: Print Entire Workbook prints unselected sheets
+        fit_all = re.search(r"\r\nPublic Sub FitPrintAreas\(\)(.*?)\r\nEnd Sub", main, re.S)
+        assert fit_all is not None
+        self.assertIn("For Each Sheet In ThisWorkbook.Worksheets", fit_all.group(1))
+        self.assertNotIn("SelectedSheets", fit_all.group(1))
+
+    def test_the_print_area_of_readme_holds_its_picture(self) -> None:
+        with zipfile.ZipFile(TEMPLATE) as package:
+            workbook = package.read("xl/workbook.xml").decode("utf-8")
+            pictures = [package.read(name).decode("utf-8") for name in package.namelist()
+                        if name.startswith("xl/drawings/drawing") and name.endswith(".xml")]
+        area = re.search(r">README!\$C\$1:\$[A-Z]+\$(\d+)<", workbook)
+        assert area is not None
+        bottoms = [int(row) + 1 for drawing in pictures for anchor in re.findall(r"<xdr:twoCellAnchor.*?</xdr:twoCellAnchor>",
+                                                                                drawing, re.S)
+                   if "<xdr:pic>" in anchor for row in re.findall(r"<xdr:to>.*?<xdr:row>(\d+)</xdr:row>", anchor, re.S)]
+        self.assertTrue(bottoms)
+        self.assertGreaterEqual(int(area.group(1)), max(bottoms))
 
 
 if __name__ == "__main__":

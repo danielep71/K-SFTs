@@ -1607,10 +1607,18 @@ for sheet in wb.worksheets():
     sheet.set_vba_name(CODE_NAMES[sheet.get_name()])
 
 def filled_extent(ws: Any) -> tuple[int, int]:
-    """The last row and column (zero-based) of a cell with a value or a formula, below the banner; a
-    formatted empty cell, such as an empty input row, does not count."""
+    """The last row and column (zero-based) of a cell with a value or a formula, below the banner, or of
+    an image, such as the calculation reference of README; a formatted empty cell, such as an empty input
+    row, does not count."""
     cells = [(row, col) for row, columns in ws.table.items() if row >= layout.BANNER_ROWS
              for col, cell in columns.items() if type(cell).__name__ != "Blank"]
+    for image in ws.images:
+        # The cell under the bottom-right corner, placed as xlsxwriter places the image when it writes it.
+        width = image._width * image._x_scale * 96.0 / image._x_dpi
+        height = image._height * image._y_scale * 96.0 / image._y_dpi
+        corner = ws._position_object_emus(image._col, image._row, image._x_offset, image._y_offset, width,
+                                          height, image._anchor)
+        cells.append((corner[5], corner[4]))
     return max(row for row, _ in cells), max(col for _, col in cells)
 
 
