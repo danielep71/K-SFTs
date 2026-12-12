@@ -56,7 +56,7 @@ Option Private Module
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-07
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -284,7 +284,11 @@ Option Private Module
     Public Const HC_HEADERS         As String = "HC_Key|Asset type|Issuer category|Credit quality|" & _
         "Residual maturity|Haircut H10|Regimes"     'Haircut table headers
     Public Const RW_HEADERS         As String = "RW_Key|Exposure class|Grade|Risk weight|Regimes"   'Risk-weight table headers
-    Public Const FX_HEADERS         As String = "FX_Ccy||Units of reporting ccy per 1 unit"         'FX table headers
+    Public Const FX_HEADERS         As String = "Currency Code||Units of ccy per 1 unit of reporting ccy"   'FX table headers
+
+    'The rate header of the FX table before the market quote (#397): a workbook
+    'that still has it gets a note to invert every rate and rename the header
+    Public Const FX_HEADER_BEFORE_MARKET    As String = "Units of reporting ccy per 1 unit"     'Old rate header
 
     'Header texts of the two parameter columns
     Public Const PRM_CODE_HEADER    As String = "Code"      'Params header of the code column

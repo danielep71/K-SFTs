@@ -43,8 +43,8 @@ Nothing in the code, the template or its data was changed.
 | [Inputs per netting set and leg](#inputs) | 16 | 0 | 0 | 0 | 16 |
 | [Regimes column](#regimes-column) | 1 | 0 | 0 | 1 | 0 |
 | [Risk-weight table](#risk-weight-table) | 34 | 0 | 0 | 34 | 0 |
-| [FX rates](#fx-rates) | 5 | 0 | 0 | 0 | 5 |
-| **Total** | **119** | **50** | **4** | **40** | **25** |
+| [FX rates](#fx-rates) | 30 | 0 | 0 | 0 | 30 |
+| **Total** | **144** | **50** | **4** | **40** | **50** |
 
 The 36 rows of Tables 1, 3 and 4 that the code scales also have a 5-day and
 a 20-day value in the CRR: the 72 values derived by the code differ from the
@@ -303,14 +303,41 @@ The template's own reference column is shown for each.
 
 ## 💱 FX rates
 
-Units of the reporting currency per unit of each currency; labelled
-*illustrative - replace with market rates* on Params. K-SFTs sources no
-market data ([assumptions](README.md#assumptions-and-scope)).
+Units of each currency per 1 unit of the reporting currency, as the market
+quotes them (EUR/USD 1.16 is 1.16 with EUR): the euro and the currencies of
+the ECB reference rates, at the ECB fixings of the demo reporting date,
+2026-09-30. K-SFTs sources no market data
+([assumptions](README.md#assumptions-and-scope)); the user replaces them.
 
 | Row | Template value | CRR value | Locator | Result |
 | --- | --- | --- | --- | --- |
 | X01 `EUR` | 1 | None | — | user-input assumption |
-| X02 `USD` | 0.86 | None | — | user-input assumption |
-| X03 `GBP` | 1.16 | None | — | user-input assumption |
-| X04 `JPY` | 0.0058 | None | — | user-input assumption |
-| X05 `CHF` | 1.07 | None | — | user-input assumption |
+| X02 `AUD` | 1.6297 | None | — | user-input assumption |
+| X03 `BRL` | 5.9077 | None | — | user-input assumption |
+| X04 `CAD` | 1.6105 | None | — | user-input assumption |
+| X05 `CHF` | 0.9478 | None | — | user-input assumption |
+| X06 `CNY` | 7.613 | None | — | user-input assumption |
+| X07 `CZK` | 24.44 | None | — | user-input assumption |
+| X08 `DKK` | 7.4755 | None | — | user-input assumption |
+| X09 `GBP` | 0.85463 | None | — | user-input assumption |
+| X10 `HKD` | 8.9095 | None | — | user-input assumption |
+| X11 `HUF` | 366.2 | None | — | user-input assumption |
+| X12 `IDR` | 20315.34 | None | — | user-input assumption |
+| X13 `ILS` | 3.4901 | None | — | user-input assumption |
+| X14 `INR` | 108.8205 | None | — | user-input assumption |
+| X15 `ISK` | 137 | None | — | user-input assumption |
+| X16 `JPY` | 178.27 | None | — | user-input assumption |
+| X17 `KRW` | 1539.06 | None | — | user-input assumption |
+| X18 `MXN` | 20.5816 | None | — | user-input assumption |
+| X19 `MYR` | 4.6306 | None | — | user-input assumption |
+| X20 `NOK` | 10.9015 | None | — | user-input assumption |
+| X21 `NZD` | 2.0115 | None | — | user-input assumption |
+| X22 `PHP` | 71.204 | None | — | user-input assumption |
+| X23 `PLN` | 4.369 | None | — | user-input assumption |
+| X24 `RON` | 5.2788 | None | — | user-input assumption |
+| X25 `SEK` | 11.331 | None | — | user-input assumption |
+| X26 `SGD` | 1.4503 | None | — | user-input assumption |
+| X27 `THB` | 38.113 | None | — | user-input assumption |
+| X28 `TRY` | 55.6596 | None | — | user-input assumption |
+| X29 `USD` | 1.1355 | None | — | user-input assumption |
+| X30 `ZAR` | 18.6123 | None | — | user-input assumption |

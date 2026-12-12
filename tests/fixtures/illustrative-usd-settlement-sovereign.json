@@ -30,7 +30,7 @@
             "asset_code": "CASH",
             "market_value_amount": 50000000,
             "currency_code": "USD",
-            "fx_rate": 0.86
+            "fx_rate": 1.1355
           }
         }
       ],
@@ -46,7 +46,7 @@
             "security_maturity_date": "2036-02-15",
             "market_value_amount": 51000000,
             "currency_code": "USD",
-            "fx_rate": 0.86
+            "fx_rate": 1.1355
           }
         }
       ]

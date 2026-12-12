@@ -238,7 +238,8 @@ README = [
     ("2. Parameters", "Params: reporting date, reporting currency, Regime (CRR, the only one), days per "
      "year, holding periods, the FX and non-eligible haircuts, the netting weights and N threshold, the "
      "capital ratio, the supervisory haircut table (H10, 10 business days, daily remargining), the "
-     "risk-weight table and FX rates (units of reporting currency per 1 unit). Yellow cells are inputs."),
+     "risk-weight table and FX rates (units of each currency per 1 unit of the reporting currency, as the "
+     "market quotes them). Yellow cells are inputs."),
     ("3. Netting sets", "NettingSets: one row per netting set - its counterparty, whether an eligible master "
      "netting agreement covers it, its settlement currency, the counterparty's exposure class, CQS or SCRA "
      "grade, the remargining frequency, the 20-day and dispute drivers of the holding period, an optional "
@@ -446,9 +447,10 @@ PARAM_RULES: dict[str, tuple[str, str, dict[str, Any], tuple[str, str]]] = {
                  "securities are measured from it.",
                  {"validate": "date", "criteria": ">", "value": dt.datetime(2000, 1, 1)},
                  ("Invalid reporting date", "Enter a date after 1 January 2000.")),
-    "ReportingCcy": ("Reporting currency", "Three-letter code, e.g. EUR. Every amount is converted into it; "
-                     "the FX table below lists it with the rate 1.", {},
-                     ("Invalid currency", "Enter a three-letter currency code, e.g. EUR.")),
+    "ReportingCcy": ("Reporting currency", "A currency of the list: the euro, then the currencies of the ECB "
+                     "reference rates. Every amount is converted into it with the FX table below, which needs its "
+                     "rate.", {"validate": "list", "source": list(FIXTURE["fx"])},
+                     ("Invalid currency", "Choose a currency from the list, e.g. EUR.")),
     "Regime": ("Regime", "CRR = EU rules (Art. 220-227), the only supported regime; BCBS is refused. Used "
                "for every netting set without a regime override.", REGIME, ("Invalid regime", "Choose CRR.")),
     "DaysPerYear": ("Days per year", "Calendar days per year for the residual maturity of debt securities. "
@@ -593,32 +595,46 @@ prm.write(r, 3, "ST_ = every transaction of the netting set has an original matu
 
 r += 2
 prm.set_row(r, 26.1)
-prm.write(r, 2, "FX rates (illustrative - replace with market rates)", F["section"])
+prm.write(r, 2, "FX rates", F["section"])
 r += 1
 prm.set_row(r, 50.25)
-for c, h in enumerate(["FX_Ccy", "Currency", "Units of reporting ccy per 1 unit"]):
-    prm.write(r, 2 + c, h, F["hdr_in_c" if c == 2 else "hdr_in"])
+for c, h in enumerate(["Currency Code", "Currency Description", "Units of ccy per 1 unit of reporting ccy", "Pair"]):
+    prm.write(r, 2 + c, h, F["hdr_in_c" if c >= 2 else "hdr_in"])
 name("FX_Table", "Params", r, 2)
 r += 1
 first = r
-CCY_NAMES = {"EUR": "Euro", "USD": "US dollar", "GBP": "Pound sterling", "JPY": "Japanese yen", "CHF": "Swiss franc"}
+# The euro and the currencies of the ECB reference rates, at the ECB fixings of the reporting date, quoted as the
+# market quotes them: units of each currency per 1 unit of the reporting currency (EUR).
+CCY_NAMES = {"EUR": "Euro", "AUD": "Australian dollar", "BRL": "Brazilian real", "CAD": "Canadian dollar",
+             "CHF": "Swiss franc", "CNY": "Chinese yuan renminbi", "CZK": "Czech koruna", "DKK": "Danish krone",
+             "GBP": "Pound sterling", "HKD": "Hong Kong dollar", "HUF": "Hungarian forint",
+             "IDR": "Indonesian rupiah", "ILS": "Israeli shekel", "INR": "Indian rupee", "ISK": "Icelandic krona",
+             "JPY": "Japanese yen", "KRW": "South Korean won", "MXN": "Mexican peso", "MYR": "Malaysian ringgit",
+             "NOK": "Norwegian krone", "NZD": "New Zealand dollar", "PHP": "Philippine peso",
+             "PLN": "Polish zloty", "RON": "Romanian leu", "SEK": "Swedish krona", "SGD": "Singapore dollar",
+             "THB": "Thai baht", "TRY": "Turkish lira", "USD": "US dollar", "ZAR": "South African rand"}
+if list(FIXTURE["fx"]) != list(CCY_NAMES):
+    raise ValueError("the FX table of the demo portfolio must list the currencies of CCY_NAMES, in order")
+FX_PAIR_ROWS = 40  # rows of the FX table that carry the Pair label: the listed currencies and room for ten more
 for ccy, rate in FIXTURE["fx"].items():
     prm.write(r, 2, ccy, F["code_in"])
-    prm.write(r, 3, CCY_NAMES.get(ccy, ""), F["desc_in"])
+    prm.write(r, 3, CCY_NAMES[ccy], F["desc_in"])
     prm.write(r, 4, rate, F["in_rate"])
     r += 1
+for pair_row in range(first + 1, first + 1 + FX_PAIR_ROWS):
+    prm.write_formula(pair_row - 1, 5, f'=IF($C{pair_row}="","",ReportingCcy&"/"&$C{pair_row})', F["desc_c"], "")
 keys = f"C{first + 1}:C{r}"
-validate(prm, keys, "Currency", "Three-letter code, e.g. USD, listed once. To add a currency, insert a row "
-         "inside the table.", {"validate": "custom", "value": f"=AND({ccy3(f'C{first + 1}')['value'][1:]},"
+validate(prm, keys, "Currency", "Three-letter code, e.g. USD, listed once. Add currencies directly below the "
+         "last row, with no blank rows.", {"validate": "custom", "value": f"=AND({ccy3(f'C{first + 1}')['value'][1:]},"
                                                       f"{unique(keys)['value'][1:]})"},
          ("Invalid or duplicate currency", "Enter a three-letter code that is not already in the table."))
-validate(prm, f"E{first + 1}:E{r}", "FX rate", "Units of the reporting currency per 1 unit of this currency. "
-         "The reporting currency has the rate 1.",
+validate(prm, f"E{first + 1}:E{r}", "FX rate", "Units of this currency per 1 unit of the reporting currency, as "
+         "the market quotes it: with EUR, EUR/USD 1.16 is 1.16. The reporting currency itself is 1.",
          {"validate": "custom", "value": f"=AND(ISNUMBER(E{first + 1}),E{first + 1}>0,OR(UPPER(TRIM(C{first + 1}))"
                                          f"<>UPPER(TRIM(ReportingCcy)),E{first + 1}=1))"},
-         ("Invalid FX rate", "Enter a number above 0; the reporting currency has the rate 1."))
-prm.write(r, 3, "To add a currency, right-click a row of the table and Insert: the new row keeps the "
-          "table's rules. Leave no blank row in column C.", F["ref"])
+         ("Invalid FX rate", "Enter a number greater than zero; the reporting currency's rate must be 1."))
+prm.write(r, 3, "Add currencies directly below the last row (no blank rows in column C). Quote as the market "
+          "does: with a EUR reporting currency, EUR/USD 1.16 is entered as 1.16.", F["ref"])
 prm.freeze_panes(3, FROZEN_COLS)
 
 # ----------------------------------------------------------------------------

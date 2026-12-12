@@ -40,7 +40,7 @@
             "asset_code": "CASH",
             "market_value_amount": 5000000,
             "currency_code": "USD",
-            "fx_rate": 0.86
+            "fx_rate": 1.1355
           }
         }
       ],
@@ -56,7 +56,7 @@
             "security_maturity_date": "2045-01-22",
             "market_value_amount": 10000000,
             "currency_code": "GBP",
-            "fx_rate": 1.16
+            "fx_rate": 0.85463
           }
         },
         {
@@ -70,7 +70,7 @@
             "security_maturity_date": "2036-02-15",
             "market_value_amount": 10000000,
             "currency_code": "USD",
-            "fx_rate": 0.86
+            "fx_rate": 1.1355
           }
         },
         {
@@ -84,7 +84,7 @@
             "security_maturity_date": "2036-02-15",
             "market_value_amount": 5200000,
             "currency_code": "USD",
-            "fx_rate": 0.86
+            "fx_rate": 1.1355
           }
         }
       ]

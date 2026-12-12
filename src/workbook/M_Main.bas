@@ -1234,7 +1234,7 @@ Private Function SheetHelpText( _
 '   1,000 characters, which tools/test_sheet_help.py checks.
 '
 ' UPDATED
-'   2026-12-07
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1265,7 +1265,8 @@ Private Function SheetHelpText( _
                     "capital ratio."
                 Text = Text & vbLf & "- Below them: the supervisory haircut table (H10, " & _
                     "10 business days), the risk-weight table and the FX rates (units of " & _
-                    "reporting currency per 1 unit)."
+                    "each currency per 1 unit of the reporting currency, as the market " & _
+                    "quotes them: EUR/USD 1.16 is 1.16 with EUR)."
                 Text = Text & vbLf & "- A value that differs from the regulatory " & _
                     "parameter set makes the run WHAT-IF; Checks lists each difference."
                 Text = Text & vbLf & vbLf & "The sheet is protected: only the yellow " & _

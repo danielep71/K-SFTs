@@ -417,6 +417,56 @@
    }
   },
   {
+   "id": "fx-header-before-market-quote",
+   "description": "An FX table that still has the rate header from before the market quote stops the run with a note to invert every rate and rename the headers; the rates are never converted silently (#397)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "E",
+     "row": 0,
+     "value": "Units of reporting ccy per 1 unit"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "invert every rate and rename the headers",
+      "sheet": "Params"
+     }
+    ]
+   }
+  },
+  {
+   "id": "fx-reporting-currency-rate-not-one",
+   "description": "A reporting currency whose rate is not 1 stops the run, with the market convention and what to do (#397)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "E",
+     "row": 1,
+     "value": 0.9
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Rate of the reporting currency must be 1 (found 0.9)",
+      "sheet": "Params"
+     }
+    ]
+   }
+  },
+  {
    "id": "transactions-header-moved",
    "description": "A changed header of Transactions stops the run",
    "base": "illustrative-single-reverse-repo-bund",

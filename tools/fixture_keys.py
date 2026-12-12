@@ -219,7 +219,8 @@ def read_fields(item: Mapping[str, Any], keys: Sequence[InputKey], mapping: KeyT
 
 def collect_rate(fx: dict[str, float], code: object, rate: object, calculation: str,
                  where: str) -> None:
-    """Record the rate of a currency into the calculation currency; the same one wherever it is."""
+    """Record the rate of a currency, in units of it per 1 unit of the calculation currency (as the market
+    quotes it: EUR/USD 1.16 is 1.16 with EUR); the same one wherever it is."""
     if not isinstance(code, str):
         return
     if rate is None and code == calculation:

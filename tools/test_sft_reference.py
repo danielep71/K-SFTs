@@ -63,7 +63,7 @@ def bond(mv: float, issue: str, maturity: str = "2030-08-15", ccy: str = "EUR") 
     return out
 
 
-RATES = {"USD": 0.86, "GBP": 1.16}
+RATES = {"USD": 1.16, "GBP": 0.86}  # units of the currency per 1 EUR, as the market quotes them
 
 
 def make(inputs: dict[str, Any], *transactions: tuple[dict[str, Any], list[dict[str, Any]]],
@@ -220,12 +220,12 @@ class SignsUnitsRoundingAndAggregationTests(unittest.TestCase):
                                                           cash(2_000_000.0, "GBP")]),
                        (cash(1_000_000.0, "USD"), [cash(0.0, "EUR")]))
         res, _ = results(fixture)
-        usd = abs((1_000_000.0 - 4_000_000.0) * 0.86)
-        gbp = abs(-2_000_000.0 * 1.16)
+        usd = abs((1_000_000.0 - 4_000_000.0) / 1.16)
+        gbp = abs(-2_000_000.0 / 0.86)
         fx_term = (usd + gbp) * 0.08 * SQRT_HALF
         self.assertTrue(math.isclose(res["fx_term"], fx_term, rel_tol=1e-13))
-        e = 10_000_000.0 + 1_000_000.0 * 0.86
-        c = 4_000_000.0 * 0.86 + 2_000_000.0 * 1.16
+        e = 10_000_000.0 + 1_000_000.0 / 1.16
+        c = 4_000_000.0 / 1.16 + 2_000_000.0 / 0.86
         self.assertEqual(res["sum_e"], e)
         self.assertEqual(res["sum_c"], c)
         self.assertTrue(math.isclose(res["e_star"], e - c + fx_term, rel_tol=1e-13))
@@ -235,11 +235,11 @@ class SignsUnitsRoundingAndAggregationTests(unittest.TestCase):
                        (cash(1_000_000.0, "USD"), [cash(900_000.0, "USD")]))
         res, _ = results(fixture)
         self.assertEqual(res["fx_term"], 0)
-        self.assertTrue(math.isclose(res["e_star"], 100_000.0 * 0.86, rel_tol=1e-13))
+        self.assertTrue(math.isclose(res["e_star"], 100_000.0 / 1.16, rel_tol=1e-13))
 
     def test_without_netting_a_collateral_currency_other_than_the_exposure_costs_hfx(self) -> None:
         fixture = make(ns_inputs(master_netting_agreement_flag=False),
-                       (cash(1_000_000.0), [cash(1_000_000.0 / 0.86, "USD")]))
+                       (cash(1_000_000.0), [cash(1_000_000.0 * 1.16, "USD")]))
         res, _ = results(fixture)
         hfx = 0.08 * SQRT_HALF
         self.assertTrue(math.isclose(res["fx_term"], 1_000_000.0 * hfx, rel_tol=1e-13))
