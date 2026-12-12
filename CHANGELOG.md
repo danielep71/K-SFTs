@@ -61,6 +61,18 @@ to v1.0.0.
 
 ### Added
 
+- A layout standard for every sheet of the template (#340),
+  [docs/LAYOUT.md](docs/LAYOUT.md), with the inventory of the 18 sheets
+  against it. Its measurable part, `tools/sheet-layout.json`, gives the sheet
+  order and, by role, the tab colour and the header fill and size; the new
+  `sheet-layout` gate (`tools/check_sheet_layout.py`) checks the template
+  against it: order, tab colour, columns A and B, frozen panes, zoom,
+  gridlines, font, header rows, printing, protection and validation
+  messages. Two departures were fixed in `tools/build_template.py`: the
+  headers of Params are 9 pt, like those of the other input sheets, instead
+  of 11 pt, and every sheet prints landscape and one page wide, Home,
+  Dashboard and ReconSummary on one page; no data column, row, formula or
+  defined name moved.
 - A navigation bar in column A of every sheet, and a triangle that hides and
   shows it (#341). The bar lists the 18 sheets in six sections (Start,
   Inputs, Outputs, Reconciliation, Tests, Reference), each sheet a button with
