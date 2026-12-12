@@ -534,7 +534,9 @@ to v1.0.0.
   once more three seconds later for an add-in that takes the selection when
   its own tab loads; a new `ThisWorkbook` module cancels that second selection
   when the workbook closes first. `tools/Sync-KSFT-VBA.ps1 -FromTemplate`
-  imports the `ThisWorkbook` code without asking.
+  imports the `ThisWorkbook` code without asking, and `-RecordRun` exports it
+  with the other modules; `tools/check_excel_run.py` compares only its code,
+  since Excel writes its header.
 - The amount scale of the two bank sheets showed a whole number with a
   trailing separator (`1,`), from the format `#,##0.##########`; it is now
   General, like the weights of Params, which had the same `0.####` format,

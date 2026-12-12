@@ -643,7 +643,8 @@ function Export-RunEvidence {
     # export the workbook's modules for check_excel_run.py.
     param(
         [Parameter(Mandatory = $true)]$VBProject,
-        [Parameter(Mandatory = $true)][string]$FolderPath
+        [Parameter(Mandatory = $true)][string]$FolderPath,
+        [string[]]$DocumentNames = @()
     )
 
     $exportedPath = Join-Path $FolderPath "exported"
@@ -668,6 +669,11 @@ function Export-RunEvidence {
         $type = [int]$component.Type
         if ($extensions.ContainsKey($type)) {
             $component.Export((Join-Path $exportedPath ($component.Name + $extensions[$type])))
+            $count++
+        } elseif ($type -eq $vbext_ct_Document -and $DocumentNames -contains $component.Name) {
+            # A document module the repository tracks (ThisWorkbook): the
+            # other sheet modules are Excel's own and not exported.
+            $component.Export((Join-Path $exportedPath ($component.Name + ".cls")))
             $count++
         }
     }
@@ -957,7 +963,13 @@ try {
     }
 
     if ($null -ne $evidencePath) {
-        $exportedCount = Export-RunEvidence -VBProject $vbProject -FolderPath $evidencePath
+        # The document modules tools\vba-projects.json tracks are exported too.
+        $manifestPath = Join-Path (Join-Path $repoFullPath "tools") "vba-projects.json"
+        $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $documentNames = @(foreach ($entry in @($manifest.document_modules)) {
+            [System.IO.Path]::GetFileNameWithoutExtension([string]$entry)
+        })
+        $exportedCount = Export-RunEvidence -VBProject $vbProject -FolderPath $evidencePath -DocumentNames $documentNames
         Write-Host "Evidence:   $exportedCount modules exported to $(Join-Path $evidencePath 'exported'); earlier run files removed"
     }
 

@@ -6,7 +6,9 @@ The harness runs only in Excel, by hand or through tools/Sync-KSFT-VBA.ps1
 against the candidate commit, without Excel:
 
 - source identity: the modules exported back from the workbook equal, line
-  for line, the commit's VBA components, and none is missing or extra;
+  for line, the commit's VBA components, and none is missing or extra; of a
+  document module (tools/vba-projects.json) only the code is compared, since
+  Excel writes its header;
 - the three logs saved with TEST_Harness.SaveLog: each holds, record for
   record, what the commit's suite writes in its mode (no record missing,
   extra or out of order, no ERROR), with cleanup PASS and no recovery: the
@@ -28,6 +30,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib
+import json
 import re
 import subprocess
 import sys
@@ -37,6 +40,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 VBA_SUFFIXES = (".bas", ".cls", ".frm")
+MANIFEST = "tools/vba-projects.json"
+# The module header of an exported file: the VERSION line, the BEGIN ... END
+# property block and the Attribute VB_<name> lines. A member attribute has a
+# dot after the member's name and is not part of it.
+HEADER_LINE = re.compile(r"^(VERSION \d+\.\d+( CLASS)?|BEGIN|END|\s+\S.*"
+                         r"|Attribute VB_[^\s.=]*\s*=.*)$")
+MEMBER_ATTRIBUTE = re.compile(r"^\s*Attribute\s+[^\s.=]+\.VB_")
 EXAMPLES = "tests/modules/TEST_Examples.bas"
 LOGS = {"NORMAL": "examples.log", "INJECTED_FAILURE": "injected.log",
         "SKIPPED_CASE": "skipped.log"}
@@ -101,6 +111,32 @@ def components(root: Path, commit: str) -> dict[str, bytes]:
     return {Path(path).name: git(root, "show", f"{commit}:{path}") for path in paths}
 
 
+def document_modules(root: Path, commit: str) -> set[str]:
+    """The file names of the commit's document modules (ThisWorkbook, sheets), from
+    tools/vba-projects.json; none when the commit has no manifest."""
+    try:
+        raw = git(root, "show", f"{commit}:{MANIFEST}")
+    except RuntimeError:
+        return set()
+    return {Path(path).name for path in json.loads(raw).get("document_modules", [])}
+
+
+def document_code(data: bytes) -> list[bytes]:
+    """The code of a document module, as the synchronizer writes it: without the
+    header (Excel writes its own), member attributes and leading or trailing
+    blank lines."""
+    lines = data.split(b"\n")
+    index = 0
+    while index < len(lines) and HEADER_LINE.match(lines[index].decode("cp1252", errors="replace")):
+        index += 1
+    code = [line for line in lines[index:] if not MEMBER_ATTRIBUTE.match(line.decode("cp1252", errors="replace"))]
+    while code and not code[0].strip():
+        code.pop(0)
+    while code and not code[-1].strip():
+        code.pop()
+    return code
+
+
 def parse_record(text: str, line: int) -> Record | None:
     match = RECORD.match(text)
     if not match:
@@ -157,6 +193,7 @@ def read_suite(source: bytes) -> Suite:
 
 def check_sources(root: Path, commit: str, folder: Path, evidence: Evidence) -> dict[str, bytes]:
     expected = components(root, commit)
+    documents = document_modules(root, commit)
     exported = folder / EXPORTED
     present = {path.name: path for path in exported.iterdir()} if exported.is_dir() else {}
     if not expected:
@@ -167,6 +204,14 @@ def check_sources(root: Path, commit: str, folder: Path, evidence: Evidence) -> 
             evidence.findings.append(f"{EXPORTED}/{name}: not exported from the workbook")
             continue
         actual = present[name].read_bytes().replace(b"\r\n", b"\n")
+        if name in documents:
+            # Excel writes the header of a document module; only its code is the commit's.
+            actual_code, expected_code = document_code(actual), document_code(data)
+            if actual_code != expected_code:
+                line = first_difference(b"\n".join(actual_code), b"\n".join(expected_code))
+                evidence.findings.append(f"{EXPORTED}/{name}: differs from {name} at "
+                                         f"{commit[:12]} (first difference at code line {line})")
+            continue
         if actual != data:
             evidence.findings.append(f"{EXPORTED}/{name}: differs from {name} at {commit[:12]} "
                                      f"(first difference at line {first_difference(actual, data)})")
