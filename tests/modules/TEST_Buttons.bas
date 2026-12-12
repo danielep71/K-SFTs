@@ -8,9 +8,9 @@ Option Private Module
 ' MODULE: TEST_Buttons
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Button suite of the template in Excel: every sheet has its Help button at
-'   the fixed place with the right macro assigned, the three commands sit in
-'   their group on NettingSets, Transactions and Results with theirs, and a
+'   Button suite of the template in Excel: no sheet has a Help button (the
+'   Ribbon's Sheet help shows the help), the three commands sit in their
+'   group on NettingSets, Transactions and Results with their macros, and a
 '   click of each button does what the button says.
 '
 ' WHY THIS EXISTS
@@ -26,16 +26,14 @@ Option Private Module
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   Runs nine cases in a fixed order between TEST_Harness.BeginRun and
+'   Runs eight cases in a fixed order between TEST_Harness.BeginRun and
 '   TEST_Harness.EndRun, on the inputs of the workbook it is run in:
-'     - help-on-every-sheet: btn_Help exists on all 18 sheets, runs
-'       ShowSheetHelp and is at the same place
+'     - no-help-button: none of the 18 sheets has the shape btn_Help
 '     - commands-in-groups: btn_Group holds btn_RunSFT, btn_ValidateInputs
 '       and btn_ClearOutputs, each with its macro
 '     - click-run-button, click-validate-button and click-clear-button:
 '       the click of the shape, made as Excel makes it (Application.Run of
 '       the shape's OnAction, the sheet active), does what the button says
-'     - click-help-button: the click of Help on every sheet raises nothing
 '     - press-feedback: a pressed button moves 2 pixels down and to the right
 '       and changes colour, and goes back to its place and colour when released
 '     - navigation-bar: every sheet has the shapes of the navigation bar, its two
@@ -84,7 +82,7 @@ Option Private Module
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-12
 '==============================================================================
 
 '------------------------------------------------------------------------------
@@ -92,18 +90,17 @@ Option Private Module
 '------------------------------------------------------------------------------
     'A complete run starts every case and evaluates every assertion once
     Private Const SUITE_NAME                As String = "buttons"           'Suite name written to the log
-    Private Const EXPECTED_CASES            As Long = 9                     'Cases a complete run starts
-    Private Const EXPECTED_ASSERTIONS       As Long = 20                    'Assertions a complete run evaluates
+    Private Const EXPECTED_CASES            As Long = 8                     'Cases a complete run starts
+    Private Const EXPECTED_ASSERTIONS       As Long = 17                    'Assertions a complete run evaluates
 
     'The sheets of the template, in tab order, and the three that carry commands
-    Private Const HELP_SHEETS               As String = "Home,Params,NettingSets,Transactions,Dashboard," & _
+    Private Const ALL_SHEETS                As String = "Home,Params,NettingSets,Transactions,Dashboard," & _
         "Results,Positions,LegCalc,Checks,BankNettingSets,Reconciliation,BankTransactions," & _
         "TransactionReconciliation,ReconSummary,TestCatalogue,FormulaTest,Basel_vs_CRR,README"
     Private Const COMMAND_SHEETS            As String = "NettingSets,Transactions,Results"
 
     'The shapes and their macros
-    Private Const HELP_BUTTON               As String = "btn_Help"          'Help shape of every sheet
-    Private Const HELP_MACRO                As String = "ShowSheetHelp"     'Macro of Help
+    Private Const HELP_BUTTON               As String = "btn_Help"          'Help shape that no sheet has
     Private Const GROUP_NAME                As String = "btn_Group"         'Group of the commands of a sheet
     Private Const COMMAND_BUTTONS           As String = "btn_RunSFT,btn_ValidateInputs,btn_ClearOutputs"
     Private Const COMMAND_MACROS            As String = "RunSFT,ValidateInputs,ClearOutputs"
@@ -111,12 +108,6 @@ Option Private Module
     'The press of a button: how far it moves and how far it may differ from that
     Private Const PRESS_OFFSET_POINTS       As Double = 1.5                 'Distance of a pressed shape, in points
     Private Const PRESS_TOLERANCE_POINTS    As Double = 0.05                'Distance counted as the same distance
-
-    'The fixed place of Help from the top left corner of the sheet, in points
-    '(1,368 px and 33 px at 96 dpi), and the distance that still counts as the place
-    Private Const HELP_LEFT_POINTS          As Double = 1026#               'Left edge of Help
-    Private Const HELP_TOP_POINTS           As Double = 24.75               'Top edge of Help
-    Private Const PLACE_TOLERANCE_POINTS    As Double = 3#                  'Distance counted as the same place
 
     'The shapes of the navigation bar and the macro of its two triangles
     Private Const NAV_SHAPES                As String = "NavBarTop,NavBar,NavBarHide,NavBarShow"
@@ -170,7 +161,7 @@ Public Sub RunButtonTests()
 ' PURPOSE
 '   Run the button suite. A passing run ends with
 '   RESULT=PASS; suite=buttons; operation=PASS; completeness=COMPLETE;
-'   cases=9; assertions=20; failures=0; cleanup=PASS; recovery=NONE.
+'   cases=8; assertions=17; failures=0; cleanup=PASS; recovery=NONE.
 '
 ' WHY THIS EXISTS
 '   It is the documented test entry point of the suite.
@@ -241,7 +232,7 @@ Private Sub RunSuite()
 '
 ' BEHAVIOR
 '   1. Captures Calculation, EnableEvents, ScreenUpdating and the active sheet.
-'   2. Starts the run and runs the nine cases.
+'   2. Starts the run and runs the eight cases.
 '   3. Puts silent mode, the application state and the active sheet back, and
 '      ends the run.
 '
@@ -285,12 +276,11 @@ Private Sub RunSuite()
 ' RUN CASES
 '------------------------------------------------------------------------------
     'Run every case in a fixed order
-        CaseHelpOnEverySheet
+        CaseNoHelpButton
         CaseCommandsInGroups
         CaseClickRunButton
         CaseClickValidateButton
         CaseClickClearButton
-        CaseClickHelpButton
         CasePressFeedback
         CaseNavigationBar
         CaseRibbon
@@ -332,19 +322,19 @@ End Sub
 '------------------------------------------------------------------------------
 '
 
-Private Sub CaseHelpOnEverySheet()
+Private Sub CaseNoHelpButton()
 
 '
 '------------------------------------------------------------------------------
-'                    CHECK THE HELP BUTTON OF EVERY SHEET
+'                    CHECK THAT NO SHEET HAS A HELP BUTTON
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Every sheet of the template has the shape btn_Help, which runs
-'   ShowSheetHelp and sits at the fixed place. 2 assertions.
+'   No sheet of the template has the shape btn_Help: the help of a sheet is
+'   the Ribbon's Sheet help. 1 assertion.
 '
 ' WHY THIS EXISTS
-'   The shape is written as an absolute anchor in the template XML; Excel has
-'   to keep its macro and its place when it opens the workbook.
+'   The Help button of every sheet was removed for the Ribbon's Sheet help;
+'   this shows that the workbook built from the template has none left.
 '
 ' INPUTS
 '   None
@@ -353,35 +343,31 @@ Private Sub CaseHelpOnEverySheet()
 '   Nothing
 '
 ' BEHAVIOR
-'   Visits the 18 sheets and collects the ones that lack the sheet, the
-'   shape or the macro, the ones whose macro is bound to another workbook,
-'   and the ones whose shape is more than the tolerance away from the fixed
-'   place. An empty list passes.
+'   Visits the 18 sheets and collects the ones that are missing or still
+'   have the shape. An empty list passes.
 '
 ' ERROR POLICY
 '   An unexpected error is recorded as an error of the case, then silent mode,
 '   the application state and the active sheet are put back.
 '
 ' DEPENDENCIES
-'   FindSheet, FindButton, MacroOf, BoundHere; TEST_Harness.
+'   FindSheet, FindButton; TEST_Harness.
 '
 ' NOTES
-'   The lists name the sheets, so a failure says which sheet to look at.
+'   The list names the sheets, so a failure says which sheet to look at.
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "TEST_Buttons.CaseHelpOnEverySheet"
+    Const PROC_NAME     As String = "TEST_Buttons.CaseNoHelpButton"
 
     Dim SheetName       As Variant  'Each sheet name
     Dim Sheet           As Object   'The sheet
-    Dim Button          As Object   'Its Help shape
-    Dim Unassigned      As String   'Sheets without the shape or the macro
-    Dim Misplaced       As String   'Sheets whose shape is not at the fixed place
+    Dim Found           As String   'Sheets missing, or with a Help shape
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -393,29 +379,18 @@ Private Sub CaseHelpOnEverySheet()
 ' RUN CASE
 '------------------------------------------------------------------------------
     'Start the case
-        TEST_Harness.BeginCase "help-on-every-sheet"
-    'Look at the Help shape of each sheet
-        For Each SheetName In VBA.Split(HELP_SHEETS, ",")
+        TEST_Harness.BeginCase "no-help-button"
+    'Look for a Help shape on each sheet
+        For Each SheetName In VBA.Split(ALL_SHEETS, ",")
             Set Sheet = FindSheet(VBA.CStr(SheetName))
             If Sheet Is Nothing Then
-                Unassigned = Unassigned & SheetName & " (no sheet); "
-            Else
-                Set Button = FindButton(Sheet, HELP_BUTTON, vbNullString)
-                If Button Is Nothing Then
-                    Unassigned = Unassigned & SheetName & " (no Help); "
-                ElseIf MacroOf(Button) <> HELP_MACRO Then
-                    Unassigned = Unassigned & SheetName & " (macro " & Button.OnAction & "); "
-                ElseIf Not BoundHere(Button) Then
-                    Unassigned = Unassigned & SheetName & " (bound to " & Button.OnAction & "); "
-                ElseIf Not AtHelpPlace(Button) Then
-                    Misplaced = Misplaced & SheetName & " (" & Button.Left & ", " & Button.Top & "); "
-                End If
+                Found = Found & SheetName & " (no sheet); "
+            ElseIf Not FindButton(Sheet, HELP_BUTTON, vbNullString) Is Nothing Then
+                Found = Found & SheetName & "; "
             End If
         Next SheetName
-    'Every sheet has the shape and the macro
-        TEST_Harness.AssertEqualText "help-assigned-on-every-sheet", vbNullString, Unassigned
-    'Every shape is at the fixed place
-        TEST_Harness.AssertEqualText "help-at-the-fixed-place", vbNullString, Misplaced
+    'No sheet has the shape
+        TEST_Harness.AssertEqualText "no-help-button-on-any-sheet", vbNullString, Found
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -823,109 +798,6 @@ CaseFailed:
 
 End Sub
 
-Private Sub CaseClickHelpButton()
-
-'
-'------------------------------------------------------------------------------
-'                    CLICK THE HELP BUTTON OF EVERY SHEET
-'------------------------------------------------------------------------------
-' PURPOSE
-'   The click of btn_Help raises no error on any of the 18 sheets, and the
-'   sheet that was active at the start is active again. 2 assertions.
-'
-' WHY THIS EXISTS
-'   ShowSheetHelp reads the active sheet's code name, so each sheet must be
-'   active when its button is clicked, as it is for a user.
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   Nothing
-'
-' BEHAVIOR
-'   Activates each sheet, clicks its Help shape in silent mode, so that the
-'   text goes to the Immediate window, and collects the sheets whose click
-'   raised an error. Then compares the active sheet with the one the suite
-'   started on.
-'
-' ERROR POLICY
-'   An unexpected error is recorded as an error of the case, then silent mode,
-'   the application state and the active sheet are put back. An error of a
-'   click is collected, not raised.
-'
-' DEPENDENCIES
-'   M_Main.gSilent; FindSheet, FindButton; TEST_Harness.
-'
-' NOTES
-'   ShowSheetHelp reports its own errors through Notify, so a sheet without a
-'   help text shows the text "There is no help for this sheet yet."; the
-'   texts themselves are checked by tools/test_sheet_help.py.
-'
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "TEST_Buttons.CaseClickHelpButton"
-
-    Dim SheetName       As Variant  'Each sheet name
-    Dim Sheet           As Object   'The sheet
-    Dim Button          As Object   'Its Help shape
-    Dim Failed          As String   'Sheets whose click raised an error
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Record an unexpected error as an error of the case
-        On Error GoTo CaseFailed
-
-'------------------------------------------------------------------------------
-' RUN CASE
-'------------------------------------------------------------------------------
-    'Start the case
-        TEST_Harness.BeginCase "click-help-button"
-        M_Main.gSilent = True
-    'Click the Help shape of each sheet
-        For Each SheetName In VBA.Split(HELP_SHEETS, ",")
-            Set Sheet = FindSheet(VBA.CStr(SheetName))
-            Set Button = RequireButton(Sheet, HELP_BUTTON, vbNullString, PROC_NAME)
-            On Error Resume Next
-            ClickButton Sheet, Button
-            If Err.Number <> 0 Then
-                Failed = Failed & SheetName & " (error " & Err.Number & ": " & Err.Description & "); "
-                Err.Clear
-            End If
-            On Error GoTo CaseFailed
-        Next SheetName
-        M_Main.gSilent = False
-    'No click raised an error
-        TEST_Harness.AssertEqualText "click-help-raises-nothing", vbNullString, Failed
-    'Go back to the sheet the suite started on, which is active again
-        RestoreWorkbook
-        TEST_Harness.AssertTrue "click-help-restores-active-sheet", ActiveSheet.Name = mStartSheet.Name, _
-            "The active sheet is " & ActiveSheet.Name
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-    'Exit before the error handler
-        Exit Sub
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-CaseFailed:
-    'Record the unexpected error first, while the error is still the live one
-        TEST_Harness.RecordCaseError
-    'Put silent mode, the application state and the sheet back, ignoring a failure
-        On Error Resume Next
-        RestoreWorkbook
-
-End Sub
-
 Private Sub CasePressFeedback()
 
 '
@@ -947,7 +819,7 @@ Private Sub CasePressFeedback()
 '   Nothing
 '
 ' BEHAVIOR
-'   Presses Help and the three commands of Results one after the other with
+'   Presses the three commands of Results one after the other with
 '   M_Main.PressShape, compares each with its place and colour before the
 '   press, releases it with M_Main.ReleaseShape and compares it again. The
 '   lists name the shapes that failed; an empty list passes.
@@ -977,7 +849,6 @@ Private Sub CasePressFeedback()
 
     Dim Sheet           As Object   'Results
     Dim ButtonName      As Variant  'Each shape name
-    Dim GroupOf         As String   'Group of the shape, empty for Help
     Dim Button          As Object   'The shape
     Dim StartLeft       As Double   'Left before the press
     Dim StartTop        As Double   'Top before the press
@@ -999,10 +870,8 @@ Private Sub CasePressFeedback()
         TEST_Harness.BeginCase "press-feedback"
         Set Sheet = FindSheet("Results")
     'Press, look at and release each shape
-        For Each ButtonName In VBA.Split(HELP_BUTTON & "," & COMMAND_BUTTONS, ",")
-            GroupOf = vbNullString
-            If VBA.StrComp(VBA.CStr(ButtonName), HELP_BUTTON, vbBinaryCompare) <> 0 Then GroupOf = GROUP_NAME
-            Set Button = RequireButton(Sheet, VBA.CStr(ButtonName), GroupOf, PROC_NAME)
+        For Each ButtonName In VBA.Split(COMMAND_BUTTONS, ",")
+            Set Button = RequireButton(Sheet, VBA.CStr(ButtonName), GROUP_NAME, PROC_NAME)
             StartLeft = Button.Left
             StartTop = Button.Top
             StartFill = Button.Fill.ForeColor.RGB
@@ -1114,7 +983,7 @@ Private Sub CaseNavigationBar()
     'Start the case
         TEST_Harness.BeginCase "navigation-bar"
     'Every sheet has the four shapes, and its triangles run the toggle
-        For Each SheetName In VBA.Split(HELP_SHEETS, ",")
+        For Each SheetName In VBA.Split(ALL_SHEETS, ",")
             Missing = Missing & BarMissing(FindSheet(VBA.CStr(SheetName)))
             If Not TriangleRunsToggle(FindSheet(VBA.CStr(SheetName)), NAV_TOGGLE_HIDE) Or _
                 Not TriangleRunsToggle(FindSheet(VBA.CStr(SheetName)), NAV_TOGGLE_SHOW) Then
@@ -1124,7 +993,7 @@ Private Sub CaseNavigationBar()
         TEST_Harness.AssertEqualText "navigation-bar-on-every-sheet", vbNullString, Missing
         TEST_Harness.AssertEqualText "triangles-run-the-toggle", vbNullString, WrongMacro
     'Hide the bar with the triangle of the first sheet
-        Set Sheet = FindSheet(VBA.Left$(VBA.CStr(HELP_SHEETS), VBA.InStr(1, HELP_SHEETS, ",", vbBinaryCompare) - 1))
+        Set Sheet = FindSheet(VBA.Left$(VBA.CStr(ALL_SHEETS), VBA.InStr(1, ALL_SHEETS, ",", vbBinaryCompare) - 1))
         M_Main.gSilent = True
         ClickButton Sheet, RequireButton(Sheet, NAV_TOGGLE_HIDE, vbNullString, PROC_NAME)
         TEST_Harness.AssertEqualText "click-hide-hides-the-bar", vbNullString, BarProblems(False)
@@ -1388,7 +1257,7 @@ Private Function BarProblems( _
 ' COMPARE
 '------------------------------------------------------------------------------
     'Check column A and the four shapes of each sheet
-        For Each SheetName In VBA.Split(HELP_SHEETS, ",")
+        For Each SheetName In VBA.Split(ALL_SHEETS, ",")
             Set Sheet = FindSheet(VBA.CStr(SheetName))
             InState = (Sheet.Columns(1).Hidden = Not Shown)
             InState = InState And (Sheet.Shapes("NavBarTop").Visible = Shown)
@@ -1682,29 +1551,6 @@ Private Function ProcedureOf( _
     'The text after the "!" in front of the procedure, module included
         ProcedureOf = Button.OnAction
         ProcedureOf = VBA.Mid$(ProcedureOf, VBA.InStrRev(ProcedureOf, "!", -1, vbBinaryCompare) + 1)
-
-End Function
-
-Private Function AtHelpPlace( _
-    ByVal Button As Object) _
-    As Boolean
-'
-'------------------------------------------------------------------------------
-'                    TELL WHETHER HELP IS AT ITS FIXED PLACE
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Tell whether the shape is within the tolerance of the fixed place of Help.
-'
-' UPDATED
-'   2026-12-06
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' COMPARE
-'------------------------------------------------------------------------------
-    'Both edges are within the tolerance
-        AtHelpPlace = (VBA.Abs(Button.Left - HELP_LEFT_POINTS) <= PLACE_TOLERANCE_POINTS) And _
-            (VBA.Abs(Button.Top - HELP_TOP_POINTS) <= PLACE_TOLERANCE_POINTS)
 
 End Function
 

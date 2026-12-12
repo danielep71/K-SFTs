@@ -21,8 +21,9 @@ package, in the `tool-tests`, `ribbon-template` and `ribbon-icons` gates of `pyt
 - **No logic in the Ribbon.** `RibbonAction` calls the `M_Main` macro of a command, the macro the sheet button calls; each macro keeps its
   protection, busy guard, messages and error handling. `RibbonGoTo` activates a sheet of this workbook, found by its code name, so that a
   renamed sheet tab cannot break an entry. No callback raises to Excel: a failure is reported in a message box.
-- **The sheet buttons stay.** The commands on the sheets (Run SFT, Validate inputs, Clear outputs, Help, and Import file and Clear bank figures on the two bank sheets) are kept next to the Ribbon, as
-  they work in the macro-free template saved as .xlsm and on the sheet being read. The Ribbon adds no command that the sheets lack, except the sheets themselves.
+- **The sheet buttons stay.** The commands on the sheets (Run SFT, Validate inputs, Clear outputs, and Import file and Clear bank figures on the two bank sheets) are kept next to the Ribbon, as
+  they work in the macro-free template saved as .xlsm and on the sheet being read. The Ribbon adds no command that the sheets lack, except the sheets themselves
+  and **Sheet help**: the Help button that every sheet had repeated it and was removed.
 - **No state callbacks.** The controls are always enabled and none shows a state: a macro refused for a reason (an operation is running) says so
   itself. The navigation bar control is a button, as the triangles on the sheets also hide and show the bar and a toggle would then show a stale state.
 - **Public API.** The callbacks are a host-only surface, like the `M_Main` macros: they are not listed in [PUBLIC_API.txt](PUBLIC_API.txt), which lists

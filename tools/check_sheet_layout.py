@@ -16,7 +16,9 @@ src/workbook/SFT_Template.xlsx as XML and checks every sheet:
   header font size, on the role's header fill (an input override on its own
   fill), and no other row of the sheet looks like a header;
 - the sheet prints landscape, one page wide, on one page for the summary
-  sheets, and it is protected;
+  sheets, from column C (without the navigation bar), repeating its rows
+  down to its table header (or its banner) when it prints on several pages;
+  and it is protected;
 - every font of a cell format is the standard's font;
 - every data validation has an input message, and one with a rule an error
   message too.
@@ -108,6 +110,17 @@ def styles(package: zipfile.ZipFile) -> tuple[list[Style], set[str]]:
     return formats, used
 
 
+def print_names(package: zipfile.ZipFile) -> dict[str, dict[str, str]]:
+    """The names local to each sheet, by sheet name: the print area and titles among them."""
+    workbook = ElementTree.fromstring(package.read("xl/workbook.xml"))
+    sheets = [sheet.attrib["name"] for sheet in workbook.iter(MAIN + "sheet")]
+    names: dict[str, dict[str, str]] = {sheet: {} for sheet in sheets}
+    for item in workbook.iter(MAIN + "definedName"):
+        if "localSheetId" in item.attrib:
+            names[sheets[int(item.attrib["localSheetId"])]][item.attrib["name"]] = item.text or ""
+    return names
+
+
 def sheet_parts(package: zipfile.ZipFile) -> dict[str, str]:
     """Sheet name: part name, in tab order."""
     workbook = ElementTree.fromstring(package.read("xl/workbook.xml"))
@@ -150,6 +163,17 @@ def header_cells(spec: dict[str, Any]) -> dict[int, tuple[int, int]]:
     return cells
 
 
+def title_rows(spec: dict[str, Any], standard: dict[str, Any]) -> int:
+    """The last row a sheet repeats on every printed page: its table header when it has one table,
+    else the banner."""
+    rows = list(header_cells(spec))
+    return rows[0] if len(rows) == 1 else int(standard["banner_rows"])
+
+
+BANNER_ROWS = int(_STANDARD["banner_rows"])
+TITLE_ROWS = {sheet["name"]: title_rows(sheet, _STANDARD) for sheet in sheets_of(_STANDARD)}
+
+
 def check_headers(name: str, sheet: ElementTree.Element, spec: dict[str, Any], standard: dict[str, Any],
                   formats: list[Style], findings: list[Finding]) -> None:
     role = standard["roles"][spec["role"]]
@@ -190,8 +214,7 @@ def check_view(name: str, sheet: ElementTree.Element, spec: dict[str, Any], stan
     if pane is None or pane.attrib.get("state") != "frozen":
         findings.append(Finding(TEMPLATE, None, f"{name}: panes must be frozen"))
         return
-    rows = list(header_cells(spec))
-    expected_row = rows[0] if len(rows) == 1 else standard["banner_rows"]
+    expected_row = title_rows(spec, standard)
     if int(float(pane.attrib.get("ySplit", "0"))) != expected_row:
         findings.append(Finding(TEMPLATE, None, f"{name}: panes must be frozen below row {expected_row}"))
     columns = int(float(pane.attrib.get("xSplit", "0")))
@@ -201,7 +224,8 @@ def check_view(name: str, sheet: ElementTree.Element, spec: dict[str, Any], stan
                                 f"{standard['max_key_columns']} key columns"))
 
 
-def check_page(name: str, sheet: ElementTree.Element, spec: dict[str, Any], findings: list[Finding]) -> None:
+def check_page(name: str, sheet: ElementTree.Element, spec: dict[str, Any], standard: dict[str, Any],
+               names: dict[str, str], findings: list[Finding]) -> None:
     setup = sheet.find(MAIN + "pageSetup")
     fit = sheet.find(f"{MAIN}sheetPr/{MAIN}pageSetUpPr")
     if setup is None or setup.attrib.get("orientation") != "landscape":
@@ -211,6 +235,15 @@ def check_page(name: str, sheet: ElementTree.Element, spec: dict[str, Any], find
             or setup.attrib.get("fitToWidth", "1") != "1" or setup.attrib.get("fitToHeight", "1") != height):
         pages = "on one page" if spec.get("one_page") else "one page wide"
         findings.append(Finding(TEMPLATE, None, f"{name}: must print {pages}"))
+    area = re.fullmatch(r"'?[^!]+'?!\$C\$1:\$[A-Z]+\$\d+", names.get("_xlnm.Print_Area", ""))
+    if area is None:
+        findings.append(Finding(TEMPLATE, None, f"{name}: the print area must start in C1, without the "
+                                "navigation bar"))
+    titles = names.get("_xlnm.Print_Titles", "")
+    expected = "" if spec.get("one_page") else f"$1:${title_rows(spec, standard)}"
+    if titles.split("!")[-1] != expected:
+        rows = f"rows 1 to {title_rows(spec, standard)}" if expected else "no rows"
+        findings.append(Finding(TEMPLATE, None, f"{name}: the printed pages must repeat {rows}"))
     protection = sheet.find(MAIN + "sheetProtection")
     if protection is None or protection.attrib.get("sheet") != "1":
         findings.append(Finding(TEMPLATE, None, f"{name}: must be protected"))
@@ -227,7 +260,7 @@ def check_validations(name: str, sheet: ElementTree.Element, findings: list[Find
 
 
 def check_sheet(name: str, sheet: ElementTree.Element, spec: dict[str, Any], standard: dict[str, Any],
-                formats: list[Style], findings: list[Finding]) -> None:
+                formats: list[Style], names: dict[str, str], findings: list[Finding]) -> None:
     role = standard["roles"][spec["role"]]
     if rgb(sheet.find(f"{MAIN}sheetPr/{MAIN}tabColor")) != role["tab_color"]:
         findings.append(Finding(TEMPLATE, None, f"{name}: the tab color of a {spec['role']} sheet is "
@@ -239,7 +272,7 @@ def check_sheet(name: str, sheet: ElementTree.Element, spec: dict[str, Any], sta
             findings.append(Finding(TEMPLATE, None, f"{name}: {label} must be {width} characters wide"))
     check_view(name, sheet, spec, standard, findings)
     check_headers(name, sheet, spec, standard, formats, findings)
-    check_page(name, sheet, spec, findings)
+    check_page(name, sheet, spec, standard, names, findings)
     check_validations(name, sheet, findings)
 
 
@@ -261,10 +294,11 @@ def check(root: Path) -> tuple[list[Finding], int]:
                                     f"{', '.join(specs)}"))
         for font in sorted(fonts - {standard["font"]}):
             findings.append(Finding(TEMPLATE, None, f"font {font}: every cell format uses {standard['font']}"))
+        names = print_names(package)
         for name, part in parts.items():
             if name in specs:
                 check_sheet(name, ElementTree.fromstring(package.read(part)), specs[name], standard, formats,
-                            findings)
+                            names[name], findings)
     return findings, len(parts)
 
 
