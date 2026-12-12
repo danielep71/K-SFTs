@@ -544,48 +544,6 @@
    }
   },
   {
-   "id": "fx-rebase-refuses-a-table-with-a-currency-error",
-   "description": "A currency cell that holds a worksheet error refuses the rebase and changes no rate, even below it, rather than leaving the rates past it on the old reporting currency (#397)",
-   "base": "illustrative-usd-settlement-sovereign",
-   "steps": [
-    {
-     "op": "set",
-     "table": "FX_Table",
-     "column": "C",
-     "row": 3,
-     "value": {
-      "formula": "=NA()"
-     }
-    },
-    {
-     "op": "set",
-     "table": "FX_Table",
-     "column": "C",
-     "row": 4,
-     "value": "GBP"
-    },
-    {
-     "op": "set",
-     "table": "FX_Table",
-     "column": "E",
-     "row": 4,
-     "value": 0.85463
-    },
-    {
-     "op": "rebase_fx",
-     "currency": "USD"
-    }
-   ],
-   "expect": {
-    "line": "STOPPED",
-    "loads": [
-     {
-      "line": "RESULT=REFUSED; reason=the currency in row "
-     }
-    ]
-   }
-  },
-  {
    "id": "fx-rebase-on-the-reporting-currency-changes-nothing",
    "description": "A rebase on a currency whose rate is already 1 leaves the table as it is (#397)",
    "base": "illustrative-usd-settlement-sovereign",

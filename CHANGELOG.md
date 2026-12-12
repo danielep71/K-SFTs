@@ -225,10 +225,12 @@ to v1.0.0.
   `M_Main.RebaseFxTable_Silent` does it for automation and returns
   `RESULT=REBASED; currency=…; divisor=…; rates=…[; not_rebased=…]`,
   `RESULT=UNCHANGED` or `RESULT=REFUSED; reason=…`. The run's error on the
-  rate of the reporting currency now names the rebase. Six workbook
-  scenarios check the rebase (E\* in USD is the EUR one times the rate), two
-  refusals, a table already on the currency, a rate left as it was and the run
-  stopped without a rebase; `ThisWorkbook.Workbook_SheetChange` and the
+  rate of the reporting currency now names the rebase. Five workbook
+  scenarios check the rebase (E\* in USD is the EUR one times the rate), a
+  refusal, a table already on the currency, a rate left as it was and the run
+  stopped without a rebase; LibreOffice reads a worksheet error as 0, so
+  `tools/test_fx_table.py` checks the refusal on a currency error in the
+  source; `ThisWorkbook.Workbook_SheetChange` and the
   question are not run by the LibreOffice harness and need the Excel run.
 
 - The commands are shapes, not form controls. Run SFT, Validate inputs and
