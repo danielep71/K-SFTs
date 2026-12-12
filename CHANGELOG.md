@@ -186,6 +186,28 @@ to v1.0.0.
   of `tests/bankfiles/` (stored byte for byte) in LibreOffice through the new
   `load_bank` and `clear_bank` steps; workbook files, the file dialog and the
   confirmations are Excel only and not yet run in Excel.
+- Download prices and the FX source of every run (#397).
+  A Download prices button beside the FX table of Params writes the rates of
+  the reporting date, from the source chosen on its left: **ECB reference
+  rate** (the last fixing on or before the date, within 7 days, crossed
+  through the euro for another reporting currency; one HTTPS request to the
+  ECB data portal with the currency codes and two dates) or **Closing price**
+  (Excel's STOCKHISTORY, Microsoft 365, polled for up to 30 seconds). It asks
+  first, writes values only, leaves a currency without a price as it was and
+  lists it, and puts every rate back on an error, a formula as that formula;
+  an edit, a save or a close while it waits stops it. The date and the source show on the right of the
+  table. Every run records its FX source in the run summary: `<source> of
+  YYYY-MM-DD`, `Manual`, or `Manual (edited after … download)` once a rate is
+  changed by hand; a rebase keeps a downloaded table as downloaded.
+  An edit of the reporting date or of any cell of the FX table while it
+  waits refuses the prices, so a rate typed meanwhile is never written over.
+  `M_Main.DownloadClosingPrices_Silent` does it for automation. Fourteen
+  workbook scenarios check the ECB rates (with test answers, not the
+  network), the cross through the euro, the last fixing, the refusals that
+  change nothing, a rate typed while waiting, the rates (and a rate formula)
+  put back and the source recorded; STOCKHISTORY, the polling timer, the
+  real request, the button and the save and close events are not run by the
+  LibreOffice harness and need the Excel run.
 
 ### Changed
 

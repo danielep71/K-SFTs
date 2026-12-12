@@ -195,6 +195,17 @@ The step `rebase_fx` rebases the FX table (#397) through
 reporting currency, as the question after a change of the reporting currency
 does; its result line is listed in `loads` too. `exposures` gives the E\* that
 Results must show for a netting set, to a relative 1e-9.
+The step `download_prices` runs Download prices (#397) through
+`M_Main.DownloadClosingPrices_Silent`, from its `source` or from `FX_Source`,
+with the test seams of the macro set by a small module: `ecb_answer`, a list
+of lines, is the CSV the ECB data portal would answer, and `fault` one of the
+failures the seams stand in for (`ecb-offline`, `ecb-http`, `ecb-timeout`,
+`ecb-edit`, `ecb-edit-rate`, `ecb-write`, `prices-unavailable`). No request leaves the
+harness. Its result line, or `ERROR: ` and the error it raised, is listed in
+`loads`. `fx_source` gives the source of the FX rates the result line must
+record (`Manual`, `ECB reference rate of 2026-09-30`), and `fx_rates` the
+rates the FX table must hold after the run, to a relative 1e-9;
+`fx_formulas` gives a rate as it must be entered (`=1.1+0.0355`).
 A file that is malformed, a repeated id, an unknown step or a base fixture
 that does not exist fails the run before any case runs.
 

@@ -55,7 +55,11 @@ DEFAULT_REPORT = Path("test-results/scenario-run.json")
 ERROR_CODES = {"#NUM!": 2036, "#VALUE!": 2015, "#REF!": 2023, "#DIV/0!": 2007, "#N/A": 2042}
 TOLERANCE = {"absolute": 1e-9, "relative": 1e-9}
 OPERATIONS = {"set", "set_name", "clear", "delete_sheet", "delete_name", "restore_names", "reload", "copy_to_bank",
-              "hide_rows", "load_bank", "clear_bank", "rebase_fx"}
+              "hide_rows", "load_bank", "clear_bank", "rebase_fx", "download_prices"}
+# The test seams of Download prices (#397): an answer of the ECB that stands in for the network, or a fault
+PRICE_FAULTS = {"ecb-answer", "ecb-write", "ecb-edit", "ecb-edit-rate", "ecb-offline", "ecb-http", "ecb-timeout", "prices-unavailable"}
+FX_RATE_HEADER = "Units of ccy per 1 unit of reporting ccy"
+FX_RATE_FORMULA = "Rate formula"  # the rate cell as entered, read beside the FX table
 RECON_SHEETS = {"netting": "Reconciliation", "transaction": "TransactionReconciliation"}
 BANK_SHEETS = {"netting": "BankNettingSets", "transaction": "BankTransactions"}
 BANK_FILES = Path("tests/bankfiles")
@@ -118,8 +122,9 @@ class ScenarioRun:
     recon_info: dict[str, str] = field(default_factory=dict)  # the summary line of each reconciliation sheet
     summary: dict[str, dict[str, Any]] = field(default_factory=dict)  # what ReconSummary shows for each sheet
     dashboard: dict[str, Any] | None = None  # what Home and the Dashboard show; None when unread
-    loads: list[dict[str, Any]] = field(default_factory=list)  # each load_bank / clear_bank / rebase_fx: its line and Checks
+    loads: list[dict[str, Any]] = field(default_factory=list)  # each bank, rebase or download step: its line and Checks
     bank: dict[str, list[dict[str, Any]] | None] = field(default_factory=dict)  # the bank tables after the run
+    fx: list[dict[str, Any]] | None = None  # the FX table of Params after the run
 
 
 @dataclass
@@ -202,10 +207,13 @@ def check_step(scenario_id: str, step: Mapping[str, Any], root: Path = ROOT) -> 
              "clear": ("table", "first_column", "last_column", "first_row", "last_row"),
              "delete_sheet": ("sheet",), "delete_name": ("name",), "copy_to_bank": (),
              "hide_rows": ("table", "first_row", "last_row"), "load_bank": ("sheet", "file"),
-             "clear_bank": ("sheet",), "rebase_fx": ()}[op]
+             "clear_bank": ("sheet",), "rebase_fx": (), "download_prices": ()}[op]
     found = [f"{scenario_id}: step {op} lacks {key!r}" for key in needs if key not in step]
     if op in ("load_bank", "clear_bank") and step.get("sheet") not in BANK_SHEETS.values():
         found.append(f"{scenario_id}: step {op} names {step.get('sheet')!r}, not a bank sheet")
+    if op == "download_prices" and step.get("fault", "ecb-answer" if "ecb_answer" in step else None) not in \
+            PRICE_FAULTS | {None}:
+        found.append(f"{scenario_id}: step download_prices names the fault {step.get('fault')!r}")
     if op == "load_bank" and not (root / BANK_FILES / str(step.get("file", ""))).is_file():
         found.append(f"{scenario_id}: bank file {step.get('file')!r} is not in {BANK_FILES}")
     return found
@@ -364,6 +372,18 @@ def results_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
         got = None if row is None else row.get("E* (EAD)")
         if not isinstance(got, float) or not math.isclose(got, float(want), rel_tol=1e-9):
             found.append(f"{ns}: E* (EAD) {got!r}, expected {want!r}")
+    # What a run records of the FX rates (#397): the source in the result line, and rates of the FX table
+    if "fx_source" in expect and f" | FX {expect['fx_source']}" not in run.line:
+        found.append(f"the result line {run.line!r} does not record FX {expect['fx_source']!r}")
+    rates = {str(row.get("Currency Code")): row.get(FX_RATE_HEADER) for row in run.fx or []}
+    for code, want in expect.get("fx_rates", {}).items():
+        got = rates.get(code)
+        if not isinstance(got, float) or not math.isclose(got, float(want), rel_tol=1e-9):
+            found.append(f"the FX rate of {code} is {got!r}, expected {want!r}")
+    formulas = {str(row.get("Currency Code")): row.get(FX_RATE_FORMULA) for row in run.fx or []}
+    for code, want in expect.get("fx_formulas", {}).items():
+        if formulas.get(code) != want:
+            found.append(f"the FX rate of {code} is entered as {formulas.get(code)!r}, expected {want!r}")
     # An absence is only shown on a table that could be read: an unreadable one fails the
     # expectation, unless the scenario removes the table on purpose and says so.
     if expect.get("results_empty"):
@@ -391,8 +411,8 @@ def checks_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
 
 
 def load_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
-    """What each load_bank, clear_bank or rebase_fx step returned, in order: the start of its result line, and
-    what Checks listed right after it (a run rewrites Checks)."""
+    """What each load_bank, clear_bank, rebase_fx or download_prices step returned, in order: the start of
+    its result line, and what Checks listed right after it (a run rewrites Checks)."""
     found: list[str] = []
     wanted = expect.get("loads", [])
     if len(run.loads) != len(wanted):
@@ -962,7 +982,22 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
             run.dashboard = None
         run.loads, self.loads = self.loads, []
         run.bank = {key: self.try_read(doc, f"{sheet}_Header") for key, sheet in BANK_SHEETS.items()}
+        run.fx = self.try_read(doc, "FX_Table")
+        self.read_rate_formulas(doc, run.fx)
         return run
+
+    def read_rate_formulas(self, doc: Any, fx: list[dict[str, Any]] | None) -> None:
+        """Each rate of the FX table as entered (a formula, or the number as text), under FX_RATE_FORMULA;
+        nothing for a table without the rate header, which a scenario may rename on purpose."""
+        if not fx:
+            return
+        sheet, first, top = self.origin(doc, "FX_Table")
+        titles = list(sheet.getCellRangeByPosition(first, top, first + 10, top).getDataArray()[0])
+        if FX_RATE_HEADER not in titles:
+            return
+        column = first + titles.index(FX_RATE_HEADER)
+        for index, row in enumerate(fx, start=1):
+            row[FX_RATE_FORMULA] = sheet.getCellByPosition(column, top + index).getFormula()
 
     @staticmethod
     def read_dashboard(doc: Any) -> dict[str, Any]:
@@ -1058,6 +1093,8 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
                 self.copy_to_bank(doc)
             elif step["op"] in ("load_bank", "clear_bank", "rebase_fx"):
                 self.bank_step(doc, step)
+            elif step["op"] == "download_prices":
+                self.download_step(doc, step)
             else:
                 self.apply(doc, step)
 
@@ -1076,6 +1113,37 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
         script = doc.getScriptProvider().getScript(
             f"vnd.sun.star.script:Standard.M_Main.{procedure}?language=Basic&location=document")
         line = str(script.invoke(args, (), ())[0])
+        self.loads.append({"line": line, "checks": self.try_read(doc, "Checks_Header")})
+
+    def download_step(self, doc: Any, step: Mapping[str, Any]) -> None:
+        """Run Download prices without its dialog (M_Main.DownloadClosingPrices_Silent, #397), with its test
+        seams set by a small module: the answer of the ECB stands in for the network, or a fault for a
+        failure; keep the result line, or the error it raised, as a bank step keeps its own."""
+        fault = str(step.get("fault", "ecb-answer" if "ecb_answer" in step else ""))
+        answer = "\n".join(step.get("ecb_answer", []))
+
+        def basic(text: str) -> str:
+            return '"' + text.replace('"', '""').replace("\n", '" & Chr(10) & "') + '"'
+
+        module = "\n".join([
+            "Option VBASupport 1", "Option Explicit",
+            "Public Function RunDownload() As String",
+            "    On Error GoTo Failed",
+            f"    gTestFault = {basic(fault)}",
+            f"    gTestEcbAnswer = {basic(answer)}",
+            f"    RunDownload = DownloadClosingPrices_Silent({basic(str(step.get('source', '')))})",
+            '    gTestFault = ""', '    gTestEcbAnswer = ""', "    Exit Function",
+            "Failed:",
+            '    RunDownload = "ERROR: " & Err.Description',
+            '    gTestFault = ""', '    gTestEcbAnswer = ""',
+            "End Function", ""])
+        library = doc.BasicLibraries.getByName("Standard")
+        if library.hasByName("TEST_PRICES"):
+            library.removeByName("TEST_PRICES")
+        library.insertByName("TEST_PRICES", module)
+        script = doc.getScriptProvider().getScript(
+            "vnd.sun.star.script:Standard.TEST_PRICES.RunDownload?language=Basic&location=document")
+        line = str(script.invoke((), (), ())[0])
         self.loads.append({"line": line, "checks": self.try_read(doc, "Checks_Header")})
 
     def copy_to_bank(self, doc: Any) -> None:

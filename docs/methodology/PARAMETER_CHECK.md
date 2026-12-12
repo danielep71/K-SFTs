@@ -306,8 +306,11 @@ The template's own reference column is shown for each.
 Units of each currency per 1 unit of the reporting currency, as the market
 quotes them (EUR/USD 1.16 is 1.16 with EUR): the euro and the currencies of
 the ECB reference rates, at the ECB fixings of the demo reporting date,
-2026-09-30. K-SFTs sources no market data
-([assumptions](README.md#assumptions-and-scope)); the user replaces them.
+2026-09-30. A run reads only what the table holds
+([assumptions](README.md#assumptions-and-scope)): the user replaces the rates,
+by hand or with Download prices on Params, which writes the closing price of
+each pair or the ECB reference rate of the reporting date as values, and
+every run records their source (#397).
 
 | Row | Template value | CRR value | Locator | Result |
 | --- | --- | --- | --- | --- |

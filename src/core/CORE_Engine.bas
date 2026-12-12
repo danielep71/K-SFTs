@@ -5646,7 +5646,7 @@ Private Sub WriteRunInfo( _
                 RunClassText() & " | outputs cleared: press Run SFT to calculate"
         ElseIf Completed Then
             Summary = "Last run " & Stamp & " | reporting date " & Format$(VBA.CDate(pAsOf), "yyyy-mm-dd") & _
-                " | ccy " & pRepCcy & " | transactions used " & mTxUsed & " of " & mTxCount & _
+                " | ccy " & pRepCcy & " | FX " & FxSourceText() & " | transactions used " & mTxUsed & " of " & mTxCount & _
                 ", legs " & mLegsUsed & " of " & mLegCount & " | errors " & mErrCount & _
                 ", warnings " & mWarnCount & RunClassText() & " | " & Format$(RunSeconds, "0.00") & " s"
             If mWithheld > 0 Then
@@ -5689,5 +5689,254 @@ Private Function RunClassText() As String
         ElseIf mRunClass = RUN_WHATIF Then
             RunClassText = " | WHAT-IF: " & mDeviations & " difference(s) from " & REF_SET_ID
         End If
+
+End Function
+
+'
+'------------------------------------------------------------------------------
+'
+'                                  FX SOURCE
+'
+'------------------------------------------------------------------------------
+'
+
+Public Function FxTableFingerprint() As String
+
+'
+'------------------------------------------------------------------------------
+'                      FINGERPRINT THE FX TABLE AS IT IS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return the fingerprint of the FX table of Params: its codes,
+'   descriptions and rates down to the first blank code.
+'
+' WHY THIS EXISTS
+'   Download prices keeps it in FX_PriceFingerprint once the rates are
+'   written, and FxSourceText compares it with the table, so that a run
+'   tells rates as downloaded from rates edited afterwards (#397).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   TextHash of FX_FP_FORMAT and the text of the table; "" when the table
+'   cannot be read.
+'
+' BEHAVIOR
+'   FxBlockText writes each row as its three cells, with numbers in a form
+'   that no locale changes.
+'
+' ERROR POLICY
+'   Never raises: an unreadable table has no fingerprint.
+'
+' DEPENDENCIES
+'   FxBlockText; CORE_Util.TextHash.
+'
+' NOTES
+'   FX_FP_FORMAT names the layout of the text, so that a later change of it
+'   makes every stored fingerprint differ instead of matching by chance.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Engine.FxTableFingerprint"
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'An unreadable table has no fingerprint
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Hash the layout name and the text of the table
+        FxTableFingerprint = TextHash(FX_FP_FORMAT & VBA.Chr$(29) & FxBlockText())
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Return the fingerprint
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Report the error once, then return no fingerprint
+        Debug.Print PROC_NAME & ": error " & Err.Number & " - " & Err.Description
+        FxTableFingerprint = vbNullString
+
+End Function
+
+Public Function FxSourceText() As String
+
+'
+'------------------------------------------------------------------------------
+'                      STATE WHERE THE FX RATES CAME FROM
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return the source of the rates of the FX table for the run summary and
+'   the result line: Manual, the source and the date of a download, or
+'   Manual edited after a download.
+'
+' WHY THIS EXISTS
+'   The FX rates are an input of every exposure; a run records whether they
+'   are as downloaded, and from where and of which day, or typed by hand
+'   (#397).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   - "Manual" when nothing was downloaded, or a hidden cell is missing
+'   - "<source> of yyyy-mm-dd" when the table is as Download prices wrote
+'     it, for example "ECB reference rate of 2026-09-30"
+'   - "Manual (edited after <source> download)" when it changed since
+'
+' BEHAVIOR
+'   Compares the fingerprint kept in FX_PriceFingerprint with that of the
+'   table now.
+'
+' ERROR POLICY
+'   Never raises: an unreadable cell gives "Manual".
+'
+' DEPENDENCIES
+'   FxTableFingerprint; CORE_Util for NamedCell and SafeStr.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Engine.FxSourceText"
+
+    Dim Source                  As String       'The source of the download
+    Dim Stored                  As String       'The fingerprint of the table it wrote
+    Dim DateValue               As Variant      'The date of its rates
+    Dim Current                 As String       'The fingerprint of the table now
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Manual unless a download is found
+        FxSourceText = FX_SOURCE_MANUAL
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' READ THE DOWNLOAD
+'------------------------------------------------------------------------------
+    'The three hidden cells must be there
+        If NamedCell(NM_FX_PRICE_SRC) Is Nothing Or NamedCell(NM_FX_PRICE_FP) Is Nothing Or _
+            NamedCell(NM_FX_PRICE_DATE) Is Nothing Then Exit Function
+        Source = VBA.Trim$(SafeStr(NamedCell(NM_FX_PRICE_SRC).Value2))
+        Stored = VBA.Trim$(SafeStr(NamedCell(NM_FX_PRICE_FP).Value2))
+        DateValue = NamedCell(NM_FX_PRICE_DATE).Value2
+        If VBA.Len(Source) = 0 Or VBA.Len(Stored) = 0 Then Exit Function
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'As downloaded, or edited since
+        Current = FxTableFingerprint()
+        If VBA.Len(Current) > 0 And Current = Stored And VBA.VarType(DateValue) = vbDouble Then
+            FxSourceText = Source & " of " & VBA.Format$(VBA.CDate(DateValue), "yyyy-mm-dd")
+        Else
+            FxSourceText = FX_SOURCE_MANUAL & " (edited after " & Source & " download)"
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Return the source
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Report the error once; an unreadable cell is no download
+        Debug.Print PROC_NAME & ": error " & Err.Number & " - " & Err.Description
+        FxSourceText = FX_SOURCE_MANUAL
+
+End Function
+
+Private Function FxBlockText() As String
+
+'
+'------------------------------------------------------------------------------
+'                          WRITE THE FX TABLE AS TEXT
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Write the FX table of Params as one text, for its fingerprint.
+'
+' WHY THIS EXISTS
+'   The fingerprint must change with any code, description or rate, and
+'   not with the locale of the Excel that computes it.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Each row down to the first blank code, past a code that is a worksheet
+'   error as the run reads them: code, description and rate,
+'   Chr$(31) between cells and Chr$(30) after each row; a number written
+'   with Str$.
+'
+' BEHAVIOR
+'   Reads the three cells of each row from the header of the table.
+'
+' ERROR POLICY
+'   Raises when the name of the table is missing; FxTableFingerprint
+'   catches it.
+'
+' DEPENDENCIES
+'   CORE_Util for NamedCell, IsBlankCell and SafeStr.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Engine.FxBlockText"
+
+    Dim Header                  As Range        'Header cell of the FX table
+    Dim RowIndex                As Long         'Row below it
+    Dim ColIndex                As Long         'Cell of the row
+    Dim Value                   As Variant      'Its value
+
+'------------------------------------------------------------------------------
+' RETURN VALUE
+'------------------------------------------------------------------------------
+    'Each row down to the first blank code, past an error as the run does, each cell as text
+        Set Header = NamedCell(NM_FX_TABLE)
+        RowIndex = 1
+        Do While Not IsBlankCell(Header.Offset(RowIndex, 0).Value) Or IsError(Header.Offset(RowIndex, 0).Value)
+            For ColIndex = 0 To FX_COL_RATE
+                Value = Header.Offset(RowIndex, ColIndex).Value2
+                If VBA.VarType(Value) = vbDouble Then
+                    FxBlockText = FxBlockText & VBA.Trim$(VBA.Str$(Value))
+                Else
+                    FxBlockText = FxBlockText & SafeStr(Value)
+                End If
+                FxBlockText = FxBlockText & VBA.IIf(ColIndex < FX_COL_RATE, VBA.Chr$(31), VBA.Chr$(30))
+            Next ColIndex
+            RowIndex = RowIndex + 1
+        Loop
+        Set Header = Nothing
 
 End Function

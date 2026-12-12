@@ -18,8 +18,8 @@ Option Explicit
 ' MODULE: ThisWorkbook
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Answer the workbook's events: its closing, its printing and the edits
-'   of its sheets.
+'   Answer the workbook's events: its saving, its closing, its printing and
+'   the edits of its sheets.
 '
 ' WHY THIS EXISTS
 '   M_Ribbon schedules a second selection of the K-SFTs tab a moment after
@@ -27,7 +27,9 @@ Option Explicit
 '   before it runs, so the closing cancels it. The print areas end at the
 '   last filled row only when a sheet prints, as the tables grow and shrink.
 '   A change of the reporting currency leaves the FX table on the old one,
-'   so the workbook offers to rebase it.
+'   so the workbook offers to rebase it. A lookup of closing prices still
+'   running at a save or a close is stopped, so that no price formula is
+'   saved and no timer runs in a closed workbook.
 '
 ' INPUTS
 '   None at module level
@@ -36,7 +38,9 @@ Option Explicit
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   Workbook_BeforeClose: M_Ribbon.CancelTabActivation.
+'   Workbook_BeforeSave: M_Main.CancelPriceLookup.
+'   Workbook_BeforeClose: M_Main.CancelPriceLookup and
+'   M_Ribbon.CancelTabActivation.
 '   Workbook_BeforePrint: M_Main.FitPrintAreas.
 '   Workbook_SheetChange: M_Main.ReportingCurrencyChanged.
 '
@@ -58,15 +62,15 @@ Option Explicit
 '------------------------------------------------------------------------------
 
 
-Private Sub Workbook_BeforeClose(Cancel As Boolean)
+Private Sub Workbook_BeforeSave(ByVal SaveAsUI As Boolean, Cancel As Boolean)
 
 '
 '------------------------------------------------------------------------------
-'                    CANCEL WHAT WOULD REOPEN THE WORKBOOK
+'                      SAVE NO FORMULA OF A PRICE LOOKUP
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Cancel the scheduled selection of the K-SFTs tab, which would reopen
-'   the workbook if it ran after the workbook closed.
+'   Stop a lookup of closing prices that is still running, putting back
+'   the rates it wrote, so that the price formulas are not saved.
 '
 ' UPDATED
 '   2026-12-12
@@ -75,6 +79,31 @@ Private Sub Workbook_BeforeClose(Cancel As Boolean)
 '------------------------------------------------------------------------------
 ' CANCEL
 '------------------------------------------------------------------------------
+    'A lookup still running
+        M_Main.CancelPriceLookup
+
+End Sub
+
+Private Sub Workbook_BeforeClose(Cancel As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                    CANCEL WHAT WOULD REOPEN THE WORKBOOK
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Cancel the timer of a running lookup of closing prices and the
+'   scheduled selection of the K-SFTs tab, which would reopen the workbook
+'   if they ran after it closed.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CANCEL
+'------------------------------------------------------------------------------
+    'A lookup still running
+        M_Main.CancelPriceLookup
     'The second selection of the tab
         M_Ribbon.CancelTabActivation
 

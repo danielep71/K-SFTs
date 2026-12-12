@@ -70,7 +70,7 @@ Option Private Module
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-10-29
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 
@@ -1770,3 +1770,91 @@ Public Sub FormatColumns( _
         Next Col
 
 End Sub
+
+'
+'------------------------------------------------------------------------------
+'
+'                                   HASHING
+'
+'------------------------------------------------------------------------------
+'
+
+Public Function TextHash(ByVal Content As String) As String
+
+'
+'------------------------------------------------------------------------------
+'                       HASH A TEXT TO EIGHT HEX DIGITS
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return a short fingerprint of Content: eight hexadecimal digits that
+'   change when the text changes.
+'
+' WHY THIS EXISTS
+'   Download prices keeps the fingerprint of the FX table it wrote, and a
+'   run compares it with the table, to tell downloaded rates from edited
+'   ones (#397). It detects edits; it is not a cryptographic hash.
+'
+' INPUTS
+'   Content
+'     The text to hash.
+'
+' RETURNS
+'   Eight upper-case hexadecimal digits; "00000000" for an empty text.
+'
+' BEHAVIOR
+'   A polynomial hash of the UTF-16 bytes of the text, base 131, modulo the
+'   prime 2^31 - 1, three bytes at a time so that every intermediate value
+'   stays exact in a Double.
+'
+' ERROR POLICY
+'   None
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   The same text gives the same digits in every Excel, whatever the
+'   locale.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "CORE_Util.TextHash"
+    Const HASH_MODULUS          As Double = 2147483647#     'Prime 2^31 - 1
+    Const HASH_BASE             As Double = 131#            'Multiplier per byte
+
+    Dim Bytes()                 As Byte         'UTF-16 bytes of the text
+    Dim Hash                    As Double       'Running hash, 0 to HASH_MODULUS - 1
+    Dim ByteCount               As Long         'Bytes of the text
+    Dim GroupEnd                As Long         'First byte after the last whole group of three
+    Dim ByteIndex               As Long         'Byte being added
+
+'------------------------------------------------------------------------------
+' HASH
+'------------------------------------------------------------------------------
+    'An empty text has no bytes
+        If VBA.Len(Content) = 0 Then
+            TextHash = "00000000"
+            Exit Function
+        End If
+    'Whole groups of three bytes, one modulus each
+        Bytes = Content
+        ByteCount = UBound(Bytes) + 1
+        GroupEnd = ByteCount - ByteCount Mod 3
+        For ByteIndex = 0 To GroupEnd - 1 Step 3
+            Hash = ((Hash * HASH_BASE + Bytes(ByteIndex)) * HASH_BASE + Bytes(ByteIndex + 1)) * HASH_BASE + _
+                Bytes(ByteIndex + 2)
+            Hash = Hash - VBA.Int(Hash / HASH_MODULUS) * HASH_MODULUS
+        Next ByteIndex
+    'The last one or two bytes, one at a time
+        For ByteIndex = GroupEnd To ByteCount - 1
+            Hash = Hash * HASH_BASE + Bytes(ByteIndex)
+            Hash = Hash - VBA.Int(Hash / HASH_MODULUS) * HASH_MODULUS
+        Next ByteIndex
+        TextHash = VBA.Right$("0000000" & VBA.Hex$(VBA.CLng(Hash)), 8)
+
+End Function
