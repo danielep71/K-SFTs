@@ -48,7 +48,7 @@
       "netting_set": "NS-FX-MISMATCH",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 24300000.0,
+      "value": 24403346.543372963,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -70,7 +70,7 @@
       "netting_set": "NS-FX-MISMATCH",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 24672000.0,
+      "value": 25087143.502267674,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -92,7 +92,7 @@
       "netting_set": "NS-FX-MISMATCH",
       "transaction": null,
       "rule": "CRR.226",
-      "value": 861878.3134526592,
+      "value": 875048.2764586217,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -114,7 +114,7 @@
       "netting_set": "NS-FX-MISMATCH",
       "transaction": null,
       "rule": "CRR.226",
-      "value": 861878.3134526592,
+      "value": 875048.2764586217,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -158,7 +158,7 @@
       "netting_set": "NS-FX-MISMATCH",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 344751.3253810637,
+      "value": 350019.31058344874,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -180,7 +180,7 @@
       "netting_set": "NS-FX-MISMATCH",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 365664.0,
+      "value": 371251.5420896952,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -202,7 +202,7 @@
       "netting_set": "NS-FX-MISMATCH",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 1152414.347706588,
+      "value": 1170052.247225611,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -224,7 +224,7 @@
       "netting_set": "NS-FX-MISMATCH",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 1490829.6730876516,
+      "value": 1207526.141004044,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -268,7 +268,7 @@
       "netting_set": "NS-FX-MISMATCH",
       "transaction": null,
       "rule": null,
-      "value": 298165.9346175303,
+      "value": 241505.22820080884,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -290,7 +290,7 @@
       "netting_set": "NS-FX-MISMATCH",
       "transaction": null,
       "rule": null,
-      "value": 23853.274769402426,
+      "value": 19320.418256064706,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,

@@ -48,7 +48,7 @@
       "netting_set": "CRR-USD-SOV",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 43000000.0,
+      "value": 44033465.43372963,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -70,7 +70,7 @@
       "netting_set": "CRR-USD-SOV",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 43860000.0,
+      "value": 44914134.74240423,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -92,7 +92,7 @@
       "netting_set": "CRR-USD-SOV",
       "transaction": null,
       "rule": "CRR.226",
-      "value": 1240548.136913679,
+      "value": 1270363.5698992137,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -114,7 +114,7 @@
       "netting_set": "CRR-USD-SOV",
       "transaction": null,
       "rule": "CRR.226",
-      "value": 1240548.136913679,
+      "value": 1270363.5698992137,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -158,7 +158,7 @@
       "netting_set": "CRR-USD-SOV",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 496219.2547654717,
+      "value": 508145.4279596855,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -180,7 +180,7 @@
       "netting_set": "CRR-USD-SOV",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 744328.8821482074,
+      "value": 762218.1419395282,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -224,7 +224,7 @@
       "netting_set": "CRR-USD-SOV",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 380548.1369136791,
+      "value": 389694.2612246174,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -268,7 +268,7 @@
       "netting_set": "CRR-USD-SOV",
       "transaction": null,
       "rule": null,
-      "value": 76109.62738273582,
+      "value": 77938.85224492349,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -290,7 +290,7 @@
       "netting_set": "CRR-USD-SOV",
       "transaction": null,
       "rule": null,
-      "value": 6088.770190618866,
+      "value": 6235.108179593879,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,

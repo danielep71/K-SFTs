@@ -160,8 +160,9 @@ How a fixture becomes the workbook's input:
   reporting currency of the workbook's `Params` sheet. The regime is `CRR`;
   every other parameter is the template's, which the runner checks against
   `tests/derivations/prototype/demo-portfolio.json` before it runs a case.
-- Currencies are converted with `fx_rate`, the units of the calculation
-  currency per one unit of `currency_code`. It is absent or `null` for the
+- Currencies are converted with `fx_rate`, the units of `currency_code` per
+  one unit of the calculation currency, as the market quotes it (EUR/USD 1.16
+  is 1.16 with EUR): an amount is divided by it. It is absent or `null` for the
   calculation currency (rate 1) and required for any other; a currency has
   one rate in a fixture, because the workbook has one FX table.
 - A flag is `Y` or `N` on the sheet, a `null` is a blank cell, a date is a
@@ -209,7 +210,7 @@ How a fixture becomes the workbook's input:
 | leg | `fund_haircut_rate` | inputs | Transactions | P | Fund haircut H10 | fund_h | number |
 | leg | `market_value_amount` | inputs | Transactions | Q | Market value | mv | number |
 | leg | `currency_code` | inputs | Transactions | R | Currency | ccy | text |
-| leg | `fx_rate` | inputs | Params | `FX_Table` | FX_Ccy | fx | number |
+| leg | `fx_rate` | inputs | Params | `FX_Table` | Currency Code | fx | number |
 
 **Products.** A fixture's `product` stands for the workbook's transaction
 type. A value that is in neither column is written upper-cased, so that an

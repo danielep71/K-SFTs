@@ -70,7 +70,7 @@
       "netting_set": "CRR-MNA",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 141600000.0,
+      "value": 142116732.71686482,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -92,7 +92,7 @@
       "netting_set": "CRR-MNA",
       "transaction": null,
       "rule": "CRR.226",
-      "value": 393151.3703397198,
+      "value": 407766.7786659623,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -114,7 +114,7 @@
       "netting_set": "CRR-MNA",
       "transaction": null,
       "rule": "CRR.226",
-      "value": 7747061.8946798155,
+      "value": 7761677.303006059,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -158,7 +158,7 @@
       "netting_set": "CRR-MNA",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 157260.54813588792,
+      "value": 163106.71146638494,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -180,7 +180,7 @@
       "netting_set": "CRR-MNA",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 2324118.5684039444,
+      "value": 2328503.1909018173,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -202,7 +202,7 @@
       "netting_set": "CRR-MNA",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 1216223.6636408619,
+      "value": 1245454.4802933468,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -224,7 +224,7 @@
       "netting_set": "CRR-MNA",
       "transaction": null,
       "rule": "CRR.220.3",
-      "value": 2097602.780180694,
+      "value": 1620331.6657967248,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -268,7 +268,7 @@
       "netting_set": "CRR-MNA",
       "transaction": null,
       "rule": null,
-      "value": 419520.55603613885,
+      "value": 324066.33315934497,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,
@@ -290,7 +290,7 @@
       "netting_set": "CRR-MNA",
       "transaction": null,
       "rule": null,
-      "value": 33561.64448289111,
+      "value": 25925.306652747597,
       "unit": "EUR",
       "tolerance": {
         "absolute": 1e-06,

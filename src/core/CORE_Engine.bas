@@ -107,7 +107,7 @@ Option Private Module
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-10-30
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -266,7 +266,7 @@ Option Private Module
     Private mRwCount        As Long         'Rows
     Private mRwIndex        As Collection   'Key to row
     Private mFxCcy()        As String       'Currencies
-    Private mFxRate()       As Double       'Units of reporting currency per unit
+    Private mFxRate()       As Double       'Units of the currency per 1 unit of reporting currency
     Private mFxCount        As Long         'Rows
     Private mFxIndex        As Collection   'Currency to row
 
@@ -1263,19 +1263,20 @@ Private Function NamedHeaderProblems( _
 '
 ' BEHAVIOR
 '   Logs a missing workbook name; otherwise compares the headers cell by
-'   cell and logs the first difference.
+'   cell and logs the first difference, with a note when the FX table still
+'   has the rate header from before the market quote (OldFxHeaderNote).
 '
 ' ERROR POLICY
 '   Differences are logged as ERROR messages, not raised.
 '
 ' DEPENDENCIES
-'   HeaderKey, LogMsg; CORE_Util for NamedCell and SafeStr.
+'   HeaderKey, OldFxHeaderNote, LogMsg; CORE_Util for NamedCell and SafeStr.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-10-25
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1306,12 +1307,46 @@ Private Function NamedHeaderProblems( _
                 Found = SafeStr(Cell.Offset(0, Col).Value)
                 If HeaderKey(Found) <> HeaderKey(Parts(Col)) Then
                     LogMsg SEV_ERROR, SH_PARAMS, NameText, "Header '" & Found & "' found where '" & Parts(Col) & _
-                        "' was expected.", Cell.Row
+                        "' was expected." & OldFxHeaderNote(NameText, Cell, UBound(Parts)), Cell.Row
                     NamedHeaderProblems = 1
                     Exit Function
                 End If
             End If
         Next Col
+
+End Function
+
+Private Function OldFxHeaderNote( _
+    ByVal NameText As String, _
+    ByVal Cell As Range, _
+    ByVal RateColumn As Long) As String
+'
+'------------------------------------------------------------------------------
+'               TELL HOW TO MOVE AN FX TABLE TO THE MARKET QUOTE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The note added to a header difference of the FX table when its rate
+'   column still has the header from before the market quote; otherwise
+'   an empty string.
+'
+' WHY THIS EXISTS
+'   The rates of such a table are the inverse of what the engine reads, so
+'   the user must invert them: they are never converted silently.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' COMPARE
+'------------------------------------------------------------------------------
+    'Only the FX table has a header from before the market quote
+        If VBA.StrComp(NameText, NM_FX_TABLE, vbTextCompare) <> 0 Then Exit Function
+    'Give the note when its rate column still has the old header
+        If HeaderKey(SafeStr(Cell.Offset(0, RateColumn).Value)) = HeaderKey(FX_HEADER_BEFORE_MARKET) Then
+            OldFxHeaderNote = " FX rates are now units of the currency per 1 unit of the reporting " & _
+                "currency (#397): invert every rate and rename the headers; the rates are not converted for you."
+        End If
 
 End Function
 
@@ -1530,11 +1565,13 @@ Private Function LoadFXTable() As Boolean
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Read the FX table below its header down to the first blank currency:
-'   units of reporting currency per unit of each currency. A currency cell
+'   units of each currency per 1 unit of the reporting currency, as the
+'   market quotes them (EUR/USD 1.16 is 1.16 with EUR). A currency cell
 '   holding a worksheet error value is reported, not read as blank.
 '
 ' WHY THIS EXISTS
-'   Every leg is converted to the reporting currency with this table.
+'   Every leg is converted to the reporting currency with this table: its
+'   market value is divided by the rate of its currency.
 '
 ' INPUTS
 '   None
@@ -1548,7 +1585,8 @@ Private Function LoadFXTable() As Boolean
 '   - Refuses an error value, a code that is not 3 letters, a currency
 '     listed twice, and a rate that is missing, not a number or not above 0
 '   - Stores each usable row and indexes it by currency
-'   - Checks that the reporting currency is listed with the rate 1
+'   - Checks that the reporting currency is listed with the rate 1, within
+'     1E-7
 '
 ' ERROR POLICY
 '   Problems are logged as ERROR messages, not raised.
@@ -1561,7 +1599,7 @@ Private Function LoadFXTable() As Boolean
 '   The rate is read from the third column of the table.
 '
 ' UPDATED
-'   2026-10-26
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1569,7 +1607,7 @@ Private Function LoadFXTable() As Boolean
 '------------------------------------------------------------------------------
     Const PROC_NAME As String = "CORE_Engine.LoadFXTable"
 
-    Dim Header      As Range    'Header cell FX_Ccy
+    Dim Header      As Range    'Header cell Currency Code
     Dim Ccy         As String   'Currency of the row
     Dim Rate        As Variant  'Rate of the row
     Dim Problems    As Long     'Rows rejected
@@ -1625,8 +1663,11 @@ Private Function LoadFXTable() As Boolean
         If Position = 0 Then
             LogMsg SEV_ERROR, SH_PARAMS, pRepCcy, "Reporting currency not in the FX table."
             Problems = Problems + 1
-        ElseIf mFxRate(Position) <> 1# Then
-            LogMsg SEV_ERROR, SH_PARAMS, pRepCcy, "Reporting currency must have the FX rate 1."
+        ElseIf Abs(mFxRate(Position) - 1#) > 0.0000001 Then
+            LogMsg SEV_ERROR, SH_PARAMS, pRepCcy, "Rate of the reporting currency must be 1 (found " & _
+                VBA.CStr(mFxRate(Position)) & "): rates are units of the currency per 1 unit of the reporting " & _
+                "currency, so that of the reporting currency is 1. After a change of the reporting currency, " & _
+                "divide every rate by that of the reporting currency."
             Problems = Problems + 1
         End If
     'Pass only when no row was rejected
@@ -1868,11 +1909,11 @@ Private Function FXRate( _
 '                              LOOK UP AN FX RATE
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Units of reporting currency per unit of a currency; 0 when the currency
-'   is not in the FX table.
+'   Units of a currency per 1 unit of the reporting currency; 0 when the
+'   currency is not in the FX table.
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2641,7 +2682,7 @@ Private Sub ReadLeg( _
 '   messages.
 '
 ' UPDATED
-'   2026-10-26
+'   2026-12-12
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2741,7 +2782,7 @@ Private Sub ReadLeg( _
             If FXRate(.Ccy) = 0# Then
                 LegError LegIndex, "Currency '" & .Ccy & "' not in the FX table"
             Else
-                .Value = .MarketValue * FXRate(.Ccy)
+                .Value = .MarketValue / FXRate(.Ccy)
             End If
         'Key cash by its currency
             If .Asset = AT_CASH Then

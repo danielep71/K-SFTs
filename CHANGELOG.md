@@ -189,6 +189,28 @@ to v1.0.0.
 
 ### Changed
 
+- Quote the FX rates of Params as the market does (#397, behavior change).
+  The rate column of the FX table is now **units of the currency per 1 unit
+  of the reporting currency**, so with a EUR reporting currency EUR/USD 1.16
+  is entered as 1.16; it was units of the reporting currency per unit, which
+  asked for 0.86. The engine divides a market value by the rate where it
+  multiplied. The headers are now `Currency Code`, `Currency Description` and
+  `Units of ccy per 1 unit of reporting ccy`, with a `Pair` label beside them
+  (`EUR/USD`). A workbook that still has the old rate header is refused, with
+  a note telling the user to invert every rate and rename the headers: the
+  rates are never converted silently. A reporting currency whose rate is not 1
+  (within 1E-7) stops the run with the convention and what to do. The table of
+  the template lists the euro and the 29 currencies of the ECB reference rates
+  at the ECB fixings of 2026-09-30, the demo reporting date. The reporting
+  currency is chosen from that list; ten spare rows below the table are
+  unlocked input cells with the same rules, so that a currency is added below
+  the last row with the sheet protected. The demo portfolio, the fixtures in
+  another currency (USD 1.1355, GBP 0.85463), the Python reference and the
+  expected values follow. Two workbook scenarios check the refusal and the
+  rate of the reporting currency; `tools/test_fx_table.py` checks the
+  headers, the rates, the Pair label and the spare rows. Checked with the static gates, the fixtures,
+  the scenarios and the LibreOffice regression; not yet run in Excel.
+
 - The commands are shapes, not form controls. Run SFT, Validate inputs and
   Clear outputs are rounded rectangles with their macro assigned, in the title
   row of NettingSets, Transactions and Results, right of the title and of the

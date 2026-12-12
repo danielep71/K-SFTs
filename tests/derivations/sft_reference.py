@@ -203,7 +203,10 @@ def calculate(fixture, tables, detail=None):
 
         def leg_view(leg, t_m):
             key, years, _ = haircut_key(leg, as_of, dpy)
-            value = leg["mv"] * fx[leg["ccy"]]
+            # fx: units of the currency per 1 unit of the reporting currency, as the market quotes it;
+            # an amount in the reporting currency is kept as it is (rate 1)
+            rate = fx[leg["ccy"]]
+            value = leg["mv"] if rate == 1 else leg["mv"] / rate
             scale = math.sqrt((nr + t_m - 1) / p["HaircutBaseBD"])
             if leg["asset"] == "FUND":
                 h10, eligible = float(leg["fund_h"]), True
