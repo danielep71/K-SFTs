@@ -218,14 +218,16 @@ to v1.0.0.
   every rate is divided by the rate of the new reporting currency, which
   becomes 1, so no conversion changes. A rate that is a formula or not a
   number above zero stays and is listed; a formula as the rate of the new
-  reporting currency refuses the rebase. Nothing is asked in silent mode or
+  reporting currency refuses the rebase, and so does a currency cell that
+  holds a worksheet error, since the rows are read past it as a run reads
+  them. Nothing is asked in silent mode or
   while an operation runs, and an error puts every rate back.
   `M_Main.RebaseFxTable_Silent` does it for automation and returns
   `RESULT=REBASED; currency=…; divisor=…; rates=…[; not_rebased=…]`,
   `RESULT=UNCHANGED` or `RESULT=REFUSED; reason=…`. The run's error on the
-  rate of the reporting currency now names the rebase. Five workbook
-  scenarios check the rebase (E\* in USD is the EUR one times the rate), a
-  refusal, a table already on the currency, a rate left as it was and the run
+  rate of the reporting currency now names the rebase. Six workbook
+  scenarios check the rebase (E\* in USD is the EUR one times the rate), two
+  refusals, a table already on the currency, a rate left as it was and the run
   stopped without a rebase; `ThisWorkbook.Workbook_SheetChange` and the
   question are not run by the LibreOffice harness and need the Excel run.
 
