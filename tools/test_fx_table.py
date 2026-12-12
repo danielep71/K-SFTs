@@ -4,7 +4,9 @@ The rates are quoted as the market quotes them: units of each currency per 1 uni
 template lists the euro and the currencies of the ECB reference rates of the demo portfolio, with a Pair label, and
 spare input rows below them, unlocked and validated, so that a currency can be added with the sheet protected.
 Download prices writes the rates from the source chosen beside it; hidden cells keep the date, the source and the
-fingerprint of the rates it wrote, and a stamp states them, as in the reference workbook.
+fingerprint of the rates it wrote, and a stamp states them.
+The rebase, Download prices and the fingerprint read the rows of the table as a run reads them, past a currency cell
+that holds a worksheet error.
 """
 
 from __future__ import annotations
@@ -167,6 +169,19 @@ class FxTableTests(unittest.TestCase):
         for event in ("Private Sub Workbook_BeforeSave(", "Private Sub Workbook_BeforeClose("):
             body = events[events.index(event):]
             self.assertIn("M_Main.CancelPriceLookup", body[: body.index("End Sub")], event)
+
+    def test_download_prices_and_the_fingerprint_read_past_a_currency_error(self) -> None:
+        # As the rebase: a row below a currency error must be priced, and an edit of it must change the fingerprint.
+        main = re.sub(r" _\n\s*", " ", MAIN_MODULE.read_text(encoding="cp1252"))
+        rows = main[main.index("Private Function FxTableRows("):]
+        rows = rows[: rows.index("End Function")]
+        self.assertIn("Do While Not CORE_Util.IsBlankCell(Header.Offset(FxTableRows + 1, 0).Value) Or "
+                      "VBA.IsError(Header.Offset(FxTableRows + 1, 0).Value)", rows)
+        engine = (ROOT / "src" / "core" / "CORE_Engine.bas").read_text(encoding="cp1252")
+        block = engine[engine.index("Private Function FxBlockText("):]
+        block = block[: block.index("End Function")]
+        self.assertIn("Do While Not IsBlankCell(Header.Offset(RowIndex, 0).Value) Or "
+                      "IsError(Header.Offset(RowIndex, 0).Value)", block)
 
 
 if __name__ == "__main__":

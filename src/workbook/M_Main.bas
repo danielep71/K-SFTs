@@ -2296,7 +2296,9 @@ Private Function RebaseFxTable( _
 '   - Works out every new rate first: a rate that is a formula, or not a
 '     number above zero, stays as it is and is listed in not_rebased; the
 '     rebase is refused when the rate of Code itself is a formula, which
-'     it would replace by 1
+'     it would replace by 1, or when a currency cell holds a worksheet
+'     error: the rows are read past it, as the run reads them, so no rate
+'     below it is left on the old reporting currency unlisted
 '   - Then writes them all, with events off, or none
 '   - A table as Download prices wrote it keeps that status: its
 '     fingerprint in FX_PriceFingerprint is written again after the rebase
@@ -2370,9 +2372,10 @@ Private Function RebaseFxTable( _
 '------------------------------------------------------------------------------
 ' WORK OUT THE NEW RATES
 '------------------------------------------------------------------------------
-    'Count the currencies down to the first blank one
+    'Count the currencies down to the first blank one, past an error as the run does
         Set Header = CORE_Util.NamedCell(NM_FX_TABLE)
-        Do While Not CORE_Util.IsBlankCell(Header.Offset(Rows + 1, 0).Value)
+        Do While Not CORE_Util.IsBlankCell(Header.Offset(Rows + 1, 0).Value) Or _
+            VBA.IsError(Header.Offset(Rows + 1, 0).Value)
             Rows = Rows + 1
         Loop
         ReDim Kept(1 To Rows)
@@ -2382,7 +2385,12 @@ Private Function RebaseFxTable( _
             Set RateCell = Header.Offset(RowIndex, 2)
             RowCode = VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(Header.Offset(RowIndex, 0).Value2)))
             Kept(RowIndex) = RateCell.Formula
-            If RowCode = Code Then
+            If VBA.IsError(Header.Offset(RowIndex, 0).Value) Then
+                Problem = "the currency in row " & (Header.Row + RowIndex) & " of Params is a worksheet " & _
+                    "error, so its rate could not be rebased: correct it first."
+                RebaseFxTable = "RESULT=REFUSED; reason=" & Problem
+                GoTo CleanExit
+            ElseIf RowCode = Code Then
                 If RateCell.HasFormula Then
                     Problem = "the rate of " & Code & " is a formula, which a rebase would replace by 1: " & _
                         "write its rate as a number first."
@@ -2483,7 +2491,8 @@ Private Function FxTableRate(ByVal Code As String) As Double
 '   The rate of its first row, or 0.
 '
 ' BEHAVIOR
-'   Reads the rows below the header down to the first blank currency; the
+'   Reads the rows below the header down to the first blank currency, past
+'   a currency cell that holds a worksheet error, as the run does; the
 '   value of a formula counts, as Excel shows it.
 '
 ' ERROR POLICY
@@ -2511,11 +2520,12 @@ Private Function FxTableRate(ByVal Code As String) As Double
 '------------------------------------------------------------------------------
 ' FIND
 '------------------------------------------------------------------------------
-    'The first row of Code, down to the first blank currency
+    'The first row of Code, down to the first blank currency, past an error
         Set Header = CORE_Util.NamedCell(NM_FX_TABLE)
         If Header Is Nothing Then Exit Function
         RowIndex = 1
-        Do While Not CORE_Util.IsBlankCell(Header.Offset(RowIndex, 0).Value)
+        Do While Not CORE_Util.IsBlankCell(Header.Offset(RowIndex, 0).Value) Or _
+            VBA.IsError(Header.Offset(RowIndex, 0).Value)
             If VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(Header.Offset(RowIndex, 0).Value2))) = Code Then
                 Found = Header.Offset(RowIndex, 2).Value2
                 If VBA.VarType(Found) = vbDouble Then
@@ -3069,7 +3079,7 @@ Private Function PriceSource( _
 '
 ' BEHAVIOR
 '   Case and surrounding spaces are ignored; a blank source is
-'   FX_SOURCE_CLOSING, the default of the reference workbook.
+'   FX_SOURCE_CLOSING, the default of the source cell on Params.
 '
 ' ERROR POLICY
 '   Never raises.

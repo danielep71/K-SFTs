@@ -599,7 +599,7 @@ prm.write(r, 3, "ST_ = every transaction of the netting set has an original matu
 r += 2
 prm.set_row(r, 26.1)
 prm.write(r, 2, "FX rates", F["section"])
-# Download prices (#397), as in the reference workbook: the source of the rates is chosen in D, the button sits in E
+# Download prices (#397): the source of the rates is chosen in D, the button sits in E
 # and F, and G states the source and the date of the rates last downloaded. The date, the source and the
 # fingerprint of the table as downloaded are kept in hidden cells of column AQ; column AR holds the price formulas
 # while a lookup runs. The template has no download: its fingerprint is blank, so a run records its rates as Manual.
@@ -1790,7 +1790,7 @@ def group_xml(column: int, offset_px: int, row: int, row_offset_px: int, first_i
 
 
 # The Download prices button of Params (#397) sits beside the FX table, on the row of its title, from column E and
-# clear of the date stamp in G, as in the reference workbook; no other button of the template leaves the title row.
+# clear of the date stamp in G; no other button of the template leaves the title row.
 PRICE_BUTTON = ("btn_DownloadClosingPrices", "DownloadClosingPrices", "Download prices", NAVY)
 PRICE_BUTTON_OFFSET_PX = 4
 

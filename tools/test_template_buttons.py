@@ -234,7 +234,7 @@ class TemplateButtonTests(unittest.TestCase):
             self.assertLessEqual(edge + GAP_PX, COMMANDS_RIGHT_PX, name)
 
     def test_the_price_button_sits_beside_the_fx_table_clear_of_the_date_stamp(self) -> None:
-        # As in the reference workbook: on the row of the FX rates title, from column E, ending before the stamp
+        # On the row of the FX rates title, from column E, ending before the stamp
         # of the source and the date of the rates in G; the source is chosen in D, left of the button.
         strings = [re.sub("<[^>]+>", "", item) for item in
                    re.findall(r"<si>(.*?)</si>", self.package.read("xl/sharedStrings.xml").decode("utf-8"), re.S)]
