@@ -5887,7 +5887,8 @@ Private Function FxBlockText() As String
 '   None
 '
 ' RETURNS
-'   Each row down to the first blank code: code, description and rate,
+'   Each row down to the first blank code, past a code that is a worksheet
+'   error as the run reads them: code, description and rate,
 '   Chr$(31) between cells and Chr$(30) after each row; a number written
 '   with Str$.
 '
@@ -5921,10 +5922,10 @@ Private Function FxBlockText() As String
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Each row down to the first blank code, each cell as text
+    'Each row down to the first blank code, past an error as the run does, each cell as text
         Set Header = NamedCell(NM_FX_TABLE)
         RowIndex = 1
-        Do While Not IsBlankCell(Header.Offset(RowIndex, 0).Value)
+        Do While Not IsBlankCell(Header.Offset(RowIndex, 0).Value) Or IsError(Header.Offset(RowIndex, 0).Value)
             For ColIndex = 0 To FX_COL_RATE
                 Value = Header.Offset(RowIndex, ColIndex).Value2
                 If VBA.VarType(Value) = vbDouble Then

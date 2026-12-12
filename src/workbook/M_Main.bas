@@ -3246,7 +3246,8 @@ Private Function FxTableRows(ByVal Header As Range) As Long
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   The currencies listed below the header of the FX table, down to the
-'   first blank code, as the engine reads them.
+'   first blank code and past a code that is a worksheet error, as the
+'   engine reads them.
 '
 ' UPDATED
 '   2026-12-12
@@ -3255,8 +3256,9 @@ Private Function FxTableRows(ByVal Header As Range) As Long
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Count down to the first blank code
-        Do While Not CORE_Util.IsBlankCell(Header.Offset(FxTableRows + 1, 0).Value)
+    'Count down to the first blank code, past an error as the run does
+        Do While Not CORE_Util.IsBlankCell(Header.Offset(FxTableRows + 1, 0).Value) Or _
+            VBA.IsError(Header.Offset(FxTableRows + 1, 0).Value)
             FxTableRows = FxTableRows + 1
         Loop
 
