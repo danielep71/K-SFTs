@@ -190,6 +190,11 @@ sheet through `ClearBank_Silent`. `loads` lists, in order, the start of the
 result line of each such step and the Checks lines that must follow it (the
 run rewrites Checks), and `bank` the rows each bank sheet must hold after the
 run, with the values given.
+The step `rebase_fx` rebases the FX table (#397) through
+`M_Main.RebaseFxTable_Silent`, on its `currency` or, without one, on the
+reporting currency, as the question after a change of the reporting currency
+does; its result line is listed in `loads` too. `exposures` gives the E\* that
+Results must show for a netting set, to a relative 1e-9.
 A file that is malformed, a repeated id, an unknown step or a base fixture
 that does not exist fails the run before any case runs.
 

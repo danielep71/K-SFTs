@@ -1667,7 +1667,8 @@ Private Function LoadFXTable() As Boolean
             LogMsg SEV_ERROR, SH_PARAMS, pRepCcy, "Rate of the reporting currency must be 1 (found " & _
                 VBA.CStr(mFxRate(Position)) & "): rates are units of the currency per 1 unit of the reporting " & _
                 "currency, so that of the reporting currency is 1. After a change of the reporting currency, " & _
-                "divide every rate by that of the reporting currency."
+                "accept the rebase of the FX table the workbook offers, or divide every rate by that of the " & _
+                "reporting currency."
             Problems = Problems + 1
         End If
     'Pass only when no row was rejected

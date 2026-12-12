@@ -304,6 +304,12 @@ class EvaluateScenarioTests(unittest.TestCase):
         self.assertFalse(rs.evaluate_scenario(scenario(statuses={"NS": "INVALID"}), run(results=results)).passed)
         self.assertFalse(rs.evaluate_scenario(scenario(statuses={"OTHER": "VALID"}), run(results=results)).passed)
 
+    def test_an_exposure_is_compared_to_a_relative_1e_9(self) -> None:
+        results = {"NS": {"Status": "VALID", "E* (EAD)": 1000.0}}
+        self.assertTrue(rs.evaluate_scenario(scenario(exposures={"NS": 1000.0000001}), run(results=results)).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(exposures={"NS": 1000.01}), run(results=results)).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(exposures={"OTHER": 1000.0}), run(results=results)).passed)
+
     def test_a_listed_check_needs_severity_text_and_sheet(self) -> None:
         want = {"severity": "ERROR", "contains": "must be a number", "sheet": "Transactions"}
         self.assertTrue(rs.evaluate_scenario(scenario(checks=[want]), run(checks=[self.ERROR_ROW])).passed)
@@ -655,7 +661,9 @@ class FakeEngine:
 
     @staticmethod
     def answer(expect: Mapping[str, Any]) -> rs.ScenarioRun:
-        results = {ns: {"Status": status} for ns, status in expect.get("statuses", {}).items()}
+        results: dict[str, dict[str, Any]] = {ns: {"Status": status} for ns, status in expect.get("statuses", {}).items()}
+        for ns, value in expect.get("exposures", {}).items():
+            results.setdefault(ns, {})["E* (EAD)"] = float(value)
         checks = [{"Severity": c["severity"], "Sheet": c.get("sheet", ""), "Message": c["contains"]}
                   for c in expect.get("checks", [])]
         transactions = [{"NettingSetID": ns} for ns, n in expect.get("transaction_rows", {}).items()

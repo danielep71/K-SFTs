@@ -55,7 +55,7 @@ DEFAULT_REPORT = Path("test-results/scenario-run.json")
 ERROR_CODES = {"#NUM!": 2036, "#VALUE!": 2015, "#REF!": 2023, "#DIV/0!": 2007, "#N/A": 2042}
 TOLERANCE = {"absolute": 1e-9, "relative": 1e-9}
 OPERATIONS = {"set", "set_name", "clear", "delete_sheet", "delete_name", "restore_names", "reload", "copy_to_bank",
-              "hide_rows", "load_bank", "clear_bank"}
+              "hide_rows", "load_bank", "clear_bank", "rebase_fx"}
 RECON_SHEETS = {"netting": "Reconciliation", "transaction": "TransactionReconciliation"}
 BANK_SHEETS = {"netting": "BankNettingSets", "transaction": "BankTransactions"}
 BANK_FILES = Path("tests/bankfiles")
@@ -118,7 +118,7 @@ class ScenarioRun:
     recon_info: dict[str, str] = field(default_factory=dict)  # the summary line of each reconciliation sheet
     summary: dict[str, dict[str, Any]] = field(default_factory=dict)  # what ReconSummary shows for each sheet
     dashboard: dict[str, Any] | None = None  # what Home and the Dashboard show; None when unread
-    loads: list[dict[str, Any]] = field(default_factory=list)  # each load_bank / clear_bank: its line and Checks
+    loads: list[dict[str, Any]] = field(default_factory=list)  # each load_bank / clear_bank / rebase_fx: its line and Checks
     bank: dict[str, list[dict[str, Any]] | None] = field(default_factory=dict)  # the bank tables after the run
 
 
@@ -202,7 +202,7 @@ def check_step(scenario_id: str, step: Mapping[str, Any], root: Path = ROOT) -> 
              "clear": ("table", "first_column", "last_column", "first_row", "last_row"),
              "delete_sheet": ("sheet",), "delete_name": ("name",), "copy_to_bank": (),
              "hide_rows": ("table", "first_row", "last_row"), "load_bank": ("sheet", "file"),
-             "clear_bank": ("sheet",)}[op]
+             "clear_bank": ("sheet",), "rebase_fx": ()}[op]
     found = [f"{scenario_id}: step {op} lacks {key!r}" for key in needs if key not in step]
     if op in ("load_bank", "clear_bank") and step.get("sheet") not in BANK_SHEETS.values():
         found.append(f"{scenario_id}: step {op} names {step.get('sheet')!r}, not a bank sheet")
@@ -349,7 +349,7 @@ def matches(row: Mapping[str, Any], want: Mapping[str, Any]) -> bool:
 
 
 def results_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
-    """What Results must show: statuses, and no row at all when the run must leave none."""
+    """What Results must show: statuses, E* where given, and no row at all when the run must leave none."""
     found: list[str] = []
     for ns, status in expect.get("statuses", {}).items():
         row = (run.results or {}).get(ns)
@@ -357,6 +357,13 @@ def results_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
             found.append(f"{ns}: no row on Results")
         elif row.get("Status") != status:
             found.append(f"{ns}: status {row.get('Status')!r}, expected {status!r}")
+    # An E* (EAD) given for a netting set, to a relative 1e-9: a rebase of the FX table (#397) changes the
+    # reporting currency, not the exposure
+    for ns, want in expect.get("exposures", {}).items():
+        row = (run.results or {}).get(ns)
+        got = None if row is None else row.get("E* (EAD)")
+        if not isinstance(got, float) or not math.isclose(got, float(want), rel_tol=1e-9):
+            found.append(f"{ns}: E* (EAD) {got!r}, expected {want!r}")
     # An absence is only shown on a table that could be read: an unreadable one fails the
     # expectation, unless the scenario removes the table on purpose and says so.
     if expect.get("results_empty"):
@@ -384,7 +391,7 @@ def checks_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
 
 
 def load_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
-    """What each load_bank or clear_bank step returned, in order: the start of its result line, and
+    """What each load_bank, clear_bank or rebase_fx step returned, in order: the start of its result line, and
     what Checks listed right after it (a run rewrites Checks)."""
     found: list[str] = []
     wanted = expect.get("loads", [])
@@ -902,7 +909,7 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.deleted: dict[str, tuple[str, Any, int]] = {}  # names a step deleted, for restore_names
-        self.loads: list[dict[str, Any]] = []  # what the bank file steps returned since the last run
+        self.loads: list[dict[str, Any]] = []  # what the bank file and rebase steps returned since the last run
 
     def run_functions(self, cases: Sequence[FunctionCase]) -> str:
         doc = self._lo.open_engine_document(self._desktop, self._root)
@@ -1049,7 +1056,7 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
                 self.write_inputs(doc, inputs, mapping)
             elif step["op"] == "copy_to_bank":
                 self.copy_to_bank(doc)
-            elif step["op"] in ("load_bank", "clear_bank"):
+            elif step["op"] in ("load_bank", "clear_bank", "rebase_fx"):
                 self.bank_step(doc, step)
             else:
                 self.apply(doc, step)
@@ -1061,6 +1068,9 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
         args: tuple[Any, ...]
         if step["op"] == "load_bank":
             procedure, args = "LoadBankFile_Silent", (step["sheet"], str(self._root / BANK_FILES / step["file"]))
+        elif step["op"] == "rebase_fx":
+            # Rebase the FX table on a currency, or on the reporting currency (#397), as the question does
+            procedure, args = "RebaseFxTable_Silent", (str(step.get("currency", "")),)
         else:
             procedure, args = "ClearBank_Silent", (step["sheet"],)
         script = doc.getScriptProvider().getScript(
