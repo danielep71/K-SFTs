@@ -59,6 +59,7 @@ OPERATIONS = {"set", "set_name", "clear", "delete_sheet", "delete_name", "restor
 # The test seams of Download prices (#397): an answer of the ECB that stands in for the network, or a fault
 PRICE_FAULTS = {"ecb-answer", "ecb-write", "ecb-edit", "ecb-edit-rate", "ecb-offline", "ecb-http", "ecb-timeout", "prices-unavailable"}
 FX_RATE_HEADER = "Units of ccy per 1 unit of reporting ccy"
+FX_RATE_FORMULA = "Rate formula"  # the rate cell as entered, read beside the FX table
 RECON_SHEETS = {"netting": "Reconciliation", "transaction": "TransactionReconciliation"}
 BANK_SHEETS = {"netting": "BankNettingSets", "transaction": "BankTransactions"}
 BANK_FILES = Path("tests/bankfiles")
@@ -379,6 +380,10 @@ def results_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
         got = rates.get(code)
         if not isinstance(got, float) or not math.isclose(got, float(want), rel_tol=1e-9):
             found.append(f"the FX rate of {code} is {got!r}, expected {want!r}")
+    formulas = {str(row.get("Currency Code")): row.get(FX_RATE_FORMULA) for row in run.fx or []}
+    for code, want in expect.get("fx_formulas", {}).items():
+        if formulas.get(code) != want:
+            found.append(f"the FX rate of {code} is entered as {formulas.get(code)!r}, expected {want!r}")
     # An absence is only shown on a table that could be read: an unreadable one fails the
     # expectation, unless the scenario removes the table on purpose and says so.
     if expect.get("results_empty"):
@@ -978,7 +983,18 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
         run.loads, self.loads = self.loads, []
         run.bank = {key: self.try_read(doc, f"{sheet}_Header") for key, sheet in BANK_SHEETS.items()}
         run.fx = self.try_read(doc, "FX_Table")
+        self.read_rate_formulas(doc, run.fx)
         return run
+
+    def read_rate_formulas(self, doc: Any, fx: list[dict[str, Any]] | None) -> None:
+        """Each rate of the FX table as entered (a formula, or the number as text), under FX_RATE_FORMULA."""
+        if not fx:
+            return
+        sheet, first, top = self.origin(doc, "FX_Table")
+        titles = sheet.getCellRangeByPosition(first, top, first + 10, top).getDataArray()[0]
+        column = first + list(titles).index(FX_RATE_HEADER)
+        for index, row in enumerate(fx, start=1):
+            row[FX_RATE_FORMULA] = sheet.getCellByPosition(column, top + index).getFormula()
 
     @staticmethod
     def read_dashboard(doc: Any) -> dict[str, Any]:

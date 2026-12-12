@@ -3264,6 +3264,49 @@
    }
   },
   {
+   "id": "fx-download-ecb-failed-write-puts-a-rate-formula-back",
+   "description": "A rate entered as a formula is put back as that formula, not as its value, when the write of the rates fails (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "E",
+     "row": 2,
+     "value": {
+      "formula": "=1.1+0.0355"
+     }
+    },
+    {
+     "op": "download_prices",
+     "source": "ECB reference rate",
+     "fault": "ecb-write",
+     "ecb_answer": [
+      "KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE",
+      "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-09-30,1.1700"
+     ]
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "ERROR: Injected failure while the ECB rates are written."
+     }
+    ],
+    "fx_rates": {
+     "USD": 1.1355
+    },
+    "exposures": {
+     "CRR-USD-SOV": 389694.2612246174
+    },
+    "fx_source": "Manual",
+    "fx_formulas": {
+     "USD": "=1.1+0.0355"
+    }
+   }
+  },
+  {
    "id": "fx-download-closing-price-without-stockhistory",
    "description": "Closing price in an Excel without STOCKHISTORY looks up nothing and changes no rate (#397)",
    "base": "illustrative-usd-settlement-sovereign",

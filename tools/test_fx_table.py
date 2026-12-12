@@ -200,6 +200,21 @@ class FxTableTests(unittest.TestCase):
         self.assertIn("Do While PricesPending() And VBA.Now < Deadline", wait)
         self.assertNotIn("VBA.Timer", wait)
 
+    def test_a_failed_download_puts_back_each_rate_as_entered(self) -> None:
+        # A rate may be a formula: every snapshot of Download prices keeps Formula and puts Formula back, as the
+        # rebase does, so a failure never leaves a constant where a formula was.
+        main = MAIN_MODULE.read_text(encoding="cp1252")
+        for kept in ("Kept(Count) = Header.Offset(RowIndex, FX_COL_RATE).Formula",
+                     "ReportKept = Header.Offset(RowIndex, FX_COL_RATE).Formula",
+                     "Header.Offset(PairRows(PairIndex), FX_COL_RATE).Formula = Kept(PairIndex)",
+                     "Header.Offset(ReportRow, FX_COL_RATE).Formula = ReportKept",
+                     "mPriceKept(mPriceCount) = mPriceHeader.Offset(RowIndex, FX_COL_RATE).Formula",
+                     "mPriceReportKept = mPriceHeader.Offset(RowIndex, FX_COL_RATE).Formula",
+                     "mPriceHeader.Offset(mPriceRows(PairIndex), FX_COL_RATE).Formula = mPriceKept(PairIndex)",
+                     "mPriceHeader.Offset(mPriceReportRow, FX_COL_RATE).Formula = mPriceReportKept"):
+            self.assertIn(kept, main)
+        self.assertNotRegex(main, r"Kept\w*(\(\w+\))? = \w*Header\.Offset\([^)]*FX_COL_RATE\)\.Value2")
+
 
 if __name__ == "__main__":
     unittest.main()

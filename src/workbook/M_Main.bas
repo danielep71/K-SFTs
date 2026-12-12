@@ -196,9 +196,9 @@ Option Explicit
     Private mPriceCount                 As Long                 'Rows with a pair
     Private mPriceRows()                As Long                 'Their offsets below the header
     Private mPricePairs()               As String               'Their pairs, as EUR/USD
-    Private mPriceKept()                As Variant              'Their rates before
+    Private mPriceKept()                As Variant              'Their rates before, as entered (Formula)
     Private mPriceReportRow             As Long                 'Offset of the reporting currency; 0 for none
-    Private mPriceReportKept            As Variant              'Its rate before
+    Private mPriceReportKept            As Variant              'Its rate before, as entered (Formula)
     Private mPriceKeptDate              As Variant              'FX_PriceDate before
     Private mPriceKeptSource            As Variant              'FX_PriceSource before
     Private mPriceKeptPrint             As Variant              'FX_PriceFingerprint before
@@ -3523,7 +3523,7 @@ Private Function LookUpEcbRates( _
     Dim Count                   As Long         'Rows with a pair
     Dim PairRows()              As Long         'The rows with a pair
     Dim Codes()                 As String       'Their currencies
-    Dim Kept()                  As Variant      'The rate each row held
+    Dim Kept()                  As Variant      'The rate each row held, as entered (Formula)
     Dim KeptDate                As Variant      'The date of the rates before
     Dim KeptSource              As Variant      'Their source before
     Dim KeptPrint               As Variant      'The fingerprint of the table as downloaded before
@@ -3543,7 +3543,7 @@ Private Function LookUpEcbRates( _
     Dim Written                 As Boolean      'A rate was written
     Dim Changed                 As Boolean      'An input changed while the answer was awaited
     Dim ReportRow               As Long         'The row of the reporting currency; 0 for none
-    Dim ReportKept              As Variant      'Its rate before
+    Dim ReportKept              As Variant      'Its rate before, as entered (Formula)
     Dim ErrorNumber             As Long         'The error to raise again
     Dim ErrorDescription        As String       'Its description
 
@@ -3600,10 +3600,10 @@ Private Function LookUpEcbRates( _
                 ReDim Preserve Kept(1 To Count)
                 PairRows(Count) = RowIndex
                 Codes(Count) = VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(Header.Offset(RowIndex, 0).Value2)))
-                Kept(Count) = Header.Offset(RowIndex, FX_COL_RATE).Value2
+                Kept(Count) = Header.Offset(RowIndex, FX_COL_RATE).Formula
             ElseIf ReportRow = 0 And IsReportingRow(Header, RowIndex) Then
                 ReportRow = RowIndex
-                ReportKept = Header.Offset(RowIndex, FX_COL_RATE).Value2
+                ReportKept = Header.Offset(RowIndex, FX_COL_RATE).Formula
             End If
         Next RowIndex
         If Count = 0 Then
@@ -3775,9 +3775,9 @@ ErrorHandler:
         On Error Resume Next
         If Written Then
             For PairIndex = 1 To Count
-                Header.Offset(PairRows(PairIndex), FX_COL_RATE).Value2 = Kept(PairIndex)
+                Header.Offset(PairRows(PairIndex), FX_COL_RATE).Formula = Kept(PairIndex)
             Next PairIndex
-            If ReportRow > 0 Then Header.Offset(ReportRow, FX_COL_RATE).Value2 = ReportKept
+            If ReportRow > 0 Then Header.Offset(ReportRow, FX_COL_RATE).Formula = ReportKept
             CORE_Util.NamedCell(NM_FX_PRICE_DATE).Value2 = KeptDate
             CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2 = KeptSource
             PutFxPrint KeptPrint
@@ -4533,10 +4533,10 @@ Private Function StartPriceLookup(ByRef Problem As String) As Boolean
                 mPriceCount = mPriceCount + 1
                 mPriceRows(mPriceCount) = RowIndex
                 mPricePairs(mPriceCount) = ClosingPair(mPriceHeader, RowIndex)
-                mPriceKept(mPriceCount) = mPriceHeader.Offset(RowIndex, FX_COL_RATE).Value2
+                mPriceKept(mPriceCount) = mPriceHeader.Offset(RowIndex, FX_COL_RATE).Formula
             ElseIf mPriceReportRow = 0 And IsReportingRow(mPriceHeader, RowIndex) Then
                 mPriceReportRow = RowIndex
-                mPriceReportKept = mPriceHeader.Offset(RowIndex, FX_COL_RATE).Value2
+                mPriceReportKept = mPriceHeader.Offset(RowIndex, FX_COL_RATE).Formula
             End If
         Next RowIndex
         If mPriceCount = 0 Then
@@ -4839,9 +4839,9 @@ Private Sub AbandonPriceLookup()
         On Error Resume Next
         If mPriceActive And mPriceWritten Then
             For PairIndex = 1 To mPriceCount
-                mPriceHeader.Offset(mPriceRows(PairIndex), FX_COL_RATE).Value2 = mPriceKept(PairIndex)
+                mPriceHeader.Offset(mPriceRows(PairIndex), FX_COL_RATE).Formula = mPriceKept(PairIndex)
             Next PairIndex
-            If mPriceReportRow > 0 Then mPriceHeader.Offset(mPriceReportRow, FX_COL_RATE).Value2 = mPriceReportKept
+            If mPriceReportRow > 0 Then mPriceHeader.Offset(mPriceReportRow, FX_COL_RATE).Formula = mPriceReportKept
             CORE_Util.NamedCell(NM_FX_PRICE_DATE).Value2 = mPriceKeptDate
             CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2 = mPriceKeptSource
             PutFxPrint mPriceKeptPrint

@@ -204,7 +204,8 @@ failures the seams stand in for (`ecb-offline`, `ecb-http`, `ecb-timeout`,
 harness. Its result line, or `ERROR: ` and the error it raised, is listed in
 `loads`. `fx_source` gives the source of the FX rates the result line must
 record (`Manual`, `ECB reference rate of 2026-09-30`), and `fx_rates` the
-rates the FX table must hold after the run, to a relative 1e-9.
+rates the FX table must hold after the run, to a relative 1e-9;
+`fx_formulas` gives a rate as it must be entered (`=1.1+0.0355`).
 A file that is malformed, a repeated id, an unknown step or a base fixture
 that does not exist fails the run before any case runs.
 

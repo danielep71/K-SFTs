@@ -325,6 +325,12 @@ class EvaluateScenarioTests(unittest.TestCase):
         self.assertFalse(rs.evaluate_scenario(scenario(fx_rates={"GBP": 1.0}), run(fx=table)).passed)
         self.assertFalse(rs.evaluate_scenario(scenario(fx_rates={"USD": 1.17}), rs.ScenarioRun("OK")).passed)
 
+    def test_an_fx_rate_formula_is_compared_as_entered(self) -> None:
+        table = [{"Currency Code": "USD", rs.FX_RATE_HEADER: 1.1355, rs.FX_RATE_FORMULA: "=1.1+0.0355"}]
+        self.assertTrue(rs.evaluate_scenario(scenario(fx_formulas={"USD": "=1.1+0.0355"}), run(fx=table)).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(fx_formulas={"USD": "1.1355"}), run(fx=table)).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(fx_formulas={"USD": "=1"}), rs.ScenarioRun("OK")).passed)
+
     def test_a_download_step_names_a_known_fault(self) -> None:
         self.assertEqual(rs.check_step("s", {"op": "download_prices", "ecb_answer": ["CURRENCY"]}), [])
         self.assertEqual(rs.check_step("s", {"op": "download_prices", "fault": "ecb-offline"}), [])
@@ -694,6 +700,8 @@ class FakeEngine:
                              results, transactions, [], [])
         run.fx = [{"Currency Code": code, rs.FX_RATE_HEADER: float(rate)} for code, rate in
                   expect.get("fx_rates", {}).items()]
+        for row in run.fx:
+            row[rs.FX_RATE_FORMULA] = expect.get("fx_formulas", {}).get(row["Currency Code"])
         FakeEngine.reconcile(expect, run)
         run.loads = [{"line": want["line"] + " | x", "checks": [
             {"Severity": c["severity"], "Sheet": "", "Message": c["contains"]} for c in want.get("checks", [])]}
