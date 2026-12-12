@@ -202,10 +202,13 @@ to v1.0.0.
   (within 1E-7) stops the run with the convention and what to do. The table of
   the template lists the euro and the 29 currencies of the ECB reference rates
   at the ECB fixings of 2026-09-30, the demo reporting date. The reporting
-  currency is chosen from that list. The demo portfolio, the fixtures in
+  currency is chosen from that list; ten spare rows below the table are
+  unlocked input cells with the same rules, so that a currency is added below
+  the last row with the sheet protected. The demo portfolio, the fixtures in
   another currency (USD 1.1355, GBP 0.85463), the Python reference and the
   expected values follow. Two workbook scenarios check the refusal and the
-  rate of the reporting currency. Checked with the static gates, the fixtures,
+  rate of the reporting currency; `tools/test_fx_table.py` checks the
+  headers, the rates, the Pair label and the spare rows. Checked with the static gates, the fixtures,
   the scenarios and the LibreOffice regression; not yet run in Excel.
 - Offer to rebase the FX table when the reporting currency changes (#397).
   The rates are units of each currency per 1 unit of the reporting currency,

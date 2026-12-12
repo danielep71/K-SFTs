@@ -621,8 +621,15 @@ for ccy, rate in FIXTURE["fx"].items():
     prm.write(r, 3, CCY_NAMES[ccy], F["desc_in"])
     prm.write(r, 4, rate, F["in_rate"])
     r += 1
+# The spare rows below the listed currencies are input cells too, unlocked and validated like the others, so
+# that a currency can be added below the last row with the sheet protected.
+for spare in range(r, first + FX_PAIR_ROWS):
+    prm.write_blank(spare, 2, None, F["code_in"])
+    prm.write_blank(spare, 3, None, F["desc_in"])
+    prm.write_blank(spare, 4, None, F["in_rate"])
 for pair_row in range(first + 1, first + 1 + FX_PAIR_ROWS):
     prm.write_formula(pair_row - 1, 5, f'=IF($C{pair_row}="","",ReportingCcy&"/"&$C{pair_row})', F["desc_c"], "")
+r = first + FX_PAIR_ROWS
 keys = f"C{first + 1}:C{r}"
 validate(prm, keys, "Currency", "Three-letter code, e.g. USD, listed once. Add currencies directly below the "
          "last row, with no blank rows.", {"validate": "custom", "value": f"=AND({ccy3(f'C{first + 1}')['value'][1:]},"
@@ -633,8 +640,9 @@ validate(prm, f"E{first + 1}:E{r}", "FX rate", "Units of this currency per 1 uni
          {"validate": "custom", "value": f"=AND(ISNUMBER(E{first + 1}),E{first + 1}>0,OR(UPPER(TRIM(C{first + 1}))"
                                          f"<>UPPER(TRIM(ReportingCcy)),E{first + 1}=1))"},
          ("Invalid FX rate", "Enter a number greater than zero; the reporting currency's rate must be 1."))
-prm.write(r, 3, "Add currencies directly below the last row (no blank rows in column C). Quote as the market "
-          "does: with a EUR reporting currency, EUR/USD 1.16 is entered as 1.16.", F["ref"])
+prm.write(r, 3, f"Add currencies directly below the last row, in the {FX_PAIR_ROWS - len(CCY_NAMES)} spare rows "
+          "above (no blank rows in column C). Quote as the market does: with a EUR reporting currency, EUR/USD 1.16 "
+          "is entered as 1.16.", F["ref"])
 prm.freeze_panes(3, FROZEN_COLS)
 
 # ----------------------------------------------------------------------------
