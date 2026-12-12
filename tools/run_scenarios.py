@@ -987,12 +987,15 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
         return run
 
     def read_rate_formulas(self, doc: Any, fx: list[dict[str, Any]] | None) -> None:
-        """Each rate of the FX table as entered (a formula, or the number as text), under FX_RATE_FORMULA."""
+        """Each rate of the FX table as entered (a formula, or the number as text), under FX_RATE_FORMULA;
+        nothing for a table without the rate header, which a scenario may rename on purpose."""
         if not fx:
             return
         sheet, first, top = self.origin(doc, "FX_Table")
-        titles = sheet.getCellRangeByPosition(first, top, first + 10, top).getDataArray()[0]
-        column = first + list(titles).index(FX_RATE_HEADER)
+        titles = list(sheet.getCellRangeByPosition(first, top, first + 10, top).getDataArray()[0])
+        if FX_RATE_HEADER not in titles:
+            return
+        column = first + titles.index(FX_RATE_HEADER)
         for index, row in enumerate(fx, start=1):
             row[FX_RATE_FORMULA] = sheet.getCellByPosition(column, top + index).getFormula()
 
