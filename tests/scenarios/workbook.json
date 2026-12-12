@@ -467,6 +467,145 @@
    }
   },
   {
+   "id": "fx-rebase-on-new-reporting-currency",
+   "description": "After the reporting currency changes from EUR to USD, the rebase divides every rate by that of USD (1.1355), so the run passes and E* is the EUR one times 1.1355 (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "ReportingCcy",
+     "value": "USD"
+    },
+    {
+     "op": "rebase_fx"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=REBASED; currency=USD; divisor=1.1355; rates=2"
+     }
+    ],
+    "statuses": {
+     "CRR-USD-SOV": "VALID"
+    },
+    "exposures": {
+     "CRR-USD-SOV": 442497.8336205531
+    }
+   }
+  },
+  {
+   "id": "fx-rebase-without-it-the-run-stops",
+   "description": "A new reporting currency whose rate is not 1 stops the run until the FX table is rebased, and the message names the rebase (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "ReportingCcy",
+     "value": "USD"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "accept the rebase of the FX table",
+      "sheet": "Params"
+     }
+    ]
+   }
+  },
+  {
+   "id": "fx-rebase-refuses-a-currency-not-in-the-table",
+   "description": "A rebase on a currency that the FX table does not list is refused and changes nothing (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "rebase_fx",
+     "currency": "XYZ"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=REFUSED; reason=XYZ is not in the FX table"
+     }
+    ],
+    "statuses": {
+     "CRR-USD-SOV": "VALID"
+    },
+    "exposures": {
+     "CRR-USD-SOV": 389694.2612246174
+    }
+   }
+  },
+  {
+   "id": "fx-rebase-on-the-reporting-currency-changes-nothing",
+   "description": "A rebase on a currency whose rate is already 1 leaves the table as it is (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "rebase_fx",
+     "currency": "EUR"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=UNCHANGED; currency=EUR"
+     }
+    ],
+    "statuses": {
+     "CRR-USD-SOV": "VALID"
+    }
+   }
+  },
+  {
+   "id": "fx-rebase-keeps-a-rate-that-is-not-a-number",
+   "description": "A rate that is not a number stays as it is and is listed, while the others are rebased (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "C",
+     "row": 3,
+     "value": "GBP"
+    },
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "E",
+     "row": 3,
+     "value": "n/a"
+    },
+    {
+     "op": "rebase_fx",
+     "currency": "USD"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "loads": [
+     {
+      "line": "RESULT=REBASED; currency=USD; divisor=1.1355; rates=2; not_rebased=GBP"
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Rate of the reporting currency must be 1",
+      "sheet": "Params"
+     }
+    ]
+   }
+  },
+  {
    "id": "transactions-header-moved",
    "description": "A changed header of Transactions stops the run",
    "base": "illustrative-single-reverse-repo-bund",

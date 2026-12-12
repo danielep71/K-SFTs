@@ -3,6 +3,7 @@
 The rates are quoted as the market quotes them: units of each currency per 1 unit of the reporting currency. The
 template lists the euro and the currencies of the ECB reference rates of the demo portfolio, with a Pair label, and
 spare input rows below them, unlocked and validated, so that a currency can be added with the sheet protected.
+The rebase reads the rows of the table as a run reads them, past a currency cell that holds a worksheet error.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "src" / "workbook" / "SFT_Template.xlsx"
 DEMO = ROOT / "tests" / "derivations" / "prototype" / "demo-portfolio.json"
 CONFIG = ROOT / "src" / "core" / "CORE_Config.bas"
+MAIN_MODULE = ROOT / "src" / "workbook" / "M_Main.bas"
 MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 HEADERS = ["Currency Code", "Currency Description", "Units of ccy per 1 unit of reporting ccy", "Pair"]
 
@@ -96,6 +98,24 @@ class FxTableTests(unittest.TestCase):
                 self.assertIsNotNone(cell, f"{column}{row}")
                 assert cell is not None
                 self.assertFalse(self.locked[cell[1]], f"{column}{row} is locked")
+
+    def test_the_rebase_reads_past_a_currency_error_and_refuses_it(self) -> None:
+        # LibreOffice reads =NA() in a cell as 0, so no workbook scenario can hold a currency error: the source is
+        # checked instead. A currency cell holding an error is blank to IsBlankCell; the run reads past it
+        # (CORE_Engine.LoadFXTable), so a rebase that stopped there would leave the rates below it unrebased.
+        source = re.sub(r" _\n\s*", " ", MAIN_MODULE.read_text(encoding="cp1252"))
+        for name in ("Private Function RebaseFxTable(", "Private Function FxTableRate("):
+            body = source[source.index(name):]
+            body = body[: body.index("End Function")]
+            loops = re.findall(r"Do While Not CORE_Util\.IsBlankCell\(Header\.Offset\(([^)]*)\)\.Value\)(.*)", body)
+            self.assertTrue(loops, name)
+            for offset, rest in loops:
+                self.assertIn(f"Or VBA.IsError(Header.Offset({offset}).Value)", rest, name)
+        rebase = source[source.index("Private Function RebaseFxTable("):]
+        rebase = rebase[: rebase.index("End Function")]
+        refusal = rebase.index("If VBA.IsError(Header.Offset(RowIndex, 0).Value) Then")
+        self.assertIn("RESULT=REFUSED; reason=", rebase[refusal:refusal + 400])
+        self.assertLess(refusal, rebase.index("WRITE THEM ALL, OR NONE"))
 
 
 if __name__ == "__main__":

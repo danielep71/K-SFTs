@@ -18,13 +18,16 @@ Option Explicit
 ' MODULE: ThisWorkbook
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Answer the workbook's events: its closing and its printing.
+'   Answer the workbook's events: its closing, its printing and the edits
+'   of its sheets.
 '
 ' WHY THIS EXISTS
 '   M_Ribbon schedules a second selection of the K-SFTs tab a moment after
 '   the workbook opens; Application.OnTime would reopen a workbook closed
 '   before it runs, so the closing cancels it. The print areas end at the
 '   last filled row only when a sheet prints, as the tables grow and shrink.
+'   A change of the reporting currency leaves the FX table on the old one,
+'   so the workbook offers to rebase it.
 '
 ' INPUTS
 '   None at module level
@@ -35,6 +38,7 @@ Option Explicit
 ' BEHAVIOR
 '   Workbook_BeforeClose: M_Ribbon.CancelTabActivation.
 '   Workbook_BeforePrint: M_Main.FitPrintAreas.
+'   Workbook_SheetChange: M_Main.ReportingCurrencyChanged.
 '
 ' ERROR POLICY
 '   None: the procedures they call never raise.
@@ -95,5 +99,27 @@ Private Sub Workbook_BeforePrint(Cancel As Boolean)
 '------------------------------------------------------------------------------
     'The print areas of the selected sheets
         M_Main.FitPrintAreas
+
+End Sub
+
+Private Sub Workbook_SheetChange(ByVal Sh As Object, ByVal Target As Range)
+
+'
+'------------------------------------------------------------------------------
+'                  OFFER THE REBASE OF THE FX TABLE IF NEEDED
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Pass every edit to M_Main.ReportingCurrencyChanged, which offers to
+'   rebase the FX table when the reporting currency changed.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' CHECK
+'------------------------------------------------------------------------------
+    'The edit of the reporting currency; any other is left alone at once
+        M_Main.ReportingCurrencyChanged Sh, Target
 
 End Sub

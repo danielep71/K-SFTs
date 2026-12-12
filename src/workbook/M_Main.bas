@@ -81,8 +81,12 @@ Option Explicit
 '   the sheet, with its load cell and its reconciliation, after a
 '   confirmation. ClearBank_Silent: the same without one.
 '   gSilent: Public flag for silent mode, set by RunSFT_Silent.
-'   FitPrintAreas: end the print area of the sheets about to print at
-'   their last filled row; ThisWorkbook.Workbook_BeforePrint calls it.
+'   FitPrintAreas: end the print area of every worksheet at its last
+'   filled row; ThisWorkbook.Workbook_BeforePrint calls it.
+'   ReportingCurrencyChanged: offer to rebase the FX table when the
+'   reporting currency changes; ThisWorkbook.Workbook_SheetChange calls it.
+'   RebaseFxTable_Silent: rebase the FX table on a currency without a
+'   dialog; returns a result line.
 '   Auto_Open: run by Excel when the workbook opens; protects every sheet
 '   for the user interface only and lets the row groups of the README sheet
 '   expand and collapse.
@@ -2011,6 +2015,504 @@ ErrorHandler:
         On Error GoTo 0
     'Raise the error again
         Err.Raise ErrorNumber, PROC_NAME, "A sheet could not be changed: " & ErrorDescription
+
+End Function
+
+'
+'------------------------------------------------------------------------------
+'
+'                                   FX TABLE
+'
+'------------------------------------------------------------------------------
+'
+
+Public Sub ReportingCurrencyChanged( _
+    ByVal Sh As Object, _
+    ByVal Target As Range)
+'
+'------------------------------------------------------------------------------
+'             OFFER TO REBASE THE FX TABLE ON A NEW REPORTING CCY
+'------------------------------------------------------------------------------
+' PURPOSE
+'   When the user changes the reporting currency on Params, offer to rebase
+'   the FX table on it.
+'
+' WHY THIS EXISTS
+'   The rates are units of each currency per 1 unit of the reporting
+'   currency, so after a change of the reporting currency they are still
+'   those of the old one, and a run stops because the rate of the new one
+'   is not 1. ThisWorkbook.Workbook_SheetChange calls it for every edit.
+'
+' INPUTS
+'   Sh
+'     The sheet that changed.
+'
+'   Target
+'     The cells that changed.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   - Asks nothing when the edit is not the reporting currency of Params,
+'     while an operation runs, in silent mode, when the new currency is
+'     not three letters, not in the FX table or its rate is not a number
+'     above zero, or when its rate is already 1
+'   - Otherwise asks, with No as the default, whether to rebase the table:
+'     Yes runs RebaseFxTable and reports what it did or why it refused
+'
+' ERROR POLICY
+'   Never raises: an edit must never fail because of it.
+'
+' DEPENDENCIES
+'   FxTableRate, RebaseFxTable, RebaseMessage, Notify; CORE_Util for
+'   NamedCell and SafeStr.
+'
+' NOTES
+'   Undo cannot bring the rates back after a rebase, as for any change a
+'   macro makes; the question says so.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.ReportingCurrencyChanged"
+
+    Dim Cell                    As Range        'ReportingCcy
+    Dim Code                    As String       'The new reporting currency
+    Dim Rate                    As Double       'Its rate in the FX table
+    Dim Problem                 As String       'Why nothing was rebased
+    Dim ResultLine              As String       'What the rebase returned
+    Dim Question                As String       'The question asked
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Never let an edit fail because of the question
+        On Error GoTo ErrorHandler
+
+'------------------------------------------------------------------------------
+' DECIDE WHETHER TO ASK
+'------------------------------------------------------------------------------
+    'Ask nothing while an operation runs or in silent mode
+        If mRunning Or gSilent Then Exit Sub
+    'Ask only for an edit of the reporting currency on its own sheet
+        Set Cell = CORE_Util.NamedCell(PRM_REPCCY)
+        If Cell Is Nothing Then Exit Sub
+        If Not Sh Is Cell.Worksheet Then Exit Sub
+        If Application.Intersect(Target, Cell) Is Nothing Then Exit Sub
+    'Ask only for a three-letter code with a rate other than 1
+        Code = VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(Cell.Cells(1, 1).Value2)))
+        If Not Code Like "[A-Z][A-Z][A-Z]" Then Exit Sub
+        Rate = FxTableRate(Code)
+        If Rate <= 0# Or Abs(Rate - 1#) <= 0.000000000001 Then Exit Sub
+
+'------------------------------------------------------------------------------
+' ASK AND REBASE
+'------------------------------------------------------------------------------
+    'Name the currency and its rate, with No as the default
+        Question = "The reporting currency is now " & Code & ", whose rate in the FX table is " & _
+            VBA.CStr(Rate) & "." & vbLf & vbLf & "Rebase the FX table on " & Code & _
+            "? Every rate is divided by " & VBA.CStr(Rate) & ", so that " & Code & _
+            " is 1 and every other rate is in units per 1 " & Code & _
+            ". Undo cannot bring the rates back." & vbLf & vbLf & _
+            "Without it the next run stops, until the rates are rebased."
+        If MsgBox(Question, vbYesNo + vbQuestion + vbDefaultButton2, MSG_TITLE) <> vbYes Then Exit Sub
+    'Rebase and say what was done, or why not
+        ResultLine = RebaseFxTable(Code, Problem)
+        If VBA.Len(Problem) > 0 Then
+            Notify "The FX table was not rebased." & vbLf & vbLf & Problem, vbExclamation
+        Else
+            Notify RebaseMessage(ResultLine, Code), vbInformation
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release the cell, then exit before the error handler
+        Set Cell = Nothing
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Report the error once, never to the edit
+        Debug.Print PROC_NAME & ": error " & Err.Number & " - " & Err.Description
+        Set Cell = Nothing
+
+End Sub
+
+Public Function RebaseFxTable_Silent( _
+    Optional ByVal Code As String = vbNullString) As String
+'
+'------------------------------------------------------------------------------
+'                     REBASE THE FX TABLE WITHOUT A DIALOG
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Rebase the FX table on Code, or on the reporting currency of Params
+'   when Code is blank, without a question or a message, for automation
+'   and tests.
+'
+' WHY THIS EXISTS
+'   The question of ReportingCurrencyChanged is not asked in silent mode,
+'   so automation needs its own entry, as RunSFT_Silent for a run.
+'
+' INPUTS
+'   Code
+'     The currency the table is rebased on; blank for ReportingCcy.
+'
+' RETURNS
+'   "RESULT=REBASED; currency=XXX; divisor=D; rates=N[; not_rebased=A,B]",
+'   "RESULT=UNCHANGED; currency=XXX" when its rate is already 1, or
+'   "RESULT=REFUSED; reason=..." with the reason.
+'
+' BEHAVIOR
+'   See RebaseFxTable.
+'
+' ERROR POLICY
+'   Raises ERR_RUN_ACTIVE while an operation runs; an error of the rebase
+'   puts the rates back and is raised again.
+'
+' DEPENDENCIES
+'   RebaseFxTable; CORE_Util for NamedCell and SafeStr.
+'
+' NOTES
+'   Call example:
+'       Debug.Print Application.Run("M_Main.RebaseFxTable_Silent", "USD")
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.RebaseFxTable_Silent"
+
+    Dim Problem                 As String       'Why nothing was rebased
+
+'------------------------------------------------------------------------------
+' VALIDATE STATE
+'------------------------------------------------------------------------------
+    'Refuse while an operation runs
+        If mRunning Then
+            Err.Raise ERR_RUN_ACTIVE, PROC_NAME, "An SFT operation is already running."
+        End If
+
+'------------------------------------------------------------------------------
+' REBASE
+'------------------------------------------------------------------------------
+    'Take the reporting currency when no code is given
+        If VBA.Len(VBA.Trim$(Code)) = 0 Then
+            If Not CORE_Util.NamedCell(PRM_REPCCY) Is Nothing Then
+                Code = CORE_Util.SafeStr(CORE_Util.NamedCell(PRM_REPCCY).Value2)
+            End If
+        End If
+    'Rebase and return the result line
+        RebaseFxTable_Silent = RebaseFxTable(VBA.UCase$(VBA.Trim$(Code)), Problem)
+
+End Function
+
+Private Function RebaseFxTable( _
+    ByVal Code As String, _
+    ByRef Problem As String) As String
+'
+'------------------------------------------------------------------------------
+'                   EXPRESS THE FX TABLE PER 1 UNIT OF CODE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Divide every rate of the FX table by the rate of Code, which becomes
+'   exactly 1, so that every rate is in units per 1 unit of Code.
+'
+' WHY THIS EXISTS
+'   The rates are relative: dividing them all by one of them changes no
+'   conversion, and makes the table fit a new reporting currency.
+'
+' INPUTS
+'   Code
+'     The currency the table is rebased on, a three-letter code.
+'
+'   Problem
+'     Set to the reason when the rebase is refused; empty otherwise.
+'
+' RETURNS
+'   The result line of RebaseFxTable_Silent.
+'
+' BEHAVIOR
+'   - Refuses a code that is not three letters, or not in the table with a
+'     rate above zero; returns UNCHANGED when its rate is already 1
+'   - Works out every new rate first: a rate that is a formula, or not a
+'     number above zero, stays as it is and is listed in not_rebased; the
+'     rebase is refused when the rate of Code itself is a formula, which
+'     it would replace by 1, or when a currency cell holds a worksheet
+'     error: the rows are read past it, as the run reads them, so no rate
+'     below it is left on the old reporting currency unlisted
+'   - Then writes them all, with events off, or none
+'
+' ERROR POLICY
+'   A refusal is returned, not raised. An error puts every rate back and
+'   is raised again.
+'
+' DEPENDENCIES
+'   FxTableRate, ProtectSheets; CORE_Util for NamedCell, IsBlankCell and
+'   SafeStr.
+'
+' NOTES
+'   The divisor is written with Str$, with a decimal point whatever the
+'   locale.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.RebaseFxTable"
+
+    Dim Header                  As Range        'Header cell of the FX table
+    Dim Rows                    As Long         'Currencies listed below it
+    Dim RowIndex                As Long         'Row below the header
+    Dim RowCode                 As String       'Currency of the row
+    Dim RateCell                As Range        'Rate of the row
+    Dim Divisor                 As Double       'The rate of Code
+    Dim Kept()                  As Variant      'Each rate before, as entered
+    Dim NewRates()              As Variant      'Each rate after; Empty when it stays
+    Dim Rebased                 As Long         'Rates divided
+    Dim Skipped                 As String       'Currencies whose rate stays
+    Dim EventsOn                As Boolean      'Events were enabled
+    Dim Started                 As Boolean      'The writing began
+    Dim ErrorNumber             As Long         'The error to raise again
+    Dim ErrorDescription        As String       'Its description
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Put the rates back and raise again on any error
+        On Error GoTo ErrorHandler
+        Problem = vbNullString
+
+'------------------------------------------------------------------------------
+' VALIDATE INPUTS
+'------------------------------------------------------------------------------
+    'Refuse a code that is not three letters
+        If Not Code Like "[A-Z][A-Z][A-Z]" Then
+            Problem = "the currency '" & Code & "' is not a three-letter code."
+            RebaseFxTable = "RESULT=REFUSED; reason=" & Problem
+            Exit Function
+        End If
+    'Refuse a currency without a usable rate; leave a table already on it
+        Divisor = FxTableRate(Code)
+        If Divisor = 0# Then
+            Problem = Code & " is not in the FX table, or its rate is not a number above zero."
+            RebaseFxTable = "RESULT=REFUSED; reason=" & Problem
+            Exit Function
+        End If
+        If Abs(Divisor - 1#) <= 0.000000000001 Then
+            RebaseFxTable = "RESULT=UNCHANGED; currency=" & Code
+            Exit Function
+        End If
+
+'------------------------------------------------------------------------------
+' WORK OUT THE NEW RATES
+'------------------------------------------------------------------------------
+    'Count the currencies down to the first blank one, past an error as the run does
+        Set Header = CORE_Util.NamedCell(NM_FX_TABLE)
+        Do While Not CORE_Util.IsBlankCell(Header.Offset(Rows + 1, 0).Value) Or _
+            VBA.IsError(Header.Offset(Rows + 1, 0).Value)
+            Rows = Rows + 1
+        Loop
+        ReDim Kept(1 To Rows)
+        ReDim NewRates(1 To Rows)
+    'Divide each usable rate; keep and list the others
+        For RowIndex = 1 To Rows
+            Set RateCell = Header.Offset(RowIndex, 2)
+            RowCode = VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(Header.Offset(RowIndex, 0).Value2)))
+            Kept(RowIndex) = RateCell.Formula
+            If VBA.IsError(Header.Offset(RowIndex, 0).Value) Then
+                Problem = "the currency in row " & (Header.Row + RowIndex) & " of Params is a worksheet " & _
+                    "error, so its rate could not be rebased: correct it first."
+                RebaseFxTable = "RESULT=REFUSED; reason=" & Problem
+                GoTo CleanExit
+            ElseIf RowCode = Code Then
+                If RateCell.HasFormula Then
+                    Problem = "the rate of " & Code & " is a formula, which a rebase would replace by 1: " & _
+                        "write its rate as a number first."
+                    RebaseFxTable = "RESULT=REFUSED; reason=" & Problem
+                    GoTo CleanExit
+                End If
+                NewRates(RowIndex) = 1#
+            ElseIf RateCell.HasFormula Or VBA.VarType(RateCell.Value2) <> vbDouble Then
+                Skipped = Skipped & VBA.IIf(VBA.Len(Skipped) > 0, ",", vbNullString) & RowCode
+            ElseIf RateCell.Value2 <= 0# Then
+                Skipped = Skipped & VBA.IIf(VBA.Len(Skipped) > 0, ",", vbNullString) & RowCode
+            Else
+                NewRates(RowIndex) = RateCell.Value2 / Divisor
+            End If
+        Next RowIndex
+
+'------------------------------------------------------------------------------
+' WRITE THEM ALL, OR NONE
+'------------------------------------------------------------------------------
+    'Write with events off, protected for the user interface only
+        mRunning = True
+        EventsOn = Application.EnableEvents
+        Application.EnableEvents = False
+        ProtectSheets
+        Started = True
+        For RowIndex = 1 To Rows
+            If Not VBA.IsEmpty(NewRates(RowIndex)) Then
+                Header.Offset(RowIndex, 2).Value2 = NewRates(RowIndex)
+                Rebased = Rebased + 1
+            End If
+        Next RowIndex
+        Application.EnableEvents = EventsOn
+        mRunning = False
+    'Return what was done
+        RebaseFxTable = "RESULT=REBASED; currency=" & Code & "; divisor=" & VBA.Trim$(VBA.Str$(Divisor)) & _
+            "; rates=" & Rebased & VBA.IIf(VBA.Len(Skipped) > 0, "; not_rebased=" & Skipped, vbNullString)
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+CleanExit:
+    'Release the ranges, then exit before the error handler
+        Set RateCell = Nothing
+        Set Header = Nothing
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'Capture the error before any other call resets it
+        ErrorNumber = Err.Number
+        ErrorDescription = Err.Description
+    'Put every rate back, then the events and the re-entry flag
+        On Error Resume Next
+        If Started Then
+            For RowIndex = 1 To Rows
+                Header.Offset(RowIndex, 2).Formula = Kept(RowIndex)
+            Next RowIndex
+            Application.EnableEvents = EventsOn
+        End If
+        mRunning = False
+        Set RateCell = Nothing
+        Set Header = Nothing
+        On Error GoTo 0
+    'Raise the error again
+        Err.Raise ErrorNumber, PROC_NAME, "FX table not rebased: " & ErrorDescription
+
+End Function
+
+Private Function FxTableRate(ByVal Code As String) As Double
+
+'
+'------------------------------------------------------------------------------
+'                         GIVE THE RATE OF A CURRENCY
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The rate of Code in the FX table: 0 when the table has no such
+'   currency, or its rate is not a number above zero.
+'
+' WHY THIS EXISTS
+'   The question and the rebase both need the rate of the new reporting
+'   currency as the table holds it, before any run has read the table.
+'
+' INPUTS
+'   Code
+'     A three-letter currency code, in upper case.
+'
+' RETURNS
+'   The rate of its first row, or 0.
+'
+' BEHAVIOR
+'   Reads the rows below the header down to the first blank currency, past
+'   a currency cell that holds a worksheet error, as the run does; the
+'   value of a formula counts, as Excel shows it.
+'
+' ERROR POLICY
+'   Excel's errors are raised to the caller.
+'
+' DEPENDENCIES
+'   CORE_Util for NamedCell, IsBlankCell and SafeStr.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.FxTableRate"
+
+    Dim Header                  As Range        'Header cell of the FX table
+    Dim RowIndex                As Long         'Row below the header
+    Dim Found                   As Variant      'The rate of the row
+
+'------------------------------------------------------------------------------
+' FIND
+'------------------------------------------------------------------------------
+    'The first row of Code, down to the first blank currency, past an error
+        Set Header = CORE_Util.NamedCell(NM_FX_TABLE)
+        If Header Is Nothing Then Exit Function
+        RowIndex = 1
+        Do While Not CORE_Util.IsBlankCell(Header.Offset(RowIndex, 0).Value) Or _
+            VBA.IsError(Header.Offset(RowIndex, 0).Value)
+            If VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(Header.Offset(RowIndex, 0).Value2))) = Code Then
+                Found = Header.Offset(RowIndex, 2).Value2
+                If VBA.VarType(Found) = vbDouble Then
+                    If Found > 0# Then FxTableRate = Found
+                End If
+                Exit Do
+            End If
+            RowIndex = RowIndex + 1
+        Loop
+        Set Header = Nothing
+
+End Function
+
+Private Function RebaseMessage( _
+    ByVal ResultLine As String, _
+    ByVal Code As String) As String
+'
+'------------------------------------------------------------------------------
+'                            DESCRIBE A DONE REBASE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   The message after a rebase of the FX table, with the rates that stayed
+'   as they were.
+'
+' UPDATED
+'   2026-12-12
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const NOT_REBASED           As String = "; not_rebased="    'Key of the rates left as they were
+
+    Dim At                      As Long         'Where not_rebased starts
+
+'------------------------------------------------------------------------------
+' BUILD
+'------------------------------------------------------------------------------
+    'Say what the table is now in
+        RebaseMessage = "The FX table is now in units per 1 " & Code & "; " & Code & " is 1."
+    'List the rates that stayed
+        At = VBA.InStr(1, ResultLine, NOT_REBASED, vbBinaryCompare)
+        If At > 0 Then
+            RebaseMessage = RebaseMessage & vbLf & vbLf & "Not rebased, as their rate is a formula or not a " & _
+                "number above zero: " & VBA.Replace(VBA.Mid$(ResultLine, At + VBA.Len(NOT_REBASED)), ",", ", ") & _
+                ". Check them before the next run."
+        End If
 
 End Function
 
