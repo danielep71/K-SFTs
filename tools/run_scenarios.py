@@ -57,7 +57,7 @@ TOLERANCE = {"absolute": 1e-9, "relative": 1e-9}
 OPERATIONS = {"set", "set_name", "clear", "delete_sheet", "delete_name", "restore_names", "reload", "copy_to_bank",
               "hide_rows", "load_bank", "clear_bank", "rebase_fx", "download_prices"}
 # The test seams of Download prices (#397): an answer of the ECB that stands in for the network, or a fault
-PRICE_FAULTS = {"ecb-answer", "ecb-write", "ecb-edit", "ecb-offline", "ecb-http", "ecb-timeout", "prices-unavailable"}
+PRICE_FAULTS = {"ecb-answer", "ecb-write", "ecb-edit", "ecb-edit-rate", "ecb-offline", "ecb-http", "ecb-timeout", "prices-unavailable"}
 FX_RATE_HEADER = "Units of ccy per 1 unit of reporting ccy"
 RECON_SHEETS = {"netting": "Reconciliation", "transaction": "TransactionReconciliation"}
 BANK_SHEETS = {"netting": "BankNettingSets", "transaction": "BankTransactions"}

@@ -200,7 +200,7 @@ The step `download_prices` runs Download prices (#397) through
 with the test seams of the macro set by a small module: `ecb_answer`, a list
 of lines, is the CSV the ECB data portal would answer, and `fault` one of the
 failures the seams stand in for (`ecb-offline`, `ecb-http`, `ecb-timeout`,
-`ecb-edit`, `ecb-write`, `prices-unavailable`). No request leaves the
+`ecb-edit`, `ecb-edit-rate`, `ecb-write`, `prices-unavailable`). No request leaves the
 harness. Its result line, or `ERROR: ` and the error it raised, is listed in
 `loads`. `fx_source` gives the source of the FX rates the result line must
 record (`Manual`, `ECB reference rate of 2026-09-30`), and `fx_rates` the

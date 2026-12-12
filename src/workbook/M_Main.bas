@@ -203,6 +203,7 @@ Option Explicit
     Private mPriceKeptSource            As Variant              'FX_PriceSource before
     Private mPriceKeptPrint             As Variant              'FX_PriceFingerprint before
     Private mPriceAsOf                  As Variant              'The reporting date asked for
+    Private mPriceStartPrint            As String               'The fingerprint of the FX table asked for
     Private mPriceMode                  As Long                 'The calculation mode before
     Private mPriceStarted               As Date                 'When the lookup started
     Private mPriceDeadline              As Date                 'When the wait ends
@@ -3389,7 +3390,7 @@ Private Function LookUpClosingPrices( _
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Main.LookUpClosingPrices"
 
-    Dim Deadline                As Double       'When to stop waiting, as Timer counts
+    Dim Deadline                As Date         'When to stop waiting
     Dim ErrorNumber             As Long         'The error to raise again
     Dim ErrorDescription        As String       'Its description
 
@@ -3412,8 +3413,8 @@ Private Function LookUpClosingPrices( _
 ' WAIT AND FINISH
 '------------------------------------------------------------------------------
     'Let Excel hand the requests back while a price is awaited
-        Deadline = VBA.Timer + PRICE_WAIT_SECONDS
-        Do While PricesPending() And VBA.Timer < Deadline
+        Deadline = VBA.Now + VBA.TimeSerial(0, 0, PRICE_WAIT_SECONDS)
+        Do While PricesPending() And VBA.Now < Deadline
             DoEvents
         Loop
     'Write the rates, or put everything back
@@ -3485,8 +3486,9 @@ Private Function LookUpEcbRates( _
 '     latest rate of each code on or before the reporting date
 '     (EcbLatestRates)
 '   - Refuses when the ECB has no rate of the reporting currency, no rate
-'     at all, or when the reporting date, the reporting currency or a code
-'     changed while the answer was awaited
+'     at all, or when the reporting date, the reporting currency, a code or
+'     any cell of the FX table (its fingerprint) changed while the answer
+'     was awaited
 '   - Writes each rate found and 1 for the reporting currency, then the
 '     date, the source and the fingerprint of the table into the hidden
 '     cells
@@ -3527,6 +3529,7 @@ Private Function LookUpEcbRates( _
     Dim KeptPrint               As Variant      'The fingerprint of the table as downloaded before
     Dim Reporting               As String       'The reporting currency
     Dim AsOfValue               As Variant      'The reporting date as the cell holds it
+    Dim StartPrint              As String       'The fingerprint of the FX table before the request
     Dim AsOf                    As Date         'The reporting date
     Dim Asked()                 As String       'The currencies asked of the ECB
     Dim AskedCount              As Long         'How many
@@ -3637,6 +3640,7 @@ Private Function LookUpEcbRates( _
 '------------------------------------------------------------------------------
     'One request, read into the latest rate of each code
         mRunning = True
+        StartPrint = CORE_Engine.FxTableFingerprint()
         Answer = EcbAnswer(EcbRequestUrl(Asked, AsOf), Problem)
         If VBA.Len(Problem) = 0 Then
             If Not EcbLatestRates(Answer, Asked, AsOf, PerEuro, Days, Problem) Then
@@ -3698,8 +3702,9 @@ Private Function LookUpEcbRates( _
 '------------------------------------------------------------------------------
 ' CHECK THE INPUTS ARE THOSE ASKED FOR
 '------------------------------------------------------------------------------
-    'Params stays editable while the answer is awaited
+    'Params stays editable while the answer is awaited: the date, the codes and every rate must be as asked
         Changed = (CORE_Util.NamedCell(PRM_ASOF).Value2 <> AsOfValue) Or (ReportingCode() <> Reporting)
+        If CORE_Engine.FxTableFingerprint() <> StartPrint Then Changed = True
         For PairIndex = 1 To Count
             If VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(Header.Offset(PairRows(PairIndex), 0).Value2))) <> _
                 Codes(PairIndex) Then Changed = True
@@ -3711,7 +3716,7 @@ Private Function LookUpEcbRates( _
             mRunning = False
             Priced = 0
             Without = vbNullString
-            Problem = "the reporting date, the reporting currency or a currency code was changed while the rates " & _
+            Problem = "the reporting date, the reporting currency or the FX table was changed while the rates " & _
                 "came in, so no rate was changed."
             LookUpEcbRates = "RESULT=REFUSED; reason=" & Problem
             Exit Function
@@ -3881,7 +3886,8 @@ Private Function EcbAnswer( _
 '
 ' NOTES
 '   With gTestFault "ecb-answer" or "ecb-write" the answer is
-'   gTestEcbAnswer; "ecb-edit" also moves the reporting date, as an edit
+'   gTestEcbAnswer; "ecb-edit" also moves the reporting date, and
+'   "ecb-edit-rate" writes 1.2 as the rate of the second row, as an edit
 '   while the answer is awaited; "ecb-offline", "ecb-http" and
 '   "ecb-timeout" give the problem of each failure. Nothing is sent then.
 '
@@ -3911,6 +3917,10 @@ Private Function EcbAnswer( _
             Case "ecb-edit"
                 EcbAnswer = gTestEcbAnswer
                 CORE_Util.NamedCell(PRM_ASOF).Value2 = CORE_Util.NamedCell(PRM_ASOF).Value2 + 1
+                Exit Function
+            Case "ecb-edit-rate"
+                EcbAnswer = gTestEcbAnswer
+                CORE_Util.NamedCell(NM_FX_TABLE).Offset(2, FX_COL_RATE).Value2 = 1.2
                 Exit Function
             Case "ecb-offline"
                 Problem = EcbUnreachable("the server name could not be resolved")
@@ -4442,7 +4452,8 @@ Private Function StartPriceLookup(ByRef Problem As String) As Boolean
 '     without a currency with a pair
 '   - Keeps, in the module state, each row with a pair, its pair and its
 '     rate, the row of the reporting currency and its rate, the hidden
-'     cells, the reporting date and the calculation mode
+'     cells, the reporting date, the fingerprint of the FX table and the
+'     calculation mode
 '   - Sets mRunning and mPriceActive, turns calculation to automatic,
 '     empties the scratch column and writes each formula with Formula2
 '   - An Excel that refuses Formula2 has no STOCKHISTORY: everything is put
@@ -4538,6 +4549,7 @@ Private Function StartPriceLookup(ByRef Problem As String) As Boolean
         mPriceKeptSource = CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2
         mPriceKeptPrint = CORE_Util.NamedCell(NM_FX_PRICE_FP).Value2
         mPriceAsOf = CORE_Util.NamedCell(PRM_ASOF).Value2
+        mPriceStartPrint = CORE_Engine.FxTableFingerprint()
 
 '------------------------------------------------------------------------------
 ' START THE LOOKUP
@@ -4642,8 +4654,8 @@ Private Function FinishPriceLookup( _
 '
 ' BEHAVIOR
 '   - Refuses when a scratch cell shows #NAME? (no STOCKHISTORY), or when
-'     the reporting date, the reporting currency or a code changed while
-'     the prices came in
+'     the reporting date, the reporting currency, a code or any cell of
+'     the FX table (its fingerprint) changed while the prices came in
 '   - Writes each price above zero; a row without one keeps its rate and
 '     is listed
 '   - Refuses when no price came, saying what the first scratch cell
@@ -4711,8 +4723,9 @@ Private Function FinishPriceLookup( _
                 If CellErrorNumber(Found) = 2029 Then Unavailable = True
             End If
         Next PairIndex
-    'The reporting date and the pairs must still be the ones asked for
+    'The reporting date, the pairs and every rate must still be the ones asked for
         Changed = (CORE_Util.NamedCell(PRM_ASOF).Value2 <> mPriceAsOf)
+        If CORE_Engine.FxTableFingerprint() <> mPriceStartPrint Then Changed = True
         For PairIndex = 1 To mPriceCount
             If ClosingPair(mPriceHeader, mPriceRows(PairIndex)) <> mPricePairs(PairIndex) Then Changed = True
         Next PairIndex
@@ -4724,7 +4737,7 @@ Private Function FinishPriceLookup( _
                 Problem = "STOCKHISTORY is not available in this Excel (Microsoft 365 is needed), so no price was " & _
                     "looked up."
             Else
-                Problem = "the reporting date, the reporting currency or a currency code was changed while the " & _
+                Problem = "the reporting date, the reporting currency or the FX table was changed while the " & _
                     "prices came in, so no rate was changed."
             End If
             AbandonPriceLookup

@@ -183,6 +183,23 @@ class FxTableTests(unittest.TestCase):
         self.assertIn("Do While Not IsBlankCell(Header.Offset(RowIndex, 0).Value) Or "
                       "IsError(Header.Offset(RowIndex, 0).Value)", block)
 
+    def test_a_closing_price_lookup_refuses_an_edited_table_and_waits_by_the_clock(self) -> None:
+        # STOCKHISTORY does not run in LibreOffice, so the source is checked: the lookup keeps the fingerprint of the
+        # FX table when it starts and refuses the prices when any cell of it changed, so a rate typed while waiting
+        # is never written over; the silent wait counts by Now, since Timer starts again at midnight.
+        main = re.sub(r" _\n\s*", " ", MAIN_MODULE.read_text(encoding="cp1252"))
+        start = main[main.index("Private Function StartPriceLookup("):]
+        self.assertIn("mPriceStartPrint = CORE_Engine.FxTableFingerprint()", start[: start.index("End Function")])
+        finish = main[main.index("Private Function FinishPriceLookup("):]
+        finish = finish[: finish.index("End Function")]
+        check = finish.index("If CORE_Engine.FxTableFingerprint() <> mPriceStartPrint Then Changed = True")
+        self.assertLess(check, finish.index("WRITE THEM ALL") if "WRITE THEM ALL" in finish
+                        else finish.index("WRITE THE RATES"))
+        wait = main[main.index("Private Function LookUpClosingPrices("):]
+        wait = wait[: wait.index("End Function")]
+        self.assertIn("Do While PricesPending() And VBA.Now < Deadline", wait)
+        self.assertNotIn("VBA.Timer", wait)
+
 
 if __name__ == "__main__":
     unittest.main()

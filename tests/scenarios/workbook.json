@@ -3195,11 +3195,39 @@
     "line": "OK",
     "loads": [
      {
-      "line": "RESULT=REFUSED; reason=the reporting date, the reporting currency or a currency code was changed"
+      "line": "RESULT=REFUSED; reason=the reporting date, the reporting currency or the FX table was changed"
      }
     ],
     "fx_rates": {
      "USD": 1.1355
+    },
+    "fx_source": "Manual"
+   }
+  },
+  {
+   "id": "fx-download-ecb-rate-edit-while-waiting-changes-nothing",
+   "description": "A rate typed while the answer is awaited is kept: the rates are refused rather than written over it (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "download_prices",
+     "source": "ECB reference rate",
+     "fault": "ecb-edit-rate",
+     "ecb_answer": [
+      "KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE",
+      "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-09-30,1.1700"
+     ]
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=REFUSED; reason=the reporting date, the reporting currency or the FX table was changed"
+     }
+    ],
+    "fx_rates": {
+     "USD": 1.2
     },
     "fx_source": "Manual"
    }
