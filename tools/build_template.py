@@ -240,7 +240,9 @@ README = [
      "year, holding periods, the FX and non-eligible haircuts, the netting weights and N threshold, the "
      "capital ratio, the supervisory haircut table (H10, 10 business days, daily remargining), the "
      "risk-weight table and FX rates (units of each currency per 1 unit of the reporting currency, as the "
-     "market quotes them). Yellow cells are inputs."),
+     "market quotes them). Download prices, beside the FX rates, writes the closing price of each pair "
+     "(Microsoft 365) or the ECB reference rate of the reporting date; every run records the source of the "
+     "rates. Yellow cells are inputs."),
     ("3. Netting sets", "NettingSets: one row per netting set - its counterparty, whether an eligible master "
      "netting agreement covers it, its settlement currency, the counterparty's exposure class, CQS or SCRA "
      "grade, the remargining frequency, the 20-day and dispute drivers of the holding period, an optional "

@@ -174,7 +174,7 @@ are non-binding.
 | Topic | Current position |
 | --- | --- |
 | Units | Amounts in a stated currency, unscaled; rates and haircuts as decimals; periods in years unless the name says otherwise ([VBA_HOUSE_STYLE.md](../VBA_HOUSE_STYLE.md#units-and-domains)). Test cases follow the same rules ([TEST_CASES.md](TEST_CASES.md#fixture-format)) |
-| Inputs | Transaction, collateral and netting-set data supplied by the caller. K-SFTs will not price securities or source market data, FX rates or ratings |
+| Inputs | Transaction, collateral and netting-set data supplied by the caller. K-SFTs will not price securities or source market data or ratings. The FX rates are inputs too: Download prices on Params can fill them, on a user's request, with the closing price of each pair or the ECB reference rate of the reporting date (#397); a run reads only the table |
 | Supervisory parameters | Taken only from a registered controlling text, recorded with its locator, and never typed in code without a `REFERENCE` |
 | Numeric conventions | `Double` arithmetic, no intermediate rounding; tolerances are explicit on every expected value ([TEST_CASES.md](TEST_CASES.md#tolerance)) (D8) |
 | Calculation outputs and reporting | A calculation output (such as the fully adjusted exposure value E*) is kept distinct from any reporting measure; the reporting Q&As in the register are used to draw that line, not as calculation rules |

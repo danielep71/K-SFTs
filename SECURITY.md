@@ -57,7 +57,18 @@ workbook template and tests.
 ## ⚙️ Automation risk surface
 
 The calculation prototype in VBA runs only in a workbook a user builds and
-opens; no workflow runs it. The automation runs with the workflow token,
+opens; no workflow runs it. A run makes no network request. The one exception
+in the workbook is Download prices on Params (#397), and only on the user's
+click and confirmation:
+
+- with ECB reference rate, a single HTTPS GET to `data-api.ecb.europa.eu`,
+  carrying three-letter currency codes and two dates and no credential;
+  an address that is not HTTPS is refused before anything is sent;
+- with Closing price, Excel's own STOCKHISTORY function, written into a
+  hidden scratch column and removed once the prices are read.
+
+The prices are written as values; no formula, web query or data connection is
+left in the workbook, and a save or a close stops a lookup still running. The automation runs with the workflow token,
 except traffic collection, which creates a repository-scoped GitHub App
 installation token with *Administration: read*. The `analytics` environment,
 restricted to `main`, holds the variable `TRAFFIC_APP_CLIENT_ID` and secret

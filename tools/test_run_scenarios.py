@@ -32,9 +32,11 @@ def scenario(**expect: Any) -> rs.Scenario:
 
 def run(line: str = "OK | REGULATORY", checks: list[dict[str, Any]] | None = None,
         results: dict[str, dict[str, Any]] | None = None,
-        transactions: list[dict[str, Any]] | None = None) -> rs.ScenarioRun:
-    return rs.ScenarioRun(line, [] if checks is None else checks,
-                          {} if results is None else results, [] if transactions is None else transactions)
+        transactions: list[dict[str, Any]] | None = None, fx: list[dict[str, Any]] | None = None) -> rs.ScenarioRun:
+    found = rs.ScenarioRun(line, [] if checks is None else checks,
+                           {} if results is None else results, [] if transactions is None else transactions)
+    found.fx = fx
+    return found
 
 
 class RepositoryFilesTests(unittest.TestCase):
@@ -309,6 +311,25 @@ class EvaluateScenarioTests(unittest.TestCase):
         self.assertTrue(rs.evaluate_scenario(scenario(exposures={"NS": 1000.0000001}), run(results=results)).passed)
         self.assertFalse(rs.evaluate_scenario(scenario(exposures={"NS": 1000.01}), run(results=results)).passed)
         self.assertFalse(rs.evaluate_scenario(scenario(exposures={"OTHER": 1000.0}), run(results=results)).passed)
+
+    def test_the_fx_source_is_read_from_the_result_line(self) -> None:
+        line = "OK | REGULATORY | errors 0 | warnings 0 | FX ECB reference rate of 2026-09-30 | CRR: E* 1"
+        self.assertTrue(rs.evaluate_scenario(scenario(fx_source="ECB reference rate of 2026-09-30"),
+                                             rs.ScenarioRun(line)).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(fx_source="Manual"), rs.ScenarioRun(line)).passed)
+
+    def test_an_fx_rate_is_compared_to_a_relative_1e_9_and_an_unread_table_fails(self) -> None:
+        table = [{"Currency Code": "EUR", rs.FX_RATE_HEADER: 1.0}, {"Currency Code": "USD", rs.FX_RATE_HEADER: 1.17}]
+        self.assertTrue(rs.evaluate_scenario(scenario(fx_rates={"USD": 1.1700000001}), run(fx=table)).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(fx_rates={"USD": 1.18}), run(fx=table)).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(fx_rates={"GBP": 1.0}), run(fx=table)).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(fx_rates={"USD": 1.17}), rs.ScenarioRun("OK")).passed)
+
+    def test_a_download_step_names_a_known_fault(self) -> None:
+        self.assertEqual(rs.check_step("s", {"op": "download_prices", "ecb_answer": ["CURRENCY"]}), [])
+        self.assertEqual(rs.check_step("s", {"op": "download_prices", "fault": "ecb-offline"}), [])
+        self.assertEqual(rs.check_step("s", {"op": "download_prices"}), [])
+        self.assertTrue(rs.check_step("s", {"op": "download_prices", "fault": "network-down"}))
 
     def test_a_listed_check_needs_severity_text_and_sheet(self) -> None:
         want = {"severity": "ERROR", "contains": "must be a number", "sheet": "Transactions"}
@@ -668,8 +689,11 @@ class FakeEngine:
                   for c in expect.get("checks", [])]
         transactions = [{"NettingSetID": ns} for ns, n in expect.get("transaction_rows", {}).items()
                         for _ in range(n)]
-        run = rs.ScenarioRun(expect["line"] + " | x", None if expect.get("checks_unreadable") else checks,
+        source = f" | FX {expect['fx_source']}" if "fx_source" in expect else ""
+        run = rs.ScenarioRun(expect["line"] + source + " | x", None if expect.get("checks_unreadable") else checks,
                              results, transactions, [], [])
+        run.fx = [{"Currency Code": code, rs.FX_RATE_HEADER: float(rate)} for code, rate in
+                  expect.get("fx_rates", {}).items()]
         FakeEngine.reconcile(expect, run)
         run.loads = [{"line": want["line"] + " | x", "checks": [
             {"Severity": c["severity"], "Sheet": "", "Message": c["contains"]} for c in want.get("checks", [])]}

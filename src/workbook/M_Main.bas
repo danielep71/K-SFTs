@@ -1316,6 +1316,10 @@ Private Function SheetHelpText( _
                     "10 business days), the risk-weight table and the FX rates (units of " & _
                     "each currency per 1 unit of the reporting currency, as the market " & _
                     "quotes them: EUR/USD 1.16 is 1.16 with EUR)."
+                Text = Text & vbLf & "- Download prices, beside the FX rates, writes the " & _
+                    "closing price of each pair (Microsoft 365) or the ECB reference rate of " & _
+                    "the reporting date, as chosen on its left; the date and source show " & _
+                    "on its right, and every run records them, or Manual."
                 Text = Text & vbLf & "- A value that differs from the regulatory " & _
                     "parameter set makes the run WHAT-IF; Checks lists each difference."
                 Text = Text & vbLf & vbLf & "The sheet is protected: only the yellow " & _

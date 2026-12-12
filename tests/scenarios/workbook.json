@@ -2992,6 +2992,365 @@
     },
     "dashboard": true
    }
+  },
+  {
+   "id": "fx-download-ecb-reference-rates",
+   "description": "Download prices from the ECB writes the USD reference rate of the reporting date as the rate, so E* follows it, and the run records the rates as ECB reference rates of 2026-09-30 (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "download_prices",
+     "source": "ECB reference rate",
+     "ecb_answer": [
+      "KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE",
+      "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-09-29,1.1650",
+      "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-09-30,1.1700"
+     ]
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=PRICED; rates=1; without_price=0; source=ECB"
+     }
+    ],
+    "statuses": {
+     "CRR-USD-SOV": "VALID"
+    },
+    "fx_rates": {
+     "EUR": 1.0,
+     "USD": 1.17
+    },
+    "exposures": {
+     "CRR-USD-SOV": 378203.27659876336
+    },
+    "fx_source": "ECB reference rate of 2026-09-30"
+   }
+  },
+  {
+   "id": "fx-download-ecb-crossed-through-the-euro",
+   "description": "With USD as the reporting currency, the ECB rates per euro are crossed through the euro: EUR is 1 / 1.17 and USD is 1, so the run passes (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "ReportingCcy",
+     "value": "USD"
+    },
+    {
+     "op": "download_prices",
+     "source": "ECB reference rate",
+     "ecb_answer": [
+      "KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE",
+      "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-09-30,1.1700"
+     ]
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=PRICED; rates=1; without_price=0; source=ECB"
+     }
+    ],
+    "statuses": {
+     "CRR-USD-SOV": "VALID"
+    },
+    "fx_rates": {
+     "EUR": 0.8547008547008548,
+     "USD": 1.0
+    },
+    "exposures": {
+     "CRR-USD-SOV": 442497.8336205531
+    },
+    "fx_source": "ECB reference rate of 2026-09-30"
+   }
+  },
+  {
+   "id": "fx-download-ecb-last-fixing-before-the-date",
+   "description": "Without a fixing on the reporting date, the last one before it is used and named, and a fixing after the date is ignored (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "download_prices",
+     "source": "ECB reference rate",
+     "ecb_answer": [
+      "KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE",
+      "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-09-28,1.1600",
+      "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-09-29,1.1650",
+      "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-10-01,1.2000"
+     ]
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=PRICED; rates=1; without_price=0; source=ECB; fixing=2026-09-29"
+     }
+    ],
+    "fx_rates": {
+     "USD": 1.165
+    },
+    "fx_source": "ECB reference rate of 2026-09-30"
+   }
+  },
+  {
+   "id": "fx-download-ecb-without-a-rate-changes-nothing",
+   "description": "An answer without a rate of any currency of the table changes no rate, and the run records the rates as Manual (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "download_prices",
+     "source": "ECB reference rate",
+     "ecb_answer": [
+      "KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE"
+     ]
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=REFUSED; reason=the ECB published no reference rate for any currency"
+     }
+    ],
+    "fx_rates": {
+     "USD": 1.1355
+    },
+    "exposures": {
+     "CRR-USD-SOV": 389694.2612246174
+    },
+    "fx_source": "Manual"
+   }
+  },
+  {
+   "id": "fx-download-ecb-malformed-answer-changes-nothing",
+   "description": "A malformed line of the answer, a date that does not exist, changes no rate (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "download_prices",
+     "source": "ECB reference rate",
+     "ecb_answer": [
+      "KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE",
+      "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-09-31,1.1700"
+     ]
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=REFUSED; reason=line 2 of the answer of the ECB data portal is malformed: the date '2026-09-31' does not exist"
+     }
+    ],
+    "fx_rates": {
+     "USD": 1.1355
+    },
+    "fx_source": "Manual"
+   }
+  },
+  {
+   "id": "fx-download-ecb-unreachable-changes-nothing",
+   "description": "An ECB data portal that cannot be reached changes no rate (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "download_prices",
+     "source": "ECB reference rate",
+     "fault": "ecb-offline"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=REFUSED; reason=the ECB data portal could not be reached"
+     }
+    ],
+    "fx_rates": {
+     "USD": 1.1355
+    },
+    "fx_source": "Manual"
+   }
+  },
+  {
+   "id": "fx-download-ecb-edit-while-waiting-changes-nothing",
+   "description": "A reporting date changed while the answer is awaited refuses the rates (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "download_prices",
+     "source": "ECB reference rate",
+     "fault": "ecb-edit",
+     "ecb_answer": [
+      "KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE",
+      "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-09-30,1.1700"
+     ]
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=REFUSED; reason=the reporting date, the reporting currency or a currency code was changed"
+     }
+    ],
+    "fx_rates": {
+     "USD": 1.1355
+    },
+    "fx_source": "Manual"
+   }
+  },
+  {
+   "id": "fx-download-ecb-failed-write-puts-the-rates-back",
+   "description": "An error while the rates are written puts every rate and the hidden cells back, and is raised (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "download_prices",
+     "source": "ECB reference rate",
+     "fault": "ecb-write",
+     "ecb_answer": [
+      "KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE",
+      "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-09-30,1.1700"
+     ]
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "ERROR: Injected failure while the ECB rates are written."
+     }
+    ],
+    "fx_rates": {
+     "USD": 1.1355
+    },
+    "exposures": {
+     "CRR-USD-SOV": 389694.2612246174
+    },
+    "fx_source": "Manual"
+   }
+  },
+  {
+   "id": "fx-download-closing-price-without-stockhistory",
+   "description": "Closing price in an Excel without STOCKHISTORY looks up nothing and changes no rate (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "download_prices",
+     "source": "Closing price",
+     "fault": "prices-unavailable"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=REFUSED; reason=STOCKHISTORY is not available in this Excel"
+     }
+    ],
+    "fx_rates": {
+     "USD": 1.1355
+    },
+    "fx_source": "Manual"
+   }
+  },
+  {
+   "id": "fx-download-refuses-an-unknown-source",
+   "description": "A source other than Closing price and ECB reference rate is refused (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "download_prices",
+     "source": "Bloomberg"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=REFUSED; reason=the source of the rates is 'Bloomberg'"
+     }
+    ],
+    "fx_source": "Manual"
+   }
+  },
+  {
+   "id": "fx-download-then-edit-is-recorded-as-manual",
+   "description": "A table edited after the download is recorded as Manual, edited after the ECB reference rate download (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "download_prices",
+     "source": "ECB reference rate",
+     "ecb_answer": [
+      "KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE",
+      "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-09-30,1.1700"
+     ]
+    },
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "D",
+     "row": 1,
+     "value": "Edited description"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=PRICED; rates=1"
+     }
+    ],
+    "fx_source": "Manual (edited after ECB reference rate download)"
+   }
+  },
+  {
+   "id": "fx-download-then-rebase-stays-as-downloaded",
+   "description": "A rebase of a table as downloaded keeps it as downloaded: its fingerprint follows the rebase (#397)",
+   "base": "illustrative-usd-settlement-sovereign",
+   "steps": [
+    {
+     "op": "download_prices",
+     "source": "ECB reference rate",
+     "ecb_answer": [
+      "KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE",
+      "EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-09-30,1.1700"
+     ]
+    },
+    {
+     "op": "set_name",
+     "name": "ReportingCcy",
+     "value": "USD"
+    },
+    {
+     "op": "rebase_fx"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "loads": [
+     {
+      "line": "RESULT=PRICED; rates=1"
+     },
+     {
+      "line": "RESULT=REBASED; currency=USD; divisor=1.17; rates=2"
+     }
+    ],
+    "fx_rates": {
+     "USD": 1.0,
+     "EUR": 0.8547008547008548
+    },
+    "exposures": {
+     "CRR-USD-SOV": 442497.8336205531
+    },
+    "fx_source": "ECB reference rate of 2026-09-30"
+   }
   }
  ]
 }
