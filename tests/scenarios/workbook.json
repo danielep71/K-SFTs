@@ -741,7 +741,8 @@
       "contains": "outside [360, 366]",
       "sheet": "Params"
      }
-    ]
+    ],
+    "print_header": "Run \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2} stopped: no results"
    }
   },
   {
@@ -3421,6 +3422,35 @@
      "CRR-USD-SOV": 442497.8336205531
     },
     "fx_source": "ECB reference rate of 2026-09-30"
+   }
+  },
+  {
+   "id": "print-header-regulatory",
+   "description": "After a completed run with the reference parameters, a printed page carries the reporting date, REGULATORY and the time of the run in its header (#402)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "VALID"
+    },
+    "print_header": "Reporting date 2026-09-30 \\| REGULATORY \\| Run \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}"
+   }
+  },
+  {
+   "id": "print-header-what-if",
+   "description": "After a run with a parameter changed from the reference set (NetWeight 0.5), the header of a printed page says WHAT-IF (#402)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "NetWeight",
+     "value": 0.5
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "print_header": "Reporting date 2026-09-30 \\| WHAT-IF \\| Run \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}"
    }
   }
  ]

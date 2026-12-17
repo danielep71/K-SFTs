@@ -82,7 +82,9 @@ Option Explicit
 '   confirmation. ClearBank_Silent: the same without one.
 '   gSilent: Public flag for silent mode, set by RunSFT_Silent.
 '   FitPrintAreas: end the print area of every worksheet at its last
-'   filled row; ThisWorkbook.Workbook_BeforePrint calls it.
+'   filled row and write the header of the last run on its pages;
+'   ThisWorkbook.Workbook_BeforePrint calls it. PrintHeaderText: the text
+'   of that header, public for the tests.
 '   ReportingCurrencyChanged: offer to rebase the FX table when the
 '   reporting currency changes; ThisWorkbook.Workbook_SheetChange calls it.
 '   RebaseFxTable_Silent: rebase the FX table on a currency without a
@@ -5156,17 +5158,20 @@ Public Sub FitPrintAreas()
 
 '
 '------------------------------------------------------------------------------
-'                  END THE PRINT AREAS AT THE LAST FILLED ROW
+'           END THE PRINT AREAS AND WRITE THE HEADER OF THE LAST RUN
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   End the print area of every worksheet of this workbook at its last
-'   filled row, so that the empty rows of a table are not printed.
+'   filled row, so that the empty rows of a table are not printed, and
+'   write the state of the last run in the left header of its pages.
 '
 ' WHY THIS EXISTS
 '   The input tables hold thousands of formatted empty rows, and the output
 '   tables grow with each run; a fixed print area would print the empty
-'   rows or cut the filled ones. ThisWorkbook.Workbook_BeforePrint calls it
-'   before every print and print preview.
+'   rows or cut the filled ones. A printed page must say which run its
+'   figures come from (#402); the footer, the same on every page, is set
+'   by the template. ThisWorkbook.Workbook_BeforePrint calls it before
+'   every print and print preview.
 '
 ' INPUTS
 '   None
@@ -5175,36 +5180,40 @@ Public Sub FitPrintAreas()
 '   Nothing
 '
 ' BEHAVIOR
-'   For each worksheet of this workbook: FitPrintArea. Every worksheet, not
-'   only the selected ones: Excel does not tell the handler what it prints,
-'   and Print Entire Workbook prints sheets that are not selected. The
-'   workbook's Saved flag is kept, so that a print does not ask to save.
+'   For each worksheet of this workbook: FitPrintArea, then the left
+'   header, PrintHeaderText in 8 points with each "&" doubled, written only
+'   when it changes. Every worksheet, not only the selected ones: Excel
+'   does not tell the handler what it prints, and Print Entire Workbook
+'   prints sheets that are not selected. The workbook's Saved flag is kept,
+'   so that a print does not ask to save.
 '
 ' ERROR POLICY
-'   Best effort: an error leaves the print area as it was and is not
-'   reported, so that it never stops the print.
+'   Best effort: an error leaves the print area and the header as they
+'   were and is not reported, so that it never stops the print.
 '
 ' DEPENDENCIES
-'   FitPrintArea
+'   FitPrintArea, PrintHeaderText
 '
 ' NOTES
 '   The template sets the print areas from column C, without the
 '   navigation bar, and the rows repeated on every page
 '   (tools/build_template.py, docs/LAYOUT.md); this moves only their last
-'   row.
+'   row. "&8" sets the size of the header text, as the template's footer.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-17
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Main.FitPrintAreas"
+    Const HEADER_SIZE           As String = "&8"    'Header text in 8 points
 
     Dim ErrorNumber             As Long         'The error's number, not reported
     Dim WasSaved                As Boolean      'The Saved flag before the change
     Dim Sheet                   As Worksheet    'A worksheet of this workbook
+    Dim Header                  As String       'The left header of every page
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -5212,13 +5221,17 @@ Public Sub FitPrintAreas()
     'Never stop the print
         On Error GoTo ErrorHandler
         WasSaved = ThisWorkbook.Saved
+    'The header of the last run, with "&" doubled as a header needs
+        Header = HEADER_SIZE & VBA.Replace$(PrintHeaderText(), "&", "&&")
 
 '------------------------------------------------------------------------------
-' FIT EACH SELECTED SHEET
+' FIT EACH SHEET
 '------------------------------------------------------------------------------
-    'Every worksheet of this workbook, whichever of them Excel prints
+    'Every worksheet of this workbook, whichever of them Excel prints; the
+    'header is written only when it changes, a slow page setting
         For Each Sheet In ThisWorkbook.Worksheets
             FitPrintArea Sheet
+            If Sheet.PageSetup.LeftHeader <> Header Then Sheet.PageSetup.LeftHeader = Header
         Next Sheet
 
 '------------------------------------------------------------------------------
@@ -5241,6 +5254,137 @@ ErrorHandler:
         On Error GoTo 0
 
 End Sub
+
+Public Function PrintHeaderText() As String
+
+'
+'------------------------------------------------------------------------------
+'                    DESCRIBE THE LAST RUN FOR A PRINTED PAGE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return the text of the header of a printed page: the reporting date,
+'   the class and the time of the last completed run, or why there are no
+'   results.
+'
+' WHY THIS EXISTS
+'   A printout must say which run its figures come from (#402).
+'   FitPrintAreas writes it in the left header of every page; the
+'   workbook scenarios read it after a run.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   From the run summary (NM_RUNINFO), which CORE_Engine.WriteRunInfo and
+'   ClearAllOutputs write:
+'     - a completed run: "Reporting date yyyy-mm-dd | REGULATORY | Run
+'       yyyy-mm-dd hh:mm:ss", WHAT-IF in place of REGULATORY when the
+'       parameters differ from the reference set;
+'     - a stopped run: "Run yyyy-mm-dd hh:mm:ss stopped: no results";
+'     - a validation: "Inputs validated yyyy-mm-dd hh:mm:ss: no results";
+'     - cleared outputs: "Outputs cleared yyyy-mm-dd hh:mm:ss: no results";
+'     - anything else, the template's text included: "No run yet: no
+'       results".
+'
+' BEHAVIOR
+'   Reads the summary line and takes from it the time stamp after its
+'   first words, the date after " | reporting date " and the class from
+'   " | regulatory parameters" or " | WHAT-IF". A part it cannot find is
+'   left out.
+'
+' ERROR POLICY
+'   Never raises: an unreadable summary gives "No run yet: no results".
+'
+' DEPENDENCIES
+'   CORE_Util.NamedCell; CORE_Config.NM_RUNINFO.
+'
+' NOTES
+'   The words it looks for are those of CORE_Engine.WriteRunInfo and
+'   ClearAllOutputs; a change there changes the header.
+'
+' UPDATED
+'   2026-12-17
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Main.PrintHeaderText"
+    Const RUN_WORDS             As String = "Last run "             'A run, completed or stopped
+    Const CHECK_WORDS           As String = "Last validation "      'A validation of the inputs
+    Const CLEAR_WORDS           As String = "Outputs cleared "      'Cleared outputs
+    Const DATE_WORDS            As String = " | reporting date "    'Before the reporting date
+    Const STAMP_LENGTH          As Long = 19                        'yyyy-mm-dd hh:mm:ss
+    Const DATE_LENGTH           As Long = 10                        'yyyy-mm-dd
+    Const NO_RUN                As String = "No run yet: no results"
+
+    Dim Cell                    As Range        'The run summary cell
+    Dim Summary                 As String       'The run summary line
+    Dim Stamp                   As String       'The time of the run
+    Dim Position                As Long         'Where the reporting date starts
+    Dim Text                    As String       'The header text
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Never raise: the header is not worth stopping a print
+        On Error GoTo ErrorHandler
+        Text = NO_RUN
+
+'------------------------------------------------------------------------------
+' READ THE SUMMARY
+'------------------------------------------------------------------------------
+    'The summary line, empty without the cell
+        Set Cell = CORE_Util.NamedCell(NM_RUNINFO)
+        If Not Cell Is Nothing Then Summary = CORE_Util.SafeStr(Cell.Value2)
+
+'------------------------------------------------------------------------------
+' DESCRIBE THE RUN
+'------------------------------------------------------------------------------
+    'A run: stopped, or completed with its reporting date and class
+        If VBA.Left$(Summary, VBA.Len(RUN_WORDS)) = RUN_WORDS Then
+            Stamp = VBA.Trim$(VBA.Mid$(Summary, VBA.Len(RUN_WORDS) + 1, STAMP_LENGTH))
+            If VBA.InStr(1, Summary, " FAILED", vbBinaryCompare) > 0 Then
+                Text = "Run " & Stamp & " stopped: no results"
+            Else
+                Text = "Run " & Stamp
+                If VBA.InStr(1, Summary, " | WHAT-IF", vbBinaryCompare) > 0 Then
+                    Text = "WHAT-IF | " & Text
+                ElseIf VBA.InStr(1, Summary, " | regulatory parameters", vbBinaryCompare) > 0 Then
+                    Text = "REGULATORY | " & Text
+                End If
+                Position = VBA.InStr(1, Summary, DATE_WORDS, vbBinaryCompare)
+                If Position > 0 Then
+                    Text = "Reporting date " & VBA.Mid$(Summary, Position + VBA.Len(DATE_WORDS), DATE_LENGTH) & _
+                        " | " & Text
+                End If
+            End If
+    'A validation, or cleared outputs: no results
+        ElseIf VBA.Left$(Summary, VBA.Len(CHECK_WORDS)) = CHECK_WORDS Then
+            Text = "Inputs validated " & VBA.Trim$(VBA.Mid$(Summary, VBA.Len(CHECK_WORDS) + 1, STAMP_LENGTH)) & _
+                ": no results"
+        ElseIf VBA.Left$(Summary, VBA.Len(CLEAR_WORDS)) = CLEAR_WORDS Then
+            Text = "Outputs cleared " & VBA.Trim$(VBA.Mid$(Summary, VBA.Len(CLEAR_WORDS) + 1, STAMP_LENGTH)) & _
+                ": no results"
+        End If
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Release the cell, return the text, then exit before the error handler
+        Set Cell = Nothing
+        PrintHeaderText = Text
+        Exit Function
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+ErrorHandler:
+    'An unreadable summary: no run to describe
+        Debug.Print PROC_NAME & ": error " & Err.Number & ", the header says no run"
+        PrintHeaderText = NO_RUN
+
+End Function
 
 Private Sub FitPrintArea(ByVal Sheet As Worksheet)
 

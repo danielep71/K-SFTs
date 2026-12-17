@@ -206,6 +206,9 @@ harness. Its result line, or `ERROR: ` and the error it raised, is listed in
 record (`Manual`, `ECB reference rate of 2026-09-30`), and `fx_rates` the
 rates the FX table must hold after the run, to a relative 1e-9;
 `fx_formulas` gives a rate as it must be entered (`=1.1+0.0355`).
+`print_header` is a regular expression the header of a printed page must
+match whole after the run (`M_Main.PrintHeaderText`, #402), for example
+`Reporting date 2026-09-30 \| REGULATORY \| Run \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}`.
 A file that is malformed, a repeated id, an unknown step or a base fixture
 that does not exist fails the run before any case runs.
 

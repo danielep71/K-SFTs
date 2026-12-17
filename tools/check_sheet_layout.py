@@ -17,7 +17,8 @@ src/workbook/SFT_Template.xlsx as XML and checks every sheet:
   fill), and no other row of the sheet looks like a header;
 - the sheet prints landscape, one page wide, on one page for the summary
   sheets, from column C (without the navigation bar), repeating its rows
-  down to its table header (or its banner) when it prints on several pages;
+  down to its table header (or its banner) when it prints on several pages,
+  with the standard's footer (file and sheet, page of the total, print date);
   and it is protected;
 - every font of a cell format is the standard's font;
 - every data validation has an input message, and one with a rule an error
@@ -66,6 +67,7 @@ def sheets_of(standard: dict[str, Any]) -> list[dict[str, Any]]:
 _STANDARD = load_standard()
 SHEET_ORDER = [sheet["name"] for sheet in sheets_of(_STANDARD)]
 ONE_PAGE = {sheet["name"] for sheet in sheets_of(_STANDARD) if sheet.get("one_page")}
+FOOTER = str(_STANDARD["footer"])
 
 
 @dataclass(frozen=True)
@@ -244,6 +246,10 @@ def check_page(name: str, sheet: ElementTree.Element, spec: dict[str, Any], stan
     if titles.split("!")[-1] != expected:
         rows = f"rows 1 to {title_rows(spec, standard)}" if expected else "no rows"
         findings.append(Finding(TEMPLATE, None, f"{name}: the printed pages must repeat {rows}"))
+    footer = sheet.find(f"{MAIN}headerFooter/{MAIN}oddFooter")
+    if footer is None or footer.text != standard["footer"]:
+        findings.append(Finding(TEMPLATE, None, f"{name}: the footer must be {standard['footer']!r} (file and "
+                                "sheet, page of the total, print date)"))
     protection = sheet.find(MAIN + "sheetProtection")
     if protection is None or protection.attrib.get("sheet") != "1":
         findings.append(Finding(TEMPLATE, None, f"{name}: must be protected"))

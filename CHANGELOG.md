@@ -82,6 +82,15 @@ to v1.0.0.
   which ends the print area of every worksheet at its last row with a value
   or the bottom of its last picture, so the rows a user added are printed
   too, also by Print Entire Workbook.
+- A footer and a header on every printed page (#402). The footer, the same
+  on all 18 sheets and checked by the `sheet-layout` gate, gives the file
+  and the sheet, `Page n of N` and the print date and time. With macros
+  enabled, the same print writes in the header the state of the last run:
+  its reporting date, REGULATORY or WHAT-IF and its time, or why there are
+  no results (stopped, inputs validated, outputs cleared, no run yet).
+  Printing still does not mark the workbook as changed. On Home, column D
+  is wider (155), so that every step of a run fits on one line, and the
+  spare column past the bands (I) is narrow (4).
 - A navigation bar in column A of every sheet, and a triangle that hides and
   shows it (#341). The bar lists the 18 sheets in six sections (Start,
   Inputs, Outputs, Reconciliation, Tests, Reference), each sheet a button with
