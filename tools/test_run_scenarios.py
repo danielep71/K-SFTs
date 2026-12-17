@@ -7,6 +7,7 @@ import contextlib
 import copy
 import io
 import json
+import re
 import shutil
 import tempfile
 import unittest
@@ -145,6 +146,11 @@ class LoadProblemTests(unittest.TestCase):
         def change(data: dict[str, Any]) -> None:
             data["scenarios"][0]["expect"]["checks"] = [{"contains": "x"}]
         self.assertTrue(any("severity and a text" in p for p in self.scenario_problems(change)))
+
+    def test_a_print_header_that_is_not_a_regular_expression_is_a_problem(self) -> None:
+        def change(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["expect"]["print_header"] = "Run ("
+        self.assertTrue(any("print_header must be a regular expression" in p for p in self.scenario_problems(change)))
 
     def test_the_wrong_kind_is_refused(self) -> None:
         self.ws.edit(rs.FUNCTIONS, lambda data: data.update(kind="sft-expected"))
@@ -311,6 +317,16 @@ class EvaluateScenarioTests(unittest.TestCase):
         self.assertTrue(rs.evaluate_scenario(scenario(exposures={"NS": 1000.0000001}), run(results=results)).passed)
         self.assertFalse(rs.evaluate_scenario(scenario(exposures={"NS": 1000.01}), run(results=results)).passed)
         self.assertFalse(rs.evaluate_scenario(scenario(exposures={"OTHER": 1000.0}), run(results=results)).passed)
+
+    def test_the_print_header_must_match_whole_and_an_unread_header_fails(self) -> None:
+        expect = scenario(print_header=r"Reporting date 2026-09-30 \| REGULATORY \| Run \d{4}-\d{2}-\d{2}")
+        header = "Reporting date 2026-09-30 | REGULATORY | Run 2026-12-17"
+        self.assertTrue(rs.evaluate_scenario(expect, rs.ScenarioRun("OK", print_header=header)).passed)
+        self.assertFalse(rs.evaluate_scenario(expect, rs.ScenarioRun("OK", print_header=header + " x")).passed)
+        self.assertFalse(rs.evaluate_scenario(expect, rs.ScenarioRun(
+            "OK", print_header=header.replace("REGULATORY", "WHAT-IF"))).passed)
+        self.assertFalse(rs.evaluate_scenario(expect, rs.ScenarioRun("OK")).passed)
+        self.assertTrue(rs.evaluate_scenario(scenario(), rs.ScenarioRun("OK")).passed)
 
     def test_the_fx_source_is_read_from_the_result_line(self) -> None:
         line = "OK | REGULATORY | errors 0 | warnings 0 | FX ECB reference rate of 2026-09-30 | CRR: E* 1"
@@ -709,6 +725,9 @@ class FakeEngine:
         run.bank = {key: FakeEngine.bank_rows(rows) for key, rows in expect.get("bank", {}).items()}
         if expect.get("dashboard"):
             run.dashboard = dashboard_shown(run, expect["dashboard"])
+        if "print_header" in expect:  # the header the pattern describes, with a time stamp in its place
+            run.print_header = re.sub(r"\\d\{4\}-\\d\{2\}-\\d\{2\} \\d\{2\}:\\d\{2\}:\\d\{2\}",
+                                      "2026-12-17 10:30:00", expect["print_header"]).replace("\\|", "|")
         return run
 
     @staticmethod

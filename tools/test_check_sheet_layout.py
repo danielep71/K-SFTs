@@ -66,6 +66,7 @@ class LayoutTest(unittest.TestCase):
         source = (ROOT / "tools/build_template.py").read_text(encoding="utf-8")
         self.assertIn("TAB_ORDER == layout.SHEET_ORDER", source)
         self.assertIn("layout.ONE_PAGE", source)
+        self.assertIn("set_footer(layout.FOOTER)", source)
         self.assertEqual(check_sheet_layout.ONE_PAGE, {"Home", "Dashboard", "ReconSummary"})
 
     def test_sheet_order(self) -> None:
@@ -123,6 +124,13 @@ class LayoutTest(unittest.TestCase):
                 lambda xml: re.sub(r"Results!\$1:\$\d+", "Results!$1:$3", xml, count=1))
         self.assertFinding("Results: the printed pages must repeat rows 1 to 6")
 
+    def test_footer(self) -> None:
+        self.assertIn("&P of &N", check_sheet_layout.FOOTER)
+        self.sheet("Checks", lambda xml: re.sub(r"<headerFooter>.*?</headerFooter>", "", xml, flags=re.S))
+        self.assertFinding("Checks: the footer must be")
+        self.sheet("Params", lambda xml: xml.replace("Page &amp;P of &amp;N", "Page &amp;P", 1))
+        self.assertFinding("Params: the footer must be")
+
     def test_validation_messages(self) -> None:
         self.sheet("NettingSets", lambda xml: re.sub(r' errorTitle="[^"]*" error="[^"]*"', "", xml, count=1))
         self.assertFinding("a validation rule needs an error message")
@@ -156,6 +164,11 @@ class PrintMacroTests(unittest.TestCase):
         assert fit_all is not None
         self.assertIn("For Each Sheet In ThisWorkbook.Worksheets", fit_all.group(1))
         self.assertNotIn("SelectedSheets", fit_all.group(1))
+        # The header of the last run (#402): "&" doubled, written only when it changes
+        self.assertIn('VBA.Replace$(PrintHeaderText(), "&", "&&")', fit_all.group(1))
+        self.assertIn("If Sheet.PageSetup.LeftHeader <> Header Then Sheet.PageSetup.LeftHeader = Header",
+                      fit_all.group(1))
+        self.assertRegex(main, r"\r\nPublic Function PrintHeaderText\(\) As String\r\n")
 
     def test_the_print_area_of_readme_holds_its_picture(self) -> None:
         with zipfile.ZipFile(TEMPLATE) as package:

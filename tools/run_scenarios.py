@@ -125,6 +125,7 @@ class ScenarioRun:
     loads: list[dict[str, Any]] = field(default_factory=list)  # each bank, rebase or download step: its line and Checks
     bank: dict[str, list[dict[str, Any]] | None] = field(default_factory=dict)  # the bank tables after the run
     fx: list[dict[str, Any]] | None = None  # the FX table of Params after the run
+    print_header: str | None = None  # the header of a printed page after the run (#402); None when unread
 
 
 @dataclass
@@ -242,6 +243,11 @@ def load_scenarios(root: Path) -> tuple[list[Scenario], list[str]]:
         for item in list(expect.get("checks", [])) + list(expect.get("checks_absent", [])):
             if item.get("severity") not in SEVERITIES or not item.get("contains"):
                 problems.append(f"{sid}: a check needs a severity and a text")
+        if "print_header" in expect:
+            try:
+                re.compile(str(expect["print_header"]))
+            except re.error:
+                problems.append(f"{sid}: print_header must be a regular expression")
         scenarios.append(Scenario(sid, str(raw.get("description", "")), base, steps, expect))
     if not scenarios:
         problems.append("workbook.json holds no scenario")
@@ -525,13 +531,25 @@ def summary_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
     return found
 
 
+def header_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
+    """The header a printed page would carry after the run (M_Main.PrintHeaderText, #402): the whole text
+    must match the case's regular expression."""
+    if "print_header" not in expect:
+        return []
+    if run.print_header is None:
+        return ["the header of a printed page could not be read"]
+    if not re.fullmatch(str(expect["print_header"]), run.print_header):
+        return [f"the printed header is {run.print_header!r}, expected {expect['print_header']!r}"]
+    return []
+
+
 def evaluate_scenario(scenario: Scenario, run: ScenarioRun) -> Outcome:
     outcome = Outcome(scenario.id, "scenario", detail=scenario.description)
     expect = scenario.expect
     if first_word(run.line) != expect["line"]:
         outcome.failures.append(f"the run ended {first_word(run.line)!r}, expected {expect['line']!r}")
     for part in (results_failures, checks_failures, positions_failures, recon_row_failures,
-                 summary_failures, load_failures, bank_failures):
+                 summary_failures, load_failures, bank_failures, header_failures):
         outcome.failures += part(expect, run)
     if expect.get("dashboard"):
         outcome.failures += dashboard_findings(run)
@@ -984,6 +1002,10 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
         run.bank = {key: self.try_read(doc, f"{sheet}_Header") for key, sheet in BANK_SHEETS.items()}
         run.fx = self.try_read(doc, "FX_Table")
         self.read_rate_formulas(doc, run.fx)
+        try:
+            run.print_header = self.invoke(doc, "M_Main", "PrintHeaderText")
+        except Exception:  # a missing function leaves the header unread, which header_failures reports
+            run.print_header = None
         return run
 
     def read_rate_formulas(self, doc: Any, fx: list[dict[str, Any]] | None) -> None:

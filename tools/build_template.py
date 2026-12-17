@@ -1585,10 +1585,13 @@ dash.freeze_panes(3, FROZEN_COLS)
 # sheet, and the state of the workbook, by formula as on the Dashboard.
 home = SHEETS["Home"]
 home.set_tab_color(TAB_DOC)
-HOME_WIDTHS = [30, 120]
+# D is wide enough for the longest step (row 18) on one line; E to H are the
+# spare columns of the bands, and I, the spare column past them, is narrow.
+HOME_WIDTHS = [30, 155, 12, 12, 12, 12]
 for c, w in enumerate(HOME_WIDTHS):
     home.set_column(2 + c, 2 + c, w)
-banner(home, "Home", reach_help(home, 3, HOME_WIDTHS))
+banner(home, "Home", 2 + len(HOME_WIDTHS) - 1)
+home.set_column(2 + len(HOME_WIDTHS), 2 + len(HOME_WIDTHS), 4)
 home.write(2, 2, "K-SFTs calculates the exposure value E* of securities financing transactions under the CRR "
            "Financial Collateral Comprehensive Method. Start here: the steps of a run, and the state of this "
            "workbook.", F["note"])
@@ -1683,14 +1686,17 @@ def filled_extent(ws: Any) -> tuple[int, int]:
 # print on one page. The print area starts in column C, without the
 # navigation bar, and ends at the last filled row and column; a sheet that
 # prints on several pages repeats its rows down to its table header, or its
-# banner (docs/LAYOUT.md, Printing). With macros, M_Main.FitPrintAreas
-# moves the end of the area to the last filled row when the sheet prints.
+# banner (docs/LAYOUT.md, Printing). Every page has the standard's footer:
+# file and sheet, page of the total, print date (#402). With macros,
+# M_Main.FitPrintAreas moves the end of the area to the last filled row and
+# writes the header of the last run when the sheet prints.
 for sheet in wb.worksheets():
     sheet_name = sheet.get_name()
     sheet.set_landscape()
     sheet.fit_to_pages(1, 1 if sheet_name in layout.ONE_PAGE else 0)
     last_row, last_col = filled_extent(sheet)
     sheet.print_area(0, FROZEN_COLS, last_row, last_col)
+    sheet.set_footer(layout.FOOTER)
     if sheet_name not in layout.ONE_PAGE:
         sheet.repeat_rows(0, layout.TITLE_ROWS[sheet_name] - 1)
 
