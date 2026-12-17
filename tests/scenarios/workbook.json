@@ -3753,6 +3753,36 @@
    }
   },
   {
+   "id": "input-shading-side-with-bar",
+   "description": "A side that joins two codes of the list with a bar is shaded (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "I",
+     "row": 2,
+     "value": "LENT|RECEIVED"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "tx-side",
+      "row": 6
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Side must be LENT or RECEIVED",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
    "id": "input-shading-asset-type",
    "description": "An asset type outside the list is shaded, and the fields of a debt security are then not (#372)",
    "base": "illustrative-single-reverse-repo-bund",
@@ -3897,6 +3927,66 @@
      {
       "severity": "ERROR",
       "contains": "Currency 'EURO' not in the FX table",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-currency-below-blank",
+   "description": "A currency listed in the FX table only below a blank row, which the engine does not read, is shaded as a settlement and a leg currency (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "C",
+     "row": 2,
+     "value": null
+    },
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "E",
+     "row": 2,
+     "value": null
+    },
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "F",
+     "row": 1,
+     "value": "CAD"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "R",
+     "row": 1,
+     "value": "CAD"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "ns-settlement-currency",
+      "row": 7
+     },
+     {
+      "rule": "tx-currency",
+      "row": 5
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Settlement currency CAD not in the FX table",
+      "sheet": "NettingSets"
+     },
+     {
+      "severity": "ERROR",
+      "contains": "Currency 'CAD' not in the FX table",
       "sheet": "Transactions"
      }
     ]

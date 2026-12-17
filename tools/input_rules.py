@@ -117,9 +117,10 @@ def blank(ref: str) -> str:
 
 def one_of(ref: str, codes: tuple[str, ...]) -> str:
     """A code of the list, in upper case as the engine compares it (UTxt): found whole between the bars
-    of "|CODE|CODE|", which needs no array and treats no character as a wildcard."""
+    of "|CODE|CODE|", which needs no array and treats no character as a wildcard. A bar in the value is
+    made a tilde first, so that LENT|RECEIVED is not found as two codes of the list."""
     listed = "|" + "|".join(codes) + "|"
-    return f'ISNUMBER(FIND("|"&UPPER({text(ref)})&"|","{listed}"))'
+    return f'ISNUMBER(FIND("|"&SUBSTITUTE(UPPER({text(ref)}),"|","~")&"|","{listed}"))'
 
 
 def count(area: str, ref: str) -> str:
@@ -132,9 +133,24 @@ def earlier(column: str, rows: Rows) -> str:
     return f"${column}${rows.first}:${column}{{r}}"
 
 
+def ends_table(ref: str) -> str:
+    """A code cell where the engine stops reading a Params table: blank, but not an error value, which it
+    reads and reports (the loops of LoadFXTable, LoadHaircutTable and LoadRiskWeightTable)."""
+    return f'LEN(IFERROR(TRIM({ref}),"#"))=0'
+
+
 def read_down_to(column: str, rows: Rows) -> str:
-    """A code the engine reads: no blank code between the first row of the table and this one."""
-    return f"SUMPRODUCT(--(LEN({text(earlier(column, rows))})=0))=0"
+    """A code the engine reads: the table does not end between its first row and this one."""
+    return f"SUMPRODUCT(--({ends_table(earlier(column, rows))}))=0"
+
+
+def read_count(table: str, ref: str) -> str:
+    """How many codes of table, in the part the engine reads, are the value of ref: those above the first
+    row where the table ends (the row past the table when it does not end)."""
+    # A blank ref is found in no table: every blank code is at or below the row where the table ends.
+    # Only an error value above it reads as blank too, and that stops the run before any leg is read.
+    stop = f'MIN((LEN(IFERROR(TRIM({table}),"#"))>0)*999+ROW({table}))'  # not ends_table, within 255
+    return f"SUMPRODUCT(({text(table)}={text(ref)})*(ROW({table})<{stop}))"
 
 
 def repeated(column: str, rows: Rows) -> str:
@@ -188,7 +204,7 @@ def rules(g: Geometry) -> list[Rule]:
              f"AND({filled(cell('C'))},{count(area(None, 'C', ns), cell('C'))}>1)",
              "Netting-set ID also entered on row", duplicate=True),
         Rule("ns-settlement-currency", "NettingSets", "F", ns,
-             f"AND({filled(cell('F'))},{count(fx_codes, cell('F'))}=0)", "Settlement currency"),
+             f"AND({filled(cell('F'))},{read_count(fx_codes, cell('F'))}=0)", "Settlement currency"),
         Rule("ns-cqs", "NettingSets", "H", ns,
              f"AND({ns_data},{filled(cell('H'))},NOT({is_cqs(cell('H'))}))",
              "Counterparty CQS must be blank or a whole number from 1 to 6"),
@@ -218,7 +234,7 @@ def rules(g: Geometry) -> list[Rule]:
         Rule("tx-market-value", "Transactions", "Q", tx, f"AND({tx_data},NOT({above_zero(cell('Q'))}))",
              "Market value must be a number above 0"),
         Rule("tx-currency", "Transactions", "R", tx,
-             f"AND({tx_data},OR({blank(cell('R'))},{count(fx_codes, cell('R'))}=0))", "not in the FX table"),
+             f"AND({tx_data},{read_count(fx_codes, cell('R'))}=0)", "not in the FX table"),
         # Params (CORE_Engine.LoadHaircutTable, LoadRiskWeightTable, LoadFXTable)
         Rule("hc-duplicate", "Params", "C", g.haircuts, repeated("C", g.haircuts), "Haircut key listed twice"),
         Rule("rw-duplicate", "Params", "C", g.risk_weights, repeated("C", g.risk_weights),
