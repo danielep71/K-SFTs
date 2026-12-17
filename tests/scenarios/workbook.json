@@ -108,6 +108,13 @@
       "contains": "Market value must be a number above 0",
       "sheet": "Transactions"
      }
+    ],
+    "shading_exempt": [
+     {
+      "rule": "tx-market-value",
+      "row": 5,
+      "reason": "Column Q has a number format, so LibreOffice holds TRUE as the number 1 (ISLOGICAL is FALSE, TRIM gives 1) and no formula can tell it apart; in Excel TRIM gives the text TRUE, which is no number, so the cell is shaded"
+     }
     ]
    }
   },
@@ -3451,6 +3458,756 @@
    "expect": {
     "line": "OK",
     "print_header": "Reporting date 2026-09-30 \\| WHAT-IF \\| Run \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}"
+   }
+  },
+  {
+   "id": "input-shading-duplicate-leg",
+   "description": "A leg ID repeated, in another case and with a trailing space, shades the second leg on Transactions, which the engine rejects (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "C",
+     "row": 1,
+     "value": "DUP"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "C",
+     "row": 2,
+     "value": "dup "
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "tx-duplicate",
+      "row": 6
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Leg ID entered twice",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-duplicate-netting-set",
+   "description": "A netting-set ID entered again on the next row shades both rows on NettingSets (#372); the engine withholds the first and does not read the second",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "C",
+     "row": 2,
+     "value": "crr-rr-single"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "ns-duplicate",
+      "row": 7
+     },
+     {
+      "rule": "ns-duplicate",
+      "row": 8
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Netting-set ID also entered on row 8",
+      "sheet": "NettingSets"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-settlement-currency",
+   "description": "A settlement currency outside the FX table is shaded (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "F",
+     "row": 1,
+     "value": "XYZ"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "ns-settlement-currency",
+      "row": 7
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Settlement currency XYZ not in the FX table",
+      "sheet": "NettingSets"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-counterparty-cqs",
+   "description": "A counterparty CQS of 7 is shaded (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "H",
+     "row": 1,
+     "value": 7
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "ns-cqs",
+      "row": 7
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Counterparty CQS must be blank or a whole number from 1 to 6",
+      "sheet": "NettingSets"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-leg-netting-set",
+   "description": "A leg whose netting set is not on NettingSets is shaded (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "E",
+     "row": 1,
+     "value": "NOPE"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "tx-netting-set",
+      "row": 5
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Netting set 'NOPE' not on NettingSets",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-transaction-type",
+   "description": "A pasted transaction type outside the list is shaded on both legs (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "F",
+     "row": 1,
+     "value": "REPO2"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "F",
+     "row": 2,
+     "value": "REPO2"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "tx-type",
+      "row": 5
+     },
+     {
+      "rule": "tx-type",
+      "row": 6
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Transaction type 'REPO2' is not REPO",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-start-date-text",
+   "description": "A pasted start date that is not a date is shaded (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "G",
+     "row": 1,
+     "value": "next week"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "tx-start",
+      "row": 5
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Start date missing or not a date",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-maturity-date-text",
+   "description": "A pasted maturity date that is not a date is shaded (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "H",
+     "row": 2,
+     "value": "open"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "tx-maturity",
+      "row": 6
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Maturity date not a date",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-side",
+   "description": "A side other than LENT or RECEIVED is shaded (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "I",
+     "row": 2,
+     "value": "BORROWED"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "tx-side",
+      "row": 6
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Side must be LENT or RECEIVED",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-side-with-bar",
+   "description": "A side that joins two codes of the list with a bar is shaded (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "I",
+     "row": 2,
+     "value": "LENT|RECEIVED"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "tx-side",
+      "row": 6
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Side must be LENT or RECEIVED",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-asset-type",
+   "description": "An asset type outside the list is shaded, and the fields of a debt security are then not (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "J",
+     "row": 2,
+     "value": "BOND"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "tx-asset",
+      "row": 6
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Asset type 'BOND' is not CASH",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-issuer-type",
+   "description": "An issuer type outside the list on a debt security is shaded (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "L",
+     "row": 2,
+     "value": "GOV"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "tx-issuer",
+      "row": 6
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Issuer type must be SOV, INST, CORP or SEC",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-issue-cqs",
+   "description": "A text in the issue CQS of a debt security is shaded (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "M",
+     "row": 2,
+     "value": "AAA"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "tx-cqs",
+      "row": 6
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Issue CQS must be blank or a whole number from 1 to 6",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-security-maturity",
+   "description": "A missing security maturity date of a debt security is shaded (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "N",
+     "row": 2,
+     "value": null
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "tx-security-maturity",
+      "row": 6
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Security maturity date missing or not a date",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-leg-currency",
+   "description": "A leg currency outside the FX table is shaded (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "R",
+     "row": 1,
+     "value": "EURO"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "tx-currency",
+      "row": 5
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Currency 'EURO' not in the FX table",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-currency-below-blank",
+   "description": "A currency listed in the FX table only below a blank row, which the engine does not read, is shaded as a settlement and a leg currency (#372)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "C",
+     "row": 2,
+     "value": null
+    },
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "E",
+     "row": 2,
+     "value": null
+    },
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "F",
+     "row": 1,
+     "value": "CAD"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "R",
+     "row": 1,
+     "value": "CAD"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [
+     {
+      "rule": "ns-settlement-currency",
+      "row": 7
+     },
+     {
+      "rule": "tx-currency",
+      "row": 5
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Settlement currency CAD not in the FX table",
+      "sheet": "NettingSets"
+     },
+     {
+      "severity": "ERROR",
+      "contains": "Currency 'CAD' not in the FX table",
+      "sheet": "Transactions"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-accepted-forms",
+   "description": "Values the engine accepts are not shaded (#372): codes in lower case with spaces, a start date, a market value and a CQS pasted as text",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "F",
+     "row": 1,
+     "value": " revrepo "
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "F",
+     "row": 2,
+     "value": "revrepo"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "G",
+     "row": 1,
+     "value": "2026-09-28"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "G",
+     "row": 2,
+     "value": "2026-09-28"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "I",
+     "row": 2,
+     "value": "received "
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "J",
+     "row": 2,
+     "value": "debt"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "L",
+     "row": 2,
+     "value": "sov"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "M",
+     "row": 2,
+     "value": " 1"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 2,
+     "value": "101000000"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "R",
+     "row": 2,
+     "value": "eur"
+    },
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "H",
+     "row": 1,
+     "value": "2"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "shaded": [],
+    "statuses": {
+     "CRR-RR-SINGLE": "VALID"
+    }
+   }
+  },
+  {
+   "id": "input-shading-duplicate-haircut-key",
+   "description": "A haircut key listed again on Params is shaded on the second row, which the engine rejects (#372); the run stops",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "HC_Table",
+     "column": "C",
+     "row": 2,
+     "value": "CASH"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "shaded": [
+     {
+      "rule": "hc-duplicate",
+      "row": 24
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Haircut key listed twice",
+      "sheet": "Params"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-duplicate-risk-weight-key",
+   "description": "A risk-weight key listed again on Params is shaded on the second row, which the engine rejects (#372); the run stops",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "RW_Table",
+     "column": "C",
+     "row": 2,
+     "value": "SOV_CQS1"
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "shaded": [
+     {
+      "rule": "rw-duplicate",
+      "row": 63
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Risk-weight key listed twice",
+      "sheet": "Params"
+     }
+    ]
+   }
+  },
+  {
+   "id": "input-shading-fx-currency",
+   "description": "A currency listed again in the FX table and a code of two letters below it are shaded (#372); a code below a blank row, which the engine does not read, is not; the run stops",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "C",
+     "row": 2,
+     "value": "EUR"
+    },
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "C",
+     "row": 3,
+     "value": "EU"
+    },
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "E",
+     "row": 3,
+     "value": 1.2
+    },
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "C",
+     "row": 31,
+     "value": "XX"
+    },
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "E",
+     "row": 31,
+     "value": 1.2
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "shaded": [
+     {
+      "rule": "fx-duplicate",
+      "row": 101
+     },
+     {
+      "rule": "fx-code",
+      "row": 102
+     }
+    ],
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Currency listed twice in the FX table",
+      "sheet": "Params"
+     },
+     {
+      "severity": "ERROR",
+      "contains": "FX currency must be a 3-letter code",
+      "sheet": "Params"
+     }
+    ]
    }
   }
  ]

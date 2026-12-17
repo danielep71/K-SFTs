@@ -119,6 +119,7 @@ def default_gates() -> list[Gate]:
         Gate("vba-public-api", "python", (python, "tools/check_vba_public_api.py")),
         Gate("vba-manifest", "python", (python, "tools/check_vba_manifest.py")),
         Gate("sheet-layout", "python", (python, "tools/check_sheet_layout.py")),
+        Gate("input-rules", "python", (python, "tools/check_input_rules.py")),
         Gate("ruff", "ruff", ("ruff", "check", "--no-cache", "tools")),
         Gate("ruff-complexity-probe", "ruff", probe=ruff_complexity_probe),
         Gate("mypy", "mypy", ("mypy", "--no-incremental")),

@@ -91,6 +91,23 @@ to v1.0.0.
   Printing still does not mark the workbook as changed. On Home, column D
   is wider (155), so that every step of a run fits on one line, and the
   spare column past the bands (I) is narrow (4).
+- The input sheets shade a wrong input where it is typed or pasted, before a
+  run (#372). A conditional format, which also sees a pasted value, shades in
+  light red each value the engine would reject: a repeated netting-set ID
+  (every row), leg ID or code of the haircut, risk-weight or FX table (the
+  repetition); a transaction type, side, asset type or issuer type outside
+  its list; a currency outside the FX table or an FX code that is not three
+  letters; a market value that is not a number above 0; a start, maturity or
+  security maturity date that is not a date; a CQS outside 1 to 6; a leg
+  whose netting set is not on NettingSets. Each rule repeats the engine's own
+  test and cites its Checks message (`tools/input_rules.py`); a value the
+  engine accepts, such as a code in lower case or a date pasted as
+  yyyy-mm-dd, is not shaded. The demo portfolio shades one cell: the asset
+  type BOND of the leg it rejects on purpose. The new `input-rules` gate
+  checks that the template holds these rules and no others, and that every
+  input column the engine reads has a validation with its messages; after
+  every LibreOffice scenario, the shading is compared with the errors on
+  Checks, both ways. Nothing changes in what the engine accepts or reports.
 - A navigation bar in column A of every sheet, and a triangle that hides and
   shows it (#341). The bar lists the 18 sheets in six sections (Start,
   Inputs, Outputs, Reconciliation, Tests, Reference), each sheet a button with

@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import check_sheet_layout as layout
+import input_rules
 import navigation_bar
 import ribbon_template
 import xlsxwriter  # type: ignore[import-untyped,import-not-found,unused-ignore]
@@ -145,6 +146,7 @@ F: dict[str, Any] = {
     "cf_warn": wb.add_format({"bg_color": "#FFE699"}),
     "cf_pass": wb.add_format({"bg_color": "#C6EFCE", "font_color": "#006100"}),
     "cf_fail": wb.add_format({"bg_color": "#FFC7CE", "font_color": "#9C0006"}),
+    "cf_input": wb.add_format(input_rules.SHADE),
 }
 
 
@@ -552,6 +554,7 @@ for key, asset, issuer, cq, band, h10, regimes, ref in TABLES["haircuts"]:
     prm.write(r, 8, regimes, F["in_ctr"])
     prm.write(r, 9, ref, F["ref_in"])
     r += 1
+HC_ROWS = input_rules.Rows(first + 1, r)
 keys = f"C{first + 1}:C{r}"
 validate(prm, keys, "Haircut key", "Key the engine builds from the asset type, issuer, credit quality and "
          "residual maturity of a leg, e.g. DEBT_SOV_CQS1_LE1. Listed once; a key not in the table is not "
@@ -583,6 +586,7 @@ for key, cls, grade, weight, regimes, ref in TABLES["risk_weights"]:
     prm.write(r, 6, regimes, F["in_ctr"])
     prm.write(r, 7, ref, F["ref_in"])
     r += 1
+RW_ROWS = input_rules.Rows(first + 1, r)
 keys = f"C{first + 1}:C{r}"
 validate(prm, keys, "Risk-weight key", "Key the engine builds from the counterparty class and its CQS, SCRA "
          "grade or short-term status, e.g. INST_CQS2. Listed once.", unique(keys),
@@ -644,7 +648,7 @@ CCY_NAMES = {"EUR": "Euro", "AUD": "Australian dollar", "BRL": "Brazilian real",
              "THB": "Thai baht", "TRY": "Turkish lira", "USD": "US dollar", "ZAR": "South African rand"}
 if list(FIXTURE["fx"]) != list(CCY_NAMES):
     raise ValueError("the FX table of the demo portfolio must list the currencies of CCY_NAMES, in order")
-FX_PAIR_ROWS = 40  # rows of the FX table that carry the Pair label: the listed currencies and room for ten more
+FX_PAIR_ROWS = input_rules.FX_ROWS  # rows of the FX table that carry the Pair label: the listed currencies and room for ten more
 for ccy, rate in FIXTURE["fx"].items():
     prm.write(r, 2, ccy, F["code_in"])
     prm.write(r, 3, CCY_NAMES[ccy], F["desc_in"])
@@ -659,6 +663,7 @@ for spare in range(r, first + FX_PAIR_ROWS):
 for pair_row in range(first + 1, first + 1 + FX_PAIR_ROWS):
     prm.write_formula(pair_row - 1, 5, f'=IF($C{pair_row}="","",ReportingCcy&"/"&$C{pair_row})', F["desc_c"], "")
 r = first + FX_PAIR_ROWS
+FX_ROWS = input_rules.Rows(first + 1, r)
 keys = f"C{first + 1}:C{r}"
 validate(prm, keys, "Currency", "Three-letter code, e.g. USD, listed once. Add currencies directly below the "
          "last row, with no blank rows.", {"validate": "custom", "value": f"=AND({ccy3(f'C{first + 1}')['value'][1:]},"
@@ -693,7 +698,7 @@ NS_COLS = [
     ("Risk weight override", 11, "in_pct", "rw_override"),
     ("Regime override (blank = Params)", 11, "in_ctr", "regime"),
 ]
-NS_ROWS = 200
+NS_ROWS = input_rules.NS_ROWS
 ns = SHEETS["NettingSets"]
 ns.set_tab_color(TAB_IN)
 banner(ns, "Netting sets", 2 + len(NS_COLS) - 1)
@@ -799,7 +804,7 @@ TX_COLS = [
     ("Currency", 9, "in_ctr", "ccy"),
     ("Comment", 44, "in_txt", "comment"),
 ]
-TX_ROWS = 5000
+TX_ROWS = input_rules.TX_ROWS
 tx = SHEETS["Transactions"]
 tx.set_tab_color(TAB_IN)
 banner(tx, "Transactions", 2 + len(TX_COLS) - 1)
@@ -874,6 +879,20 @@ validate(tx, rng(17), "Currency", "Three-letter code of the leg's currency. It m
 validate(tx, rng(18), "Comment", "Free text, not read by the engine.")
 tx.autofilter(HDR_TX, 2, last_tx, 2 + len(TX_COLS) - 1)
 tx.freeze_panes(HDR_TX + 1, max(4, FROZEN_COLS))
+
+# Shading of the inputs the engine rejects (#372): tools/input_rules.py states each rule, the
+# Checks message it matches, and the columns that need a validation; tools/check_input_rules.py
+# checks the template against it. A conditional format also sees a value that is pasted, which a
+# data validation does not.
+if [code for code, *_ in PARAMS] != list(input_rules.PARAMETERS):
+    raise ValueError("the parameters of Params must be those of tools/input_rules.py, in order")
+INPUT_GEOMETRY = input_rules.Geometry(
+    netting_sets=input_rules.Rows(HDR_NS + 2, last_ns + 1), transactions=input_rules.Rows(HDR_TX + 2, last_tx + 1),
+    haircuts=HC_ROWS, risk_weights=RW_ROWS, fx=FX_ROWS)
+SHADED_SHEETS = {"NettingSets": ns, "Transactions": tx, "Params": prm}
+for shading in input_rules.rules(INPUT_GEOMETRY):
+    SHADED_SHEETS[shading.sheet].conditional_format(
+        shading.cells, {"type": "formula", "criteria": "=" + shading.at(shading.rows.first), "format": F["cf_input"]})
 
 # ----------------------------------------------------------------------------
 # OUTPUT SHEETS

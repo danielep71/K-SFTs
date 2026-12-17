@@ -328,6 +328,69 @@ class EvaluateScenarioTests(unittest.TestCase):
         self.assertFalse(rs.evaluate_scenario(expect, rs.ScenarioRun("OK")).passed)
         self.assertTrue(rs.evaluate_scenario(scenario(), rs.ScenarioRun("OK")).passed)
 
+    def test_the_shading_must_match_the_errors_of_checks_both_ways(self) -> None:
+        side = {"Severity": "ERROR", "Sheet": "Transactions", "Row": 6.0,
+                "Message": "Side must be LENT or RECEIVED - transaction T1 rejected."}
+        shaded = run(checks=[side])
+        shaded.shaded = [("tx-side", 6)]
+        self.assertTrue(rs.evaluate_scenario(scenario(), shaded).passed)
+        unshaded = run(checks=[side])
+        self.assertIn("Transactions!I6 is not shaded by tx-side", rs.evaluate_scenario(scenario(), unshaded).failures[0])
+        extra = run()
+        extra.shaded = [("tx-side", 7)]
+        self.assertIn("Transactions!I7 is shaded by tx-side", rs.evaluate_scenario(scenario(), extra).failures[0])
+        stopped = run("STOPPED | x")  # the engine may not have read the legs: a shaded cell is not a failure
+        stopped.shaded = [("tx-side", 7)]
+        self.assertTrue(rs.evaluate_scenario(scenario(line="STOPPED"), stopped).passed)
+
+    def test_a_repeated_netting_set_is_shaded_on_rows_the_engine_does_not_report(self) -> None:
+        first = {"Severity": "ERROR", "Sheet": "NettingSets", "Row": 7,
+                 "Message": "Netting-set ID also entered on row 8 - exposure withheld."}
+        found = run(checks=[first])
+        found.shaded = [("ns-duplicate", 7), ("ns-duplicate", 8)]
+        self.assertTrue(rs.evaluate_scenario(scenario(), found).passed)
+
+    def test_an_exempt_cell_is_left_out_of_the_comparison_both_ways(self) -> None:
+        value = {"Severity": "ERROR", "Sheet": "Transactions", "Row": 5,
+                 "Message": "Market value must be a number above 0 - transaction T1 rejected."}
+        exempt = scenario(shading_exempt=[{"rule": "tx-market-value", "row": 5, "reason": "x"}])
+        self.assertTrue(rs.evaluate_scenario(exempt, run(checks=[value])).passed)
+        shaded = run(checks=[value])
+        shaded.shaded = [("tx-market-value", 5)]
+        self.assertTrue(rs.evaluate_scenario(exempt, shaded).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(), run(checks=[value])).passed)
+
+    def test_the_cells_a_case_lists_must_be_exactly_those_shaded(self) -> None:
+        found = run(checks=[{"Severity": "ERROR", "Sheet": "Transactions", "Row": 5, "Message": "Leg ID entered twice"}])
+        found.shaded = [("tx-duplicate", 5)]
+        self.assertTrue(rs.evaluate_scenario(scenario(shaded=[{"rule": "tx-duplicate", "row": 5}]), found).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(shaded=[]), found).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(shaded=[{"rule": "tx-duplicate", "row": 6}]), found).passed)
+
+    def test_an_unread_shading_fails_a_completed_run_only(self) -> None:
+        unread = run()
+        unread.shaded = None
+        self.assertIn("could not be evaluated", rs.evaluate_scenario(scenario(), unread).failures[0])
+        stopped = run("STOPPED | x")
+        stopped.shaded = None
+        self.assertTrue(rs.evaluate_scenario(scenario(line="STOPPED"), stopped).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(line="STOPPED", shaded=[]), stopped).passed)
+
+    def test_a_shaded_cell_must_name_a_rule_and_a_row(self) -> None:
+        folder = Path(tempfile.mkdtemp(prefix="scenarios-"))
+        try:
+            shutil.copytree(ROOT / "tests", folder / "tests")
+            path = folder / rs.WORKBOOK
+            data = json.loads(path.read_text(encoding="utf-8"))
+            data["scenarios"][0]["expect"]["shaded"] = [{"rule": "no-such-rule", "row": 5}, {"rule": "tx-side"}]
+            data["scenarios"][0]["expect"]["shading_exempt"] = [{"rule": "tx-side", "row": 5}]
+            path.write_text(json.dumps(data), encoding="utf-8")
+            problems = rs.load_scenarios(folder)[1]
+        finally:
+            shutil.rmtree(folder)
+        self.assertEqual(len([p for p in problems if "a shaded cell needs a rule" in p]), 2)
+        self.assertEqual(len([p for p in problems if "exempt from the shading check needs" in p]), 1)
+
     def test_the_fx_source_is_read_from_the_result_line(self) -> None:
         line = "OK | REGULATORY | errors 0 | warnings 0 | FX ECB reference rate of 2026-09-30 | CRR: E* 1"
         self.assertTrue(rs.evaluate_scenario(scenario(fx_source="ECB reference rate of 2026-09-30"),
@@ -688,6 +751,13 @@ class FakeEngine:
             runs[-1].results = {"STALE": {"Status": "VALID"}}  # a run that kept what an earlier one left
         return runs, {n: self.answer(phase.expect) for n, phase in enumerate(phases, 1) if phase.matches_fresh}
 
+    def run_template(self) -> rs.ScenarioRun:
+        run = rs.ScenarioRun("OK", [{"Severity": "ERROR", "Sheet": "Transactions", "Row": 48,
+                                     "Message": "Asset type 'BOND' is not CASH, DEBT, EQUITY, GOLD, FUND or OTHER"}],
+                             {}, [], [])
+        run.shaded = [("tx-asset", 48)]
+        return run
+
     def run_scenario(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
                      steps: Sequence[Mapping[str, Any]]) -> rs.ScenarioRun:
         if not self.queue:  # the reconciliation of each fixture: nothing written, nothing to disagree
@@ -725,6 +795,10 @@ class FakeEngine:
         run.bank = {key: FakeEngine.bank_rows(rows) for key, rows in expect.get("bank", {}).items()}
         if expect.get("dashboard"):
             run.dashboard = dashboard_shown(run, expect["dashboard"])
+        run.shaded = [(str(item["rule"]), int(item["row"])) for item in expect.get("shaded", [])]
+        if run.checks is not None:  # the ERROR the engine writes on the row of each shaded cell
+            run.checks += [{"Severity": "ERROR", "Sheet": rs.SHADING[rule].sheet, "Row": row,
+                            "Message": rs.SHADING[rule].message} for rule, row in run.shaded]
         if "print_header" in expect:  # the header the pattern describes, with a time stamp in its place
             run.print_header = re.sub(r"\\d\{4\}-\\d\{2\}-\\d\{2\} \\d\{2\}:\\d\{2\}:\\d\{2\}",
                                       "2026-12-17 10:30:00", expect["print_header"]).replace("\\|", "|")
