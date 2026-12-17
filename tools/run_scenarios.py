@@ -16,6 +16,11 @@ Two files and a third check, one headless LibreOffice, the harness of tools/lo_r
   another, whatever the expected values say (Positions with Results, E* and the own funds
   chain, the totals, and a netting set that is not VALID showing no figure at all, never 0).
 
+After each of them, the shading rules of the input sheets (tools/input_rules.py, #372) are
+evaluated on the rows in use and compared with Checks both ways: an ERROR a rule cites has its
+cell shaded and, after a run that ended OK, a shaded cell has that ERROR. The template as built
+is run once with its demo portfolio, which must end OK and shade only the leg it rejects.
+
 A function case passes when the outcome and, for a number, the value within
 max(1e-9, 1e-9 x |expected|) are those expected. Every expected value is derived by hand
 from the documented formula, never from the engine. The report (default
@@ -43,6 +48,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 import fixture_keys
+import input_rules
 import run_fixtures
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,6 +75,11 @@ SEVERITIES = {"ERROR", "WARNING", "INFO"}
 CASE_ID = re.compile(r"^[A-Z]{2}-\d{2}$")
 SCENARIO_ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 FORBIDDEN_CALL = re.compile(r"[;\n\r:']")
+# The shading rules of the input sheets (#372) by id: their sheet, column, message and kind do not depend on
+# where the tables are
+SHADING = {rule.id: rule for rule in input_rules.rules(input_rules.Geometry(*[input_rules.Rows(1, 1)] * 5))}
+SCRATCH_COLUMN = 300  # the first column where a shading rule is evaluated, far right of every input table
+TABLES = Path("tests/derivations/prototype/regulatory-tables.json")
 NOTE = ("LibreOffice in VBA compatibility mode is not Excel evidence, and no rule is validated "
         "by these cases (docs/methodology/TEST_CASES.md, Reference classes).")
 
@@ -126,6 +137,8 @@ class ScenarioRun:
     bank: dict[str, list[dict[str, Any]] | None] = field(default_factory=dict)  # the bank tables after the run
     fx: list[dict[str, Any]] | None = None  # the FX table of Params after the run
     print_header: str | None = None  # the header of a printed page after the run (#402); None when unread
+    # (rule, sheet row) of each input cell shaded (#372); None when the shading could not be evaluated
+    shaded: list[tuple[str, int]] | None = field(default_factory=list)
 
 
 @dataclass
@@ -152,6 +165,8 @@ class Engine(Protocol):
 
     def run_lifecycle(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
                       phases: Sequence[Phase]) -> tuple[list[ScenarioRun], dict[int, ScenarioRun]]: ...
+
+    def run_template(self) -> ScenarioRun: ...
 
     def close(self) -> None: ...
 
@@ -243,6 +258,9 @@ def load_scenarios(root: Path) -> tuple[list[Scenario], list[str]]:
         for item in list(expect.get("checks", [])) + list(expect.get("checks_absent", [])):
             if item.get("severity") not in SEVERITIES or not item.get("contains"):
                 problems.append(f"{sid}: a check needs a severity and a text")
+        for item in expect.get("shaded", []):
+            if not isinstance(item, dict) or item.get("rule") not in SHADING or not isinstance(item.get("row"), int):
+                problems.append(f"{sid}: a shaded cell needs a rule of tools/input_rules.py and a sheet row")
         if "print_header" in expect:
             try:
                 re.compile(str(expect["print_header"]))
@@ -543,13 +561,45 @@ def header_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
     return []
 
 
+def shading_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
+    """The shading of the input sheets (#372) against Checks, and against the case's list when it gives one.
+
+    Every ERROR whose message is the one a shading rule cites must have its cell shaded. After a
+    completed run (OK), which read every input, every shaded cell must also have that ERROR on its
+    row, or for a repeated ID anywhere on its sheet: the shading marks no value the engine accepts.
+    """
+    if run.shaded is None:
+        complete = first_word(run.line) == "OK" and run.checks is not None
+        return ["the shading of the input sheets could not be evaluated"] if complete or "shaded" in expect else []
+    found: list[str] = []
+    shaded = set(run.shaded)
+    errors = [(str(row.get("Sheet")), num(row.get("Row")), str(row.get("Message", "")))
+              for row in run.checks or [] if row.get("Severity") == "ERROR"]
+    for sheet, row, message in errors:
+        for rule in SHADING.values():
+            if rule.sheet == sheet and rule.message in message and row is not None and (rule.id, int(row)) not in shaded:
+                found.append(f"{sheet}!{rule.column}{int(row)} is not shaded by {rule.id}, but Checks says {message!r}")
+    if first_word(run.line) == "OK" and run.checks is not None:
+        for rule_id, row in sorted(shaded):
+            rule = SHADING[rule_id]
+            if not any(sheet == rule.sheet and rule.message in message and (rule.duplicate or found_row == row)
+                       for sheet, found_row, message in errors):
+                found.append(f"{rule.sheet}!{rule.column}{row} is shaded by {rule_id}, but Checks has no ERROR "
+                             f"{rule.message!r} there")
+    if "shaded" in expect:
+        wanted = {(str(item["rule"]), int(item["row"])) for item in expect["shaded"]}
+        if shaded != wanted:
+            found.append(f"shaded {sorted(shaded)}, expected {sorted(wanted)}")
+    return found
+
+
 def evaluate_scenario(scenario: Scenario, run: ScenarioRun) -> Outcome:
     outcome = Outcome(scenario.id, "scenario", detail=scenario.description)
     expect = scenario.expect
     if first_word(run.line) != expect["line"]:
         outcome.failures.append(f"the run ended {first_word(run.line)!r}, expected {expect['line']!r}")
     for part in (results_failures, checks_failures, positions_failures, recon_row_failures,
-                 summary_failures, load_failures, bank_failures, header_failures):
+                 summary_failures, load_failures, bank_failures, header_failures, shading_failures):
         outcome.failures += part(expect, run)
     if expect.get("dashboard"):
         outcome.failures += dashboard_findings(run)
@@ -888,8 +938,30 @@ def run_all(root: Path, engine: Engine, mapping: fixture_keys.KeyTables, cases: 
         outcomes.append(run_item(root, engine, mapping, path.stem, (),
                                  Outcome(path.stem, "reconciliation",
                                          detail="the outputs of the engine agree with one another"),
-                                 lambda run: reconcile(run, ratio) + dashboard_findings(run)))
+                                 lambda run: reconcile(run, ratio) + dashboard_findings(run)
+                                 + shading_failures({}, run)))
+    outcomes.append(template_outcome(engine))
     return outcomes
+
+
+# The one input cell of the demo portfolio that is shaded: the asset type BOND of leg RJ2-L2 (netting set
+# DEMO-REJECTED), a code the engine rejects on purpose, to show a rejected transaction
+TEMPLATE_SHADED = [{"rule": "tx-asset", "row": 48}]
+
+
+def template_outcome(engine: Engine) -> Outcome:
+    """The template as built, with the demo portfolio: the run is OK and the only input cell shaded is the
+    one the demo rejects on purpose (#372)."""
+    outcome = Outcome("template-demo", "reconciliation",
+                      detail="the demo portfolio of the template runs OK and shades only the leg it rejects")
+    try:
+        run = engine.run_template()
+        if first_word(run.line) != "OK":
+            outcome.failures.append(f"the run ended {first_word(run.line)!r}, expected 'OK'")
+        outcome.failures += shading_failures({"shaded": TEMPLATE_SHADED}, run)
+    except Exception as error:  # the item fails; it must not stop the report
+        outcome.failures.append(f"{type(error).__name__}: {error}")
+    return outcome
 
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -1006,7 +1078,82 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
             run.print_header = self.invoke(doc, "M_Main", "PrintHeaderText")
         except Exception:  # a missing function leaves the header unread, which header_failures reports
             run.print_header = None
+        run.shaded = self.read_shading(doc)
         return run
+
+    def run_template(self) -> ScenarioRun:
+        """Run the template as built, its demo portfolio unchanged."""
+        doc = self._lo.open_engine_document(self._desktop, self._root)
+        try:
+            return self.run_and_read(doc)
+        finally:
+            doc.close(True)
+
+    def input_geometry(self, doc: Any) -> input_rules.Geometry:
+        """Where the input tables of the document are: below the names of their headers."""
+        tables = json.loads((self._root / TABLES).read_text(encoding="utf-8"))
+
+        def below(name: str, size: int) -> input_rules.Rows:
+            header = self.origin(doc, name)[2] + 1  # the sheet row of the header
+            return input_rules.Rows(header + 1, header + size)
+
+        return input_rules.Geometry(
+            netting_sets=below("NettingSets_Header", input_rules.NS_ROWS),
+            transactions=below("Transactions_Header", input_rules.TX_ROWS),
+            haircuts=below("HC_Table", len(tables["haircuts"])), risk_weights=below("RW_Table", len(tables["risk_weights"])),
+            fx=below("FX_Table", input_rules.FX_ROWS))
+
+    def formula_parser(self, doc: Any) -> Any:
+        """A parser of formulas as Excel writes them (OOXML names, A1 references with sheet!)."""
+        uno = self._lo.uno
+        parser = doc.createInstance("com.sun.star.sheet.FormulaParser")
+        mapper = doc.createInstance("com.sun.star.sheet.FormulaOpCodeMapper")
+        names = mapper.getAvailableMappings(uno.getConstantByName("com.sun.star.sheet.FormulaLanguage.OOXML"),
+                                            uno.getConstantByName("com.sun.star.sheet.FormulaMapGroup.ALL_EXCEPT_SPECIAL"))
+        uno.invoke(parser, "setPropertyValue",
+                   ("OpCodeMap", uno.Any("[]com.sun.star.sheet.FormulaOpCodeMapEntry", names)))
+        parser.setPropertyValue("FormulaConvention",
+                                uno.getConstantByName("com.sun.star.sheet.AddressConvention.XL_OOX"))
+        return parser
+
+    @staticmethod
+    def last_used_row(sheet: Any, rows: input_rules.Rows, first_column: str, last_column: str) -> int:
+        """The last sheet row of rows with a value in the columns, or the row above them."""
+        block = sheet.getCellRangeByPosition(fixture_keys.column_index(first_column), rows.first - 1,
+                                             fixture_keys.column_index(last_column), rows.last - 1).getDataArray()
+        used = [offset for offset, values in enumerate(block) if any(value not in ("", None) for value in values)]
+        return rows.first + used[-1] if used else rows.first - 1
+
+    def read_shading(self, doc: Any) -> list[tuple[str, int]] | None:
+        """Each (rule, sheet row) of tools/input_rules.py that would shade its cell (#372), evaluated in spare
+        columns of the input sheets on the rows in use and the row below them; None when it cannot be done."""
+        try:
+            geometry = self.input_geometry(doc)
+            parser = self.formula_parser(doc)
+            uno = self._lo.uno
+            spans = {"NettingSets": ("C", "P"), "Transactions": ("C", "S")}
+            placed: list[tuple[input_rules.Rule, Any, int, range]] = []
+            for index, rule in enumerate(input_rules.rules(geometry)):
+                sheet = self.unlocked(doc.Sheets.getByName(rule.sheet))
+                last = rule.rows.last
+                if rule.sheet in spans:
+                    last = min(last, self.last_used_row(sheet, rule.rows, *spans[rule.sheet]) + 1)
+                rows = range(rule.rows.first, last + 1)
+                column = SCRATCH_COLUMN + index
+                for row in rows:
+                    address = uno.createUnoStruct("com.sun.star.table.CellAddress", sheet.RangeAddress.Sheet,
+                                                  column, row - 1)
+                    sheet.getCellByPosition(column, row - 1).setTokens(parser.parseFormula(rule.at(row), address))
+                placed.append((rule, sheet, column, rows))
+            doc.calculateAll()
+            shaded: list[tuple[str, int]] = []
+            for rule, sheet, column, rows in placed:
+                area = sheet.getCellRangeByPosition(column, rows.start - 1, column, rows.stop - 2)
+                shaded += [(rule.id, row) for row, (value,) in zip(rows, area.getDataArray()) if value == 1]
+                area.clearContents(run_fixtures.CLEAR_FLAGS)
+            return shaded
+        except Exception:  # a sheet or a name a step removed: the shading is unread, which the case shows
+            return None
 
     def read_rate_formulas(self, doc: Any, fx: list[dict[str, Any]] | None) -> None:
         """Each rate of the FX table as entered (a formula, or the number as text), under FX_RATE_FORMULA;

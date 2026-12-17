@@ -50,6 +50,7 @@ versions; each gate also writes `<gate>.log`.
 | `vba-conditionals` | Every `#If` block evaluates in each modeled host; a project `#Const`, an unknown symbol or an unbalanced block fails; a `Declare` reachable under VBA7 is `PtrSafe` (`check_vba_conditionals.py`). |
 | `vba-jumps` | Every `GoTo`, `GoSub` and `Resume` target is a label of the same procedure, labels are unique per procedure and every procedure is closed, in each modeled host (`check_vba_jumps.py`). |
 | `vba-manifest` | `tools/vba-projects.json` lists every tracked component of each workbook, once and in sorted order: the document modules of `src/workbook/`, the other `src/` components for production, and those plus `tests/modules/` for development; examples never (`check_vba_manifest.py`). |
+| `input-rules` | The input sheets of the template hold the shading rules of `tools/input_rules.py` and no other conditional format, each citing a message the engine writes; every input column the engine reads, and every parameter, has a validation with an input message, and one with a closed list or a domain an error message; no formula is longer than 255 characters (`check_input_rules.py`, #372). |
 | `sheet-layout` | Every sheet of the template follows the layout standard of [docs/LAYOUT.md](../docs/LAYOUT.md) and `tools/sheet-layout.json`: order, tab colour, columns A and B, frozen panes, zoom, gridlines, font, header rows, printing, protection and validation messages (`check_sheet_layout.py`). |
 | `vba-public-api` | Every procedure, and every module-level declaration that VBA would otherwise make public (`Enum`, `Type`, `Event`, `Declare`), states its visibility; the public declarations of `src/modules/` and [docs/PUBLIC_API.txt](../docs/PUBLIC_API.txt) match one to one with their signatures; no public name collides (`check_vba_public_api.py`). |
 | `ruff` | Lint of `tools/` with the rules in `pyproject.toml`. |
@@ -75,6 +76,8 @@ Not gates of `tools/check.py`:
 | `build_template.py` | Writes `src/workbook/SFT_Template.xlsx` from `tests/derivations/prototype/`; needs `xlsxwriter` |
 | `navigation_bar.py` | Draws the sheet navigation bar (column A) and its hide/show triangle into the template, which `build_template.py` calls; run alone, it checks that every sheet of the committed template holds both blocks and both triangles and that `M_Main` names them as drawn. Checked by `test_navigation_bar.py`, a gate of `tool-tests` |
 | `ribbon_icons.py` | Draws the PNG icons of the K-SFTs Ribbon tab into `src/workbook/ribbon-icons` (`--write`, needs Pillow), or checks that every icon `customUI14.xml` names exists and none is left over |
+| `input_rules.py` | The shading rules of the input sheets (a formula per column, the Checks message it matches) and the input columns that need a validation (#372); `build_template.py` writes them, `check_input_rules.py` and `run_scenarios.py` read them |
+| `check_input_rules.py` | Checks the template against `input_rules.py`: the shading rules and their format, the messages they cite, the validations of every input column and parameter, the length of the formulas. Gate `input-rules`; tested by `test_check_input_rules.py` |
 | `check_sheet_layout.py` | Checks the template against the layout standard of [docs/LAYOUT.md](../docs/LAYOUT.md), whose measurable part is `sheet-layout.json`: sheet order, tab colours, columns A and B, frozen panes, zoom, gridlines, font, header rows, printing, protection and validation messages. Gate `sheet-layout`; tested by `test_check_sheet_layout.py` |
 | `ribbon_template.py` | Embeds the Ribbon source and its icons in the template as the `customUI` part, which `build_template.py` calls; run alone, it checks that the committed template holds exactly them. Checked, with the contract of [docs/RIBBON.md](../docs/RIBBON.md), by `test_ribbon_template.py` and `test_ribbon_contract.py`, gates of `tool-tests` |
 | `lo_regression.py` | Runs the exported VBA headless in LibreOffice (VBA compatibility mode), compares Results with the derivation and runs the `SFT_*` unit tests. Not Excel evidence; its harness-only shims are listed in its docstring |
@@ -209,8 +212,20 @@ rates the FX table must hold after the run, to a relative 1e-9;
 `print_header` is a regular expression the header of a printed page must
 match whole after the run (`M_Main.PrintHeaderText`, #402), for example
 `Reporting date 2026-09-30 \| REGULATORY \| Run \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}`.
+`shaded` lists the input cells that must be shaded after the run, as
+`{"rule": "tx-side", "row": 6}` (a rule of `tools/input_rules.py` and a sheet
+row), and no other (#372).
 A file that is malformed, a repeated id, an unknown step or a base fixture
 that does not exist fails the run before any case runs.
+
+After every scenario, lifecycle phase and fixture, the shading rules of the
+input sheets are evaluated in LibreOffice on the rows in use (in spare columns,
+then cleared) and compared with Checks: every ERROR whose message a rule cites
+must have its cell shaded, and after a run that ended OK every shaded cell
+must have that ERROR on its row (for a repeated netting-set ID, on its sheet).
+The template as built is also run with its demo portfolio: it must end OK and
+shade only the asset type BOND of the leg it rejects on purpose
+(`template-demo`).
 
 `tests/scenarios/lifecycle.json` lists lifecycles: one document is run several
 times with the inputs changed between the runs (a `set`, `set_name`, `clear`,
