@@ -414,7 +414,7 @@
    "CQS1",
    0.2,
    "BOTH",
-   "CRE20.18 / CRR Art. 120(1) (not registered)"
+   "CRE20.18 (not registered) / CRR Art. 120(1), Table 1"
   ],
   [
    "INST_CQS2",
@@ -422,7 +422,7 @@
    "CQS2",
    0.3,
    "BOTH",
-   "CRE20.18 / CRR Art. 120(1) (not registered)"
+   "CRE20.18 (not registered) / CRR Art. 120(1), Table 1"
   ],
   [
    "INST_CQS3",
@@ -430,7 +430,7 @@
    "CQS3",
    0.5,
    "BOTH",
-   "CRE20.18 / CRR Art. 120(1) (not registered)"
+   "CRE20.18 (not registered) / CRR Art. 120(1), Table 1"
   ],
   [
    "INST_CQS4",
@@ -438,7 +438,7 @@
    "CQS4",
    1,
    "BOTH",
-   "CRE20.18 / CRR Art. 120(1) (not registered)"
+   "CRE20.18 (not registered) / CRR Art. 120(1), Table 1"
   ],
   [
    "INST_CQS5",
@@ -446,7 +446,7 @@
    "CQS5",
    1,
    "BOTH",
-   "CRE20.18 / CRR Art. 120(1) (not registered)"
+   "CRE20.18 (not registered) / CRR Art. 120(1), Table 1"
   ],
   [
    "INST_CQS6",
@@ -454,7 +454,7 @@
    "CQS6",
    1.5,
    "BOTH",
-   "CRE20.18 / CRR Art. 120(1) (not registered)"
+   "CRE20.18 (not registered) / CRR Art. 120(1), Table 1"
   ],
   [
    "INST_ST_CQS1",
@@ -462,7 +462,7 @@
    "ST_CQS1",
    0.2,
    "BOTH",
-   "CRE20.18-20.19 / CRR Art. 120(2) (not registered)"
+   "CRE20.18-20.19 (not registered) / CRR Art. 120(2), Table 2"
   ],
   [
    "INST_ST_CQS2",
@@ -470,7 +470,7 @@
    "ST_CQS2",
    0.2,
    "BOTH",
-   "CRE20.18-20.19 / CRR Art. 120(2) (not registered)"
+   "CRE20.18-20.19 (not registered) / CRR Art. 120(2), Table 2"
   ],
   [
    "INST_ST_CQS3",
@@ -478,7 +478,7 @@
    "ST_CQS3",
    0.2,
    "BOTH",
-   "CRE20.18-20.19 / CRR Art. 120(2) (not registered)"
+   "CRE20.18-20.19 (not registered) / CRR Art. 120(2), Table 2"
   ],
   [
    "INST_ST_CQS4",
@@ -486,7 +486,7 @@
    "ST_CQS4",
    0.5,
    "BOTH",
-   "CRE20.18-20.19 / CRR Art. 120(2) (not registered)"
+   "CRE20.18-20.19 (not registered) / CRR Art. 120(2), Table 2"
   ],
   [
    "INST_ST_CQS5",
@@ -494,7 +494,7 @@
    "ST_CQS5",
    0.5,
    "BOTH",
-   "CRE20.18-20.19 / CRR Art. 120(2) (not registered)"
+   "CRE20.18-20.19 (not registered) / CRR Art. 120(2), Table 2"
   ],
   [
    "INST_ST_CQS6",
@@ -502,7 +502,7 @@
    "ST_CQS6",
    1.5,
    "BOTH",
-   "CRE20.18-20.19 / CRR Art. 120(2) (not registered)"
+   "CRE20.18-20.19 (not registered) / CRR Art. 120(2), Table 2"
   ],
   [
    "INST_SCRA_A",

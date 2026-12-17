@@ -1828,8 +1828,8 @@ Private Function LoadRiskWeightTable() As Boolean
 '   None
 '
 ' REFERENCE
-'   CRE20.7, 20.18-20.21; CRR Art. 114, 120-122; not registered, illustrative
-'   (D7). The QCCP class is refused.
+'   CRE20.7, 20.18-20.21; CRR Art. 114, 120-122; only Art. 120 registered;
+'   illustrative (D7). The QCCP class is refused.
 '
 ' UPDATED
 '   2026-10-30
@@ -3988,8 +3988,8 @@ Private Sub FindRiskWeight( _
 '   The key of an overridden netting set is marked "(override)".
 '
 ' REFERENCE
-'   CRE20.7, 20.18-20.21; CRR Art. 114, 120-122; not registered, illustrative
-'   (D7). The QCCP class is refused.
+'   CRE20.7, 20.18-20.21; CRR Art. 114, 120-122; only Art. 120 registered;
+'   illustrative (D7). The QCCP class is refused.
 '
 ' UPDATED
 '   2026-10-30

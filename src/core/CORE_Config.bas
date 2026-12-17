@@ -237,9 +237,9 @@ Option Private Module
     Public Const EL_LISTED          As String = "LISTED"    'Listed on a recognised exchange
     Public Const EL_OTHER           As String = "OTHER"     'Neither: not eligible
 
-    'Months within which a transaction is short-term for the institution
-    'risk weights [CRE20.19, CRE20.21; CRR Art. 120(2), 121(3)(a); not
-    'registered, illustrative (D7)]
+    'Months of original maturity within which a transaction is short-term
+    'for the institution risk weights [CRE20.19, CRE20.21, not registered;
+    'CRR Art. 120(2); Art. 121(3)(a), not registered; illustrative (D7)]
     Public Const SHORT_TERM_MONTHS  As Long = 3     'Short-term limit, months
 
 '------------------------------------------------------------------------------

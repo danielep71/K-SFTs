@@ -119,7 +119,7 @@ Taken by me on 2026-10-30 in #172.
 | Intermediate amounts: positions, scaled haircuts, holding period, ΣE, ΣC, net, gross, N, FX term | Supported | On Results and Positions | Same | D7: exposure with its intermediate amounts for audit |
 | Status `VALID`, `INVALID`, `INCOMPLETE`, `NO TRANSACTIONS`; the Checks log | Supported | As PROTOTYPE.md specifies | Same | Run integrity |
 | Run class `REGULATORY` / `WHAT-IF` | Supported | WHAT-IF when a parameter or table differs from the reference set | Same | Traceability of the parameter set |
-| Risk weight, RWA, own funds requirement | Illustrative | Shown, labelled illustrative | Shown alike with E\* | D7; CRE20 and CRR Articles 92 and 114 to 122 are not registered, and the risk-weight table is not checked |
+| Risk weight, RWA, own funds requirement | Illustrative | Shown, labelled illustrative | Shown alike with E\* | D7; CRE20 and CRR Articles 92, 114, 121 and 122 are not registered; of the risk-weight table, only the weights of rated institutions are checked, against Art. 120 ([PARAMETER_CHECK.md](PARAMETER_CHECK.md#risk-weight-table)) |
 | Risk-weight override | Illustrative | Replaces the table value and makes the run WHAT-IF | Same | Follows the risk weight |
 | Home and Dashboard | Supported | Formulas over Results, Checks and the reconciliation: the state of the last run, netting sets by status, E\* of the VALID netting sets with the withheld ones counted beside it, by regime, by counterparty class and the ten largest; nothing after a run that did not complete | None | #367 |
 | Reconciliation with a bank's figures | Supported | Per netting set and per transaction, with an amount scale, an absolute and a relative tolerance, a result class for every row and a summary ([RECONCILIATION.md](RECONCILIATION.md)). A reference, not a validation: it promotes no rule | None | #365 |
@@ -187,6 +187,7 @@ None of these is planned; each needs its own issue and my decision:
   Financial Collateral Simple Method (Art. 222), CCP-cleared SFTs (CRE54), the
   CRE56 haircut floors;
 - a supported risk weight, RWA or own funds requirement, which needs CRE20
-  and CRR Articles 114 to 122 registered and checked;
+  and CRR Articles 114, 121 and 122 registered and checked (Article 120 is,
+  since #371);
 - comparison with an external implementation (an `IMPL-` reference,
   [TEST_CASES.md](TEST_CASES.md#reference-classes)).

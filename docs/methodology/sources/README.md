@@ -28,6 +28,7 @@ and shows each formula in place. They are in the Git history.
 | --- | --- | --- | --- | --- | --- | --- |
 | `CRR_575-2013_consolidated_2026-06-26_extract.pdf` | `CRR` | Regulation (EU) No 575/2013, consolidated text: page 1 and pages 281 to 323 (Part Three, Title II, Chapter 4: Articles 192 to 227 and the start of Article 228), 44 pages | 26.06.2026, version 021.001 | <https://publications.europa.eu/resource/celex/02013R0575-20260626> (PDF/A-2a) | 2026-10-24 | `8f740a0f717c32c5874f5ce40b8f9cf722265cd1fec94f9bdb8a410c03863e05` |
 | `CRR_575-2013_consolidated_2026-06-26_extract_Art285.pdf` | `CRR` | Regulation (EU) No 575/2013, consolidated text: page 1 and pages 421 to 423 (Article 285 in full and the start of Article 286), 4 pages | 26.06.2026, version 021.001 | <https://publications.europa.eu/resource/celex/02013R0575-20260626> (PDF/A-2a) | 2026-12-01 | `becda60d8f12bd67f8cf36800b73a98c81c643b48c1fd7e42d209e7bb9d82d12` |
+| `CRR_575-2013_consolidated_2026-06-26_extract_Art120.pdf` | `CRR` | Regulation (EU) No 575/2013, consolidated text: page 1 and pages 173 to 174 (Article 120 in full, with the end of Article 119 and the start of Article 121), 3 pages | 26.06.2026, version 021.001 | <https://publications.europa.eu/resource/celex/02013R0575-20260626> (PDF/A-2a) | 2026-12-17 | `e3d27a86fd8118066f554c3ec563913c917648f66e781d736e1a4e55e44bc453` |
 | `BCBS_CRE22_effective_2023-01-01.pdf` | `CRE22` | Basel Framework, CRE22 *Standardised approach: credit risk mitigation*, with FAQs, 26 pages | Effective 1 January 2023 (last updated 26 November 2020) | <https://www.bis.org/committees/bcbs/basel-framework/81416/chapter.pdf?version=2023-01-01> | 2026-10-24 | `c1a8c52455e2a1613162632cd007109227d0d1bac71dc1ac9f210cb7728f4b25` |
 | `BCBS_CRE32_effective_2023-01-01.pdf` | `CRE32` | Basel Framework, CRE32 *IRB approach: risk components*, with FAQs, 17 pages | Effective 1 January 2023 (last updated 27 March 2020) | <https://www.bis.org/committees/bcbs/basel-framework/81396/chapter.pdf?version=2023-01-01> | 2026-10-24 | `6e5353f08495b3ec0a5d7d37f50fd4afa16a3f9d5fe3bdd3c64d2c48cdd061f3` |
 | `BCBS_CRE50_effective_2019-12-15.pdf` | `CRE50` | Basel Framework, CRE50 *Counterparty credit risk definitions and terminology*, with FAQs, 8 pages | Effective 15 December 2019, updated for the FAQ published 5 July 2024 | <https://www.bis.org/committees/bcbs/basel-framework/81426/chapter.pdf?version=2019-12-15> | 2026-10-24 | `e20096953ca024c8029543c275e4100eda619ed34db6ae0bc598f749b016a87d` |
@@ -42,8 +43,8 @@ and shows each formula in place. They are in the Git history.
 
 Page numbers cited for the CRR are those printed on its pages (for example
 *02013R0575 — EN — 26.06.2026 — 021.001 — 309*), not the position in an
-extract. The two CRR extracts are cut from the same file, so a printed page
-number names one page of one of them.
+extract. The three CRR extracts are cut from the same file, so a printed
+page number names one page of one of them.
 
 ## ✂️ How the copies were made
 
@@ -68,6 +69,17 @@ number names one page of one of them.
   identical to the file the first extract was cut from. Page 1 and pages
   421 to 423 were copied from it with pypdf 6.17.0, without changing their
   content. Checked: the text of each of the 4 pages (`pdftotext -layout`)
+  equals the same page of the full file.
+- **CRR extract of Article 120.** The risk weights of exposures to rated
+  institutions and the short-term limit of the illustrative capital
+  ([#371](https://github.com/danielep71/K-SFTs/issues/371)) cite Article
+  120, which neither extract holds. On 2026-12-17 the full consolidated
+  text was retrieved again from the same address, in the same way:
+  895 pages, SHA-256
+  `6796302ed4213bcba4d4b9b17dc48aefcaf7ef586b875c30c8c71a7689288ecf`,
+  identical to the file the other extracts were cut from. Page 1 and pages
+  173 to 174 were copied from it with pypdf 6.17.0, without changing their
+  content. Checked: the text of each of the 3 pages (`pdftotext -layout`)
   equals the same page of the full file.
 - **Basel chapters (CRE22, CRE32, CRE50, CRE51, CRE53, CRE54, CRE56).** Each
   chapter PDF as served, unchanged. bis.org does not serve one version
@@ -106,14 +118,16 @@ under its publisher's terms.
 | European Banking Authority | <https://www.eba.europa.eu/legal-notice>: reproduction of EBA material is authorised, provided the source is acknowledged, save where otherwise stated | Read 2026-10-24; re-read 2026-10-25 |
 | European Union (EUR-Lex) | <https://eur-lex.europa.eu/content/legal-notice/legal-notice.html>, *Copyright notice*: under Commission Decision 2011/833/EU the legal documents published in EUR-Lex may be re-used for commercial or non-commercial purposes, unless otherwise specified; the consolidated texts are licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0), which requires the source to be acknowledged and any changes to be indicated | Read 2026-10-25 by me; I supplied the notice's text; this environment cannot retrieve the page |
 
-**CRR extracts, CC BY 4.0 attribution.** `CRR_575-2013_consolidated_2026-06-26_extract.pdf`
-and `CRR_575-2013_consolidated_2026-06-26_extract_Art285.pdf`: © European
+**CRR extracts, CC BY 4.0 attribution.** `CRR_575-2013_consolidated_2026-06-26_extract.pdf`,
+`CRR_575-2013_consolidated_2026-06-26_extract_Art285.pdf` and
+`CRR_575-2013_consolidated_2026-06-26_extract_Art120.pdf`: © European
 Union, <https://eur-lex.europa.eu>, 1998-2026; Regulation (EU) No 575/2013,
 consolidated text of 26.06.2026, licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: only page 1
 and pages 281 to 323 of the 895-page consolidated PDF are kept in the first
-file, and only page 1 and pages 421 to 423 in the second, copied without
-change to their content (see *CRR extract* and *CRR extract of Article 285*
+file, only page 1 and pages 421 to 423 in the second, and only page 1 and
+pages 173 to 174 in the third, copied without change to their content (see
+*CRR extract*, *CRR extract of Article 285* and *CRR extract of Article 120*
 above).
 
 The repository is public since 2026-10-25 and non-commercial

@@ -2,7 +2,7 @@
 
 This document compares **every parameter the template defines** with the
 registered copy of the controlling text, the CRR consolidated text of
-26.06.2026 in its two extracts ([sources/](sources/README.md)), for #173. The rules these
+26.06.2026 in its three extracts ([sources/](sources/README.md)), for #173. The rules these
 parameters feed are transcribed in [RULES.md](RULES.md); the differences
 found are listed there under [Differences found](RULES.md#differences-found).
 Nothing in the code, the template or its data was changed.
@@ -16,7 +16,10 @@ Nothing in the code, the template or its data was changed.
 > `src/modules/SFT_Formulas.bas`. The template, its data and the `REF_*`
 > constants hold the same values. The rows that rest on Article 285 (P08,
 > K01, I04, I05) were checked again the same day, once its extract was
-> registered.
+> registered. The rows that rest on Article 120 (K14, W08 to W19) were
+> checked on 2026-12-17, once its extract was registered (#371); the
+> `INST_*` weights of `CORE_Config.REF_RISKWEIGHTS` and of the template are
+> the same.
 
 ## Contents
 
@@ -39,12 +42,12 @@ Nothing in the code, the template or its data was changed.
 | --- | ---: | ---: | ---: | ---: | ---: |
 | [Params](#params) | 14 | 8 | 1 | 2 | 3 |
 | [Haircut table](#haircut-table) | 35 | 35 | 0 | 0 | 0 |
-| [Constants in the code](#constants-in-the-code) | 14 | 7 | 3 | 3 | 1 |
+| [Constants in the code](#constants-in-the-code) | 14 | 8 | 3 | 2 | 1 |
 | [Inputs per netting set and leg](#inputs) | 16 | 0 | 0 | 0 | 16 |
 | [Regimes column](#regimes-column) | 1 | 0 | 0 | 1 | 0 |
-| [Risk-weight table](#risk-weight-table) | 34 | 0 | 0 | 34 | 0 |
+| [Risk-weight table](#risk-weight-table) | 34 | 12 | 0 | 22 | 0 |
 | [FX rates](#fx-rates) | 30 | 0 | 0 | 0 | 30 |
-| **Total** | **144** | **50** | **4** | **40** | **50** |
+| **Total** | **144** | **63** | **4** | **27** | **50** |
 
 The 36 rows of Tables 1, 3 and 4 that the code scales also have a 5-day and
 a 20-day value in the CRR: the 72 values derived by the code differ from the
@@ -60,8 +63,8 @@ points ([derived columns](#derived-columns); [DIFF-03](RULES.md#diff-03)).
 - **CRR value** as printed: percentages with the CRR's decimal comma.
 - **Locator**: the page printed on the consolidated text, then the page of
   the registered extract (*p. 319 (PDF page 40)*; for Article 285, *p. 421
-  (Art. 285 extract, PDF page 2)*), and the table, row and column or the
-  paragraph.
+  (Art. 285 extract, PDF page 2)*; for Article 120, *p. 173 (Art. 120
+  extract, PDF page 2)*), and the table, row and column or the paragraph.
 - **Result**: *match* (equal to the registered CRR text); *differs* (the
   value or its rule is not the CRR's; the difference is in
   [RULES.md](RULES.md#differences-found), and each one here is kept as an
@@ -218,7 +221,7 @@ Values fixed in the code rather than on Params.
 | K11 0% adjustment: currency (`CORE_Engine.CheckZeroHaircut`) | One currency over the netting set | The same currency for the exposure and the collateral of the transaction | p. 322 (PDF page 43), Art. 227(2)(b) | differs ([DIFF-04](RULES.md#diff-04), [assumption 6 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) |
 | K12 Non-eligible haircut scope (`CORE_Engine.FindHaircut`) | Any non-eligible leg lent, `MARGINLEND` included | Securities lent or sold under repurchase transactions or securities lending or borrowing | p. 321 (PDF page 42), Art. 224(4) | differs ([DIFF-05](RULES.md#diff-05), [assumption 7 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)) |
 | K13 Earliest reporting date (`CORE_Config.FIRST_ASOF`) | 2025-01-01 | Not in the extract: the date of application of Regulation (EU) 2024/1623 (`CRR3`, its Article 2) | [Version applicability](README.md#version-applicability) | not in registered source (equal to the version applicability) |
-| K14 Short-term limit of the risk weight (`CORE_Config.SHORT_TERM_MONTHS`) | 3 months | Not in the extract (Art. 120, 121) | — | not in registered source (illustrative, D7) |
+| K14 Short-term limit of the risk weight (`CORE_Config.SHORT_TERM_MONTHS`) | 3 months of original maturity, from the start date to the maturity date of each transaction; an open transaction is not short-term; the short-term weight only when every transaction of the netting set is short-term | Table 2 for *"exposures to institutions with an original maturity of three months or less"* that are rated; paragraph 3 for the interaction with a short-term credit assessment | p. 173 (Art. 120 extract, PDF page 2), Art. 120(2); p. 173 to p. 174 (PDF pages 2 and 3), Art. 120(3) | match for Art. 120(2) (illustrative, D7); limits in [the short-term condition](#short-term-condition); its use for unrated institutions, Art. 121, not in registered source |
 
 <a id="inputs"></a>
 
@@ -258,9 +261,11 @@ Entered by the user; the workbook checks their form, not their truth
 
 ## ⚖️ Risk-weight table
 
-Illustrative outputs (D7): CRR Articles 114 to 122 are not in the
-registered extract and CRE20 is not registered, so no row can be checked.
-The template's own reference column is shown for each.
+Illustrative outputs (D7). Article 120 is registered (#371): the weights of
+rated institutions, W08 to W19, are checked against its Tables 1 and 2 and
+are equal to them. Articles 114, 121 and 122 are not in a registered
+extract and CRE20 is not registered, so the other rows cannot be checked;
+the template's own reference column is shown for each.
 
 | Row | Template value | CRR value | Locator | Result |
 | --- | --- | --- | --- | --- |
@@ -271,18 +276,18 @@ The template's own reference column is shown for each.
 | W05 `SOV_CQS5` | 1 | Not in the extract | CRE20.7 / CRR Art. 114(2) (template reference) | not in registered source |
 | W06 `SOV_CQS6` | 1.5 | Not in the extract | CRE20.7 / CRR Art. 114(2) (template reference) | not in registered source |
 | W07 `SOV_UNRATED` | 1 | Not in the extract | CRE20.7 / CRR Art. 114(2) (template reference) | not in registered source |
-| W08 `INST_CQS1` | 0.2 | Not in the extract | CRE20.18 / CRR Art. 120(1) (template reference) | not in registered source |
-| W09 `INST_CQS2` | 0.3 | Not in the extract | CRE20.18 / CRR Art. 120(1) (template reference) | not in registered source |
-| W10 `INST_CQS3` | 0.5 | Not in the extract | CRE20.18 / CRR Art. 120(1) (template reference) | not in registered source |
-| W11 `INST_CQS4` | 1 | Not in the extract | CRE20.18 / CRR Art. 120(1) (template reference) | not in registered source |
-| W12 `INST_CQS5` | 1 | Not in the extract | CRE20.18 / CRR Art. 120(1) (template reference) | not in registered source |
-| W13 `INST_CQS6` | 1.5 | Not in the extract | CRE20.18 / CRR Art. 120(1) (template reference) | not in registered source |
-| W14 `INST_ST_CQS1` | 0.2 | Not in the extract | CRE20.18-20.19 / CRR Art. 120(2) (template reference) | not in registered source |
-| W15 `INST_ST_CQS2` | 0.2 | Not in the extract | CRE20.18-20.19 / CRR Art. 120(2) (template reference) | not in registered source |
-| W16 `INST_ST_CQS3` | 0.2 | Not in the extract | CRE20.18-20.19 / CRR Art. 120(2) (template reference) | not in registered source |
-| W17 `INST_ST_CQS4` | 0.5 | Not in the extract | CRE20.18-20.19 / CRR Art. 120(2) (template reference) | not in registered source |
-| W18 `INST_ST_CQS5` | 0.5 | Not in the extract | CRE20.18-20.19 / CRR Art. 120(2) (template reference) | not in registered source |
-| W19 `INST_ST_CQS6` | 1.5 | Not in the extract | CRE20.18-20.19 / CRR Art. 120(2) (template reference) | not in registered source |
+| W08 `INST_CQS1` | 0.2 | 20 % | p. 173 (Art. 120 extract, PDF page 2), Art. 120(1), Table 1, credit quality step 1 | match (illustrative, D7) |
+| W09 `INST_CQS2` | 0.3 | 30 % | p. 173 (Art. 120 extract, PDF page 2), Art. 120(1), Table 1, credit quality step 2 | match (illustrative, D7) |
+| W10 `INST_CQS3` | 0.5 | 50 % | p. 173 (Art. 120 extract, PDF page 2), Art. 120(1), Table 1, credit quality step 3 | match (illustrative, D7) |
+| W11 `INST_CQS4` | 1 | 100 % | p. 173 (Art. 120 extract, PDF page 2), Art. 120(1), Table 1, credit quality step 4 | match (illustrative, D7) |
+| W12 `INST_CQS5` | 1 | 100 % | p. 173 (Art. 120 extract, PDF page 2), Art. 120(1), Table 1, credit quality step 5 | match (illustrative, D7) |
+| W13 `INST_CQS6` | 1.5 | 150 % | p. 173 (Art. 120 extract, PDF page 2), Art. 120(1), Table 1, credit quality step 6 | match (illustrative, D7) |
+| W14 `INST_ST_CQS1` | 0.2 | 20 % | p. 173 (Art. 120 extract, PDF page 2), Art. 120(2), Table 2, credit quality step 1 | match (illustrative, D7; the short-term condition is K14) |
+| W15 `INST_ST_CQS2` | 0.2 | 20 % | p. 173 (Art. 120 extract, PDF page 2), Art. 120(2), Table 2, credit quality step 2 | match (illustrative, D7; the short-term condition is K14) |
+| W16 `INST_ST_CQS3` | 0.2 | 20 % | p. 173 (Art. 120 extract, PDF page 2), Art. 120(2), Table 2, credit quality step 3 | match (illustrative, D7; the short-term condition is K14) |
+| W17 `INST_ST_CQS4` | 0.5 | 50 % | p. 173 (Art. 120 extract, PDF page 2), Art. 120(2), Table 2, credit quality step 4 | match (illustrative, D7; the short-term condition is K14) |
+| W18 `INST_ST_CQS5` | 0.5 | 50 % | p. 173 (Art. 120 extract, PDF page 2), Art. 120(2), Table 2, credit quality step 5 | match (illustrative, D7; the short-term condition is K14) |
+| W19 `INST_ST_CQS6` | 1.5 | 150 % | p. 173 (Art. 120 extract, PDF page 2), Art. 120(2), Table 2, credit quality step 6 | match (illustrative, D7; the short-term condition is K14) |
 | W20 `INST_SCRA_A` | 0.4 | Not in the extract | CRE20.21 / CRR Art. 121(3) (template reference) | not in registered source |
 | W21 `INST_SCRA_A_ENH` | 0.3 | Not in the extract | CRE20.21 / CRR Art. 121(3) (template reference) | not in registered source |
 | W22 `INST_SCRA_B` | 0.75 | Not in the extract | CRE20.21 / CRR Art. 121(3) (template reference) | not in registered source |
@@ -298,6 +303,49 @@ The template's own reference column is shown for each.
 | W32 `CORP_CQS5` | 1.5 | Not in the extract | CRE20 corporates / CRR Art. 122(1) (template reference) | not in registered source |
 | W33 `CORP_CQS6` | 1.5 | Not in the extract | CRE20 corporates / CRR Art. 122(1) (template reference) | not in registered source |
 | W34 `CORP_UNRATED` | 1 | Not in the extract | CRE20 corporates / CRR Art. 122(2) (template reference) | not in registered source |
+
+<a id="short-term-condition"></a>
+
+### The short-term condition and Article 120
+
+Article 120(2), p. 173, gives Table 2 to *"exposures to institutions with
+an original maturity of three months or less for which a credit assessment
+by a nominated ECAI is available"*, and to exposures arising from the
+movement of goods across national borders with an original maturity of six
+months or less. Article 120(3), p. 173 to p. 174, settles the interaction
+with a short-term credit assessment under Article 131. The engine
+(`CORE_Engine`, the short-term status of each transaction and
+`FindRiskWeight`) does as follows; none of it changes a calculated exposure,
+only the illustrative weight:
+
+- **Original maturity.** A transaction is short-term when its maturity date
+  is no later than three calendar months after its start date
+  (`SHORT_TERM_MONTHS`), as Article 120(2) reads. Article 120(3)(a) speaks
+  of exposures *"of up to three months residual maturity"* when there is no
+  short-term assessment; the engine does not use the residual maturity.
+- **Netting set.** The weight is chosen per netting set, so Table 2 is used
+  only when every transaction of the set that is not rejected is
+  short-term; an open transaction, without a maturity date, is not.
+- **No short-term credit assessment.** The engine takes one credit quality
+  step per netting set and no short-term assessment, so Article 120(3)(b)
+  and (c) are not applied: Table 2 is used as if no short-term assessment
+  existed, the case of Article 120(3)(a). A short-term
+  assessment that gives a less favourable weight is for the user to reflect
+  with the risk weight override (I15).
+- **Movement of goods.** The six-month case of Article 120(2) is trade
+  finance and has no SFT counterpart; it is not implemented.
+
+**Which table applies to which reporting date.** Tables 1 and 2 above are
+those of Regulation (EU) 2024/1623 (▼M17 on paragraphs 1 and 2), which
+applies from 1 January 2025; paragraph 3 carries ▼C2. The original text of
+2013 (OJ L 176, 27.6.2013, p. 79, read on 2026-12-17 and not registered)
+gave, in its Table 3, 50 % to credit quality step 2 for exposures with a
+*residual* maturity of more than three months, and its Table 4 the same
+weights as Table 2 for a residual maturity of up to three months; the
+amendments between 2013 and 2024 were not read. Reporting dates before
+2025-01-01 are refused (`FIRST_ASOF`, K13), so the earlier tables are
+described here and not implemented: a figure that gives 50 % to a CQS 2
+institution for a longer maturity follows the earlier text.
 
 <a id="fx-rates"></a>
 

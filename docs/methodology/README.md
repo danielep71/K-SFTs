@@ -127,7 +127,11 @@ In the registered consolidated text, the only amendment markers within
 Articles 192 to 228 are M5, M8, M9, M17 (Regulation (EU) 2024/1623) and the
 corrigendum C2: none of the later acts M18 to M21 changes them. In Article 285,
 paragraphs (2) to (4), to which Article 224(2) refers, carry only C2; M17 marks
-paragraphs 7 and 7a. Calculation
+paragraphs 7 and 7a. In Article 120 (rated institutions, illustrative
+weights), M17 marks paragraphs 1 and 2 (Tables 1 and 2) and C2 paragraph 3:
+the earlier text gave 50 % to credit quality step 2 for a residual maturity
+of more than three months
+([PARAMETER_CHECK.md](PARAMETER_CHECK.md#short-term-condition)). Calculation
 dates before 1 January 2025 need the pre-CRR3 text, which is not registered,
 and are not supported.
 
@@ -143,7 +147,7 @@ reuse terms are in [sources/README.md](sources/README.md).
 
 | ID | Role | Source | Version | Status |
 | --- | --- | --- | --- | --- |
-| `CRR` | Controlling | Regulation (EU) No 575/2013, consolidated text | 26.06.2026, version 021.001 | **Relied on.** Copy in `sources/`: page 1 and pages 281 to 323 (Chapter 4, Articles 192 to 227, and the start of Article 228). Read on 2026-10-24: Article 220(1)–(5) in full; Articles 221, 223(1) and 224(1) in part; the headings of Articles 222 to 228. Read on 2026-10-29 to check the workbook text ([#197](https://github.com/danielep71/K-SFTs/issues/197)): Articles 220(3), 223(6)–(7), 224 (Tables 1, 3 and 4, paragraphs 2 and 4 to 6), 226 and 227; the prototype's haircut table equals Tables 1, 3 and 4 (10-day column). Read on 2026-12-01 for #173: Articles 192(1)–(3), 196, 197, 198(1), 220, 221(7), 223, 224, 226 and 227 in full; the formulas of Articles 220(3), 223(2), (3), (5) and (7) and 226 and Tables 1, 3 and 4 of Article 224(1) are transcribed with their pages in [RULES.md](RULES.md) and checked against the rendered pages, and every parameter of the template is compared with them in [PARAMETER_CHECK.md](PARAMETER_CHECK.md). Article 285, to which Article 224(2) refers, was not in that copy. Second extract, also in `sources/`: page 1 and pages 421 to 423 of the same file (Article 285 and the start of Article 286). Article 285 (pages 421–423) read and transcribed on 2026-12-01 for #173: paragraphs (2) to (4) in [RULES.md](RULES.md#margin-period-of-risk), and the 20 BD and the doubling checked in [PARAMETER_CHECK.md](PARAMETER_CHECK.md) |
+| `CRR` | Controlling | Regulation (EU) No 575/2013, consolidated text | 26.06.2026, version 021.001 | **Relied on.** Copy in `sources/`: page 1 and pages 281 to 323 (Chapter 4, Articles 192 to 227, and the start of Article 228). Read on 2026-10-24: Article 220(1)–(5) in full; Articles 221, 223(1) and 224(1) in part; the headings of Articles 222 to 228. Read on 2026-10-29 to check the workbook text ([#197](https://github.com/danielep71/K-SFTs/issues/197)): Articles 220(3), 223(6)–(7), 224 (Tables 1, 3 and 4, paragraphs 2 and 4 to 6), 226 and 227; the prototype's haircut table equals Tables 1, 3 and 4 (10-day column). Read on 2026-12-01 for #173: Articles 192(1)–(3), 196, 197, 198(1), 220, 221(7), 223, 224, 226 and 227 in full; the formulas of Articles 220(3), 223(2), (3), (5) and (7) and 226 and Tables 1, 3 and 4 of Article 224(1) are transcribed with their pages in [RULES.md](RULES.md) and checked against the rendered pages, and every parameter of the template is compared with them in [PARAMETER_CHECK.md](PARAMETER_CHECK.md). Article 285, to which Article 224(2) refers, was not in that copy. Second extract, also in `sources/`: page 1 and pages 421 to 423 of the same file (Article 285 and the start of Article 286). Article 285 (pages 421–423) read and transcribed on 2026-12-01 for #173: paragraphs (2) to (4) in [RULES.md](RULES.md#margin-period-of-risk), and the 20 BD and the doubling checked in [PARAMETER_CHECK.md](PARAMETER_CHECK.md). Third extract, also in `sources/`: page 1 and pages 173 to 174 of the same file (Article 120, with the end of Article 119 and the start of Article 121). Article 120 (pages 173–174) read on 2026-12-17 for #371: Tables 1 and 2 compared with the weights of rated institutions and paragraphs (2) and (3) with the short-term condition in [PARAMETER_CHECK.md](PARAMETER_CHECK.md#short-term-condition); the weights stay illustrative (D7) |
 | `CRR3` | Controlling (amending act) | Regulation (EU) 2024/1623 | OJ L, 19.6.2024 | Read on 2026-10-24 for its date of application only (Article 2) and the list of its points amending Articles 194 to 227 |
 | `CRE22` | Methodological reference | Basel Framework, CRE22 *Standardised approach: credit risk mitigation* | In force 1 January 2023, published 26 November 2020 | **Relied on.** Copy in `sources/` (the chapter PDF of this version). CRE22.40 to CRE22.65 read on 2026-10-24; on 2026-10-29 the prototype's haircut table was found equal to CRE22.49 (#197). CRE22.34 to CRE22.39 read on 2026-12-01, and the paragraphs that RULES.md cites read again, as explanations only (#173). Formulas are not yet transcribed |
 | `CRE22-2028` | Methodological reference | CRE22, future version | In force 1 November 2028, published 28 October 2025 | Registered, not relied on |
@@ -266,8 +270,10 @@ table when code first implements it.
   come from the Python reference that I wrote beside the engine, so no case
   validates a rule.
 - The risk weight, RWA and own funds requirement are illustrative (D7) and
-  have no row: CRR Articles 92 and 114 to 122 are not registered
-  ([RULES.md](RULES.md#outside-the-traced-scope)).
+  have no row: CRR Articles 92, 114, 121 and 122 are not registered, and
+  Article 120, registered for the weights of rated institutions, is checked
+  in [PARAMETER_CHECK.md](PARAMETER_CHECK.md#short-term-condition) without
+  making them supported ([RULES.md](RULES.md#outside-the-traced-scope)).
 - **Status** is the validation status of the
   [completeness policy](TEST_CASES.md#completeness-policy): `illustrative`
   cases never validate a rule, so it stays *Implemented, not validated*.
