@@ -904,11 +904,14 @@ would apply excluding the application of this sub-paragraph"*.
 
 - **Risk weight, RWA and own funds requirement.** Illustrative outputs (D7,
   [SUPPORT_MATRIX.md](SUPPORT_MATRIX.md#outputs)), not traced. CRR Articles
-  114 to 122 (risk weights) and Article 92 (own funds requirement) are not
-  in the registered extract, and CRE20 and RBC20 are not registered;
+  114, 121 and 122 (risk weights) and Article 92 (own funds requirement) are
+  not in a registered extract, and CRE20 and RBC20 are not registered;
   `CORE_Engine.FindRiskWeight`, `CORE_Engine.LoadRiskWeightTable` and
   `SFT_Formulas.SFT_CapitalRequirement` have no row in the traceability
-  table.
+  table. Article 120 (rated institutions) is registered since 2026-12-17
+  (#371): the weights of its Tables 1 and 2 and the short-term condition
+  are checked in [PARAMETER_CHECK.md](PARAMETER_CHECK.md#short-term-condition),
+  and stay illustrative.
 - **Maturity mismatch** (Section 5 of Chapter 4), **Table 2** (short-term
   assessments), **commodities**, **secured lending** (Art. 224(2)(a)), the
   internal models approach (Art. 221), the simple method (Art. 222) and the
@@ -1127,6 +1130,11 @@ illustrative outputs.
 citations *not registered*; the other documents already did.
 **VBA and template corrected 2026-12-01:**
 [corrections for DIFF-12](#corrections-diff-12).
+**Article 120 registered 2026-12-17 (#371):** Art. 120(1) and 120(2) are
+no longer outside the registered sources; the weights they cite are equal
+to Tables 1 and 2 ([PARAMETER_CHECK.md](PARAMETER_CHECK.md#risk-weight-table))
+and stay illustrative. The marks that called them unregistered were
+corrected the same day: [Article 120](#corrections-diff-12-art120).
 
 <a id="diff-13"></a>
 
@@ -1237,6 +1245,30 @@ estimate).
 | Template | Basel_vs_CRR!E19, F19, H19 (*Corporate and sovereign risk weights*) | `Art. 114, 122: the same weights.`; `Yes`; `CRE20.7, CRE20 corporates; Art. 114, 122` | `Art. 114, 122, not registered.`; `Not checked`; `CRE20.7, CRE20 corporates; Art. 114, 122 (not registered)` |
 | Template | Basel_vs_CRR!E20, F20, H20 (*QCCP*) | `2% under Art. 306(1)(a).`; `Yes`; `CRE54.7; Art. 306(1)(a)` | `Art. 306(1)(a), not registered.`; `Not checked`; `CRE54.7; Art. 306(1)(a) (not registered)` |
 | Template | Basel_vs_CRR!E21, F21, H21 (*Capital requirement*) | `Art. 92(1)(c).`; `Yes`; `RBC20.1; Art. 92(1)(c)` | `Art. 92(1)(c), not registered.`; `Not checked`; `RBC20.1; Art. 92(1)(c) (not registered)` |
+
+<a id="corrections-diff-12-art120"></a>
+
+#### Article 120, registered on 2026-12-17
+
+Once the extract of Article 120 was registered (#371), the marks that
+called it unregistered were corrected; the weights stay *illustrative*,
+and Articles 114, 121 and 122, CRE20 and RBC20 stay *not registered*. No
+statement, constant, value or `UPDATED` date of the VBA changed. *Text
+before* is the text after the corrections above.
+
+| File | Procedure or cell | Text before | Text now |
+| --- | --- | --- | --- |
+| `src/core/CORE_Config.bas` | Declarations, comment above `SHORT_TERM_MONTHS` | `Months within which … [CRE20.19, CRE20.21; CRR Art. 120(2), 121(3)(a); not registered, illustrative (D7)]` | `Months of original maturity within which … [CRE20.19, CRE20.21, not registered; CRR Art. 120(2); Art. 121(3)(a), not registered; illustrative (D7)]` |
+| `src/core/CORE_Engine.bas` | `LoadRiskWeightTable` and `FindRiskWeight`, REFERENCE | `CRR Art. 114, 120-122; not registered, illustrative (D7).` | `CRR Art. 114, 120-122; only Art. 120 registered; illustrative (D7).` |
+| Template | Params!C60 (risk-weight table title) | `… CRR Art. 114, 120-122 (not registered)` | `… CRR Art. 114, 120-122 (only Art. 120 registered)` |
+| Template (`regulatory-tables.json`) | Params!H69:H74 (`INST_CQS1` to `INST_CQS6`) | `CRE20.18 / CRR Art. 120(1) (not registered)` | `CRE20.18 (not registered) / CRR Art. 120(1), Table 1` |
+| Template (`regulatory-tables.json`) | Params!H75:H80 (`INST_ST_CQS1` to `INST_ST_CQS6`) | `CRE20.18-20.19 / CRR Art. 120(2) (not registered)` | `CRE20.18-20.19 (not registered) / CRR Art. 120(2), Table 2` |
+| Template | Params!F62:F95, input message | `(CRE20; CRR Art. 114, 120-122; not registered).` | `(CRE20; CRR Art. 114, 120-122; only Art. 120 registered).` |
+| Template | NettingSets!G7:G206 (*Counterparty class*), input message | `(CRE20; CRR Art. 114, 120-122; not registered)` | `(CRE20; CRR Art. 114, 120-122; only Art. 120 registered)` |
+| Template | NettingSets!I7:I206 (*SCRA grade*), input message | `(CRE20.18-20.21; CRR Art. 120-121; not registered)` | `(CRE20.18-20.21; CRR Art. 121; not registered)`: the SCRA grades are those of Art. 121 |
+| Template | README!D31 (*Capital (illustrative)*) | `[CRE20.18-20.21; Art. 120-121, not registered]. Illustrative only: the risk-weight table is not checked.` | `[CRR Art. 120; CRE20.18-20.21 and Art. 121, not registered]. Illustrative only: of the risk-weight table, only the weights of rated institutions are checked, against Art. 120.` |
+| Template | Basel_vs_CRR!C3 | `(#197, #173): CRE22, CRE54, CRE56 and CRR Art. 192-227 and 285 only; CRE20 and CRR Art. 92, 114-122, 271 and 306 are not registered.` | `(#197, #173, #371): CRE22, CRE54, CRE56 and CRR Art. 120, 192-227 and 285 only; CRE20 and CRR Art. 92, 114, 121, 122, 271 and 306 are not registered.` |
+| Template | Basel_vs_CRR!E18, F18, G18, H18 (*Institution risk weights*) | `Art. 120-121, not registered.`; `Not checked`; `Illustrative RW_Table; short-term only when every transaction qualifies; …`; `CRE20.18-20.21; Art. 120-121 (not registered)` | `Art. 120: 20/30/50/100/100/150; original maturity of 3 months or less 20/20/20/50/50/150. Art. 121, not registered.`; `Not checked: CRE20 is not registered`; `Illustrative RW_Table, rated weights equal to Art. 120; short-term only when every transaction qualifies; no short-term credit assessment (Art. 120(3)); …`; `CRE20.18-20.21 (not registered); Art. 120; Art. 121 (not registered)` |
 
 <a id="corrections-diff-13"></a>
 

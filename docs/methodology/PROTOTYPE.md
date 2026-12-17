@@ -181,14 +181,16 @@ and `SFT_ExposureNetted(100,102,2.04,2.04,1)` check this.
 RWA = E* × RW          own funds requirement = 8% × RWA        [CRE22.48; RBC20.1, Art. 92(1)(c): not registered]
 ```
 
-Illustrative outputs (D7): the risk-weight table is not checked against a
-registered source. CRE20 and CRR Articles 114 to 122 are not registered: the
-locators below are the prototype's and are not checked.
+Illustrative outputs (D7). CRE20 and CRR Articles 114, 121 and 122 are not
+registered: their locators below are the prototype's and are not checked.
+Article 120 is registered (#371): the weights of rated institutions equal
+its Tables 1 and 2, and the short-term condition is compared with it, in
+[PARAMETER_CHECK.md](PARAMETER_CHECK.md#short-term-condition).
 
 | Counterparty class | Key | Rule |
 | --- | --- | --- |
 | SOV | `SOV_CQSn`, `SOV_UNRATED` | 0/20/50/100/100/150, unrated 100 [CRE20.7; Art. 114(2)] |
-| INST rated | `INST_CQSn`, `INST_ST_CQSn` | ECRA 20/30/50/100/100/150; short-term 20/20/20/50/50/150 [CRE20.18-20.19; Art. 120] |
+| INST rated | `INST_CQSn`, `INST_ST_CQSn` | ECRA 20/30/50/100/100/150 [Art. 120(1), Table 1]; short-term, an original maturity of three months or less for every transaction of the netting set, 20/20/20/50/50/150 [Art. 120(2), Table 2]; [CRE20.18-20.19, not registered] |
 | INST unrated | `INST_SCRA_g`, `INST_ST_SCRA_g` | SCRA A 40, A_ENH 30, B 75, C 150; short-term 20/20/50/150 [CRE20.21; Art. 121(3)] |
 | CORP | `CORP_CQSn`, `CORP_UNRATED` | 20/50/75/100/150/150, unrated 100 [CRE20 corporates; Art. 122] |
 | QCCP | — | Refused since #248: exposures to CCPs are out of scope |
@@ -236,7 +238,7 @@ whose parameters, haircut table, risk-weight table and overrides equal it is
 | `IssueCountThreshold` | 0.1 | CRE22.65; Art. 220(3) |
 | `CapitalRatio` | 8% | RBC20.1; Art. 92(1)(c) (neither registered) |
 | Haircut table | 35 rows | CRE22.49; Art. 224 Tables 1, 3 (10-day column) |
-| Risk-weight table | 34 rows, illustrative | CRE20; Art. 114, 120-122 (not registered) |
+| Risk-weight table | 34 rows, illustrative | CRE20; Art. 114, 120-122 (only Art. 120 registered) |
 
 The 10-day haircuts of the consolidated CRR (Table 1: 0.5/2/2/4/4 for CQS 1
 sovereign debt, …, 15 for CQS 4 sovereign debt; Table 3: 20/30/0/20) equal
@@ -269,7 +271,7 @@ is refused (#248).
 | Holding period | `SFT_HoldingPeriod`, `CORE_Engine.HoldingFor` | Art. 192(3), 224(2), 285(3)-(4) | CRE22.57-22.58 |
 | Haircut key and eligibility | `CORE_Engine.FindHaircut` | Art. 196, 197, 198(1), 224(1), (4)-(6) | CRE22.45, 22.49, 22.54 |
 | 0% haircut | `CORE_Engine.CheckZeroHaircut` | Art. 227 | CRE22.60, 22.36-22.37 |
-| Risk weight (illustrative) | `CORE_Engine.FindRiskWeight` | Art. 114, 120-122 (not registered) | CRE20.7, 20.18-20.21 (not registered) |
+| Risk weight (illustrative) | `CORE_Engine.FindRiskWeight` | Art. 114, 120-122 (only Art. 120 registered) | CRE20.7, 20.18-20.21 (not registered) |
 | Own funds requirement | `SFT_CapitalRequirement` | Art. 92(1)(c) (not registered) | CRE22.48; RBC20.1 (not registered) |
 | Run class | `CORE_Engine.ClassifyRun` | — | — |
 

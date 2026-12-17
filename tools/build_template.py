@@ -315,7 +315,8 @@ README = [
     ("Capital (illustrative)", "RWA = E* x RW of the counterparty; own funds requirement = 8% x RWA "
      "[CRE22.48; RBC20.1 and CRR Art. 92(1)(c), not registered]. Institutions: ECRA by CQS, SCRA grade A / A_ENH / B / C when "
      "unrated, short-term weights when every transaction has an original maturity of 3 months or less "
-     "[CRE20.18-20.21; Art. 120-121, not registered]. Illustrative only: the risk-weight table is not checked."),
+     "[CRR Art. 120; CRE20.18-20.21 and Art. 121, not registered]. Illustrative only: of the risk-weight table, only "
+     "the weights of rated institutions are checked, against Art. 120."),
     ("Sheets", None),
     ("Home", "Start - what the workbook calculates, the steps of a run with a link to each sheet, and the state "
      "of the last run (formulas only)"),
@@ -566,7 +567,7 @@ prm.write(r, 3, "Keys not in this table are not eligible. To add a key, right-cl
 
 r += 2
 prm.set_row(r, 26.1)
-prm.write(r, 2, "Risk weights (illustrative) - CRE20 / CRR Art. 114, 120-122 (not registered)", F["section"])
+prm.write(r, 2, "Risk weights (illustrative) - CRE20 / CRR Art. 114, 120-122 (only Art. 120 registered)", F["section"])
 r += 1
 prm.set_row(r, 30)
 for c, h in enumerate(["RW_Key", "Exposure class", "Grade", "Risk weight", "Regimes", "Reference"]):
@@ -587,7 +588,7 @@ validate(prm, keys, "Risk-weight key", "Key the engine builds from the counterpa
          "grade or short-term status, e.g. INST_CQS2. Listed once.", unique(keys),
          ("Duplicate key", "This key is already in the table. Enter it once."))
 validate(prm, f"F{first + 1}:F{r}", "Risk weight", "Illustrative risk weight of the counterparty, from 0% to "
-         "1250% (CRE20; CRR Art. 114, 120-122; not registered).",
+         "1250% (CRE20; CRR Art. 114, 120-122; only Art. 120 registered).",
          {"validate": "decimal", "criteria": "between", "minimum": 0, "maximum": 12.5},
          ("Invalid risk weight", "Enter a percentage from 0% to 1250%."))
 validate(prm, f"G{first + 1}:G{r}", "Regimes", "Regimes in which the row applies: BOTH or CRR. A row limited "
@@ -741,13 +742,14 @@ validate(ns, rng(5), "Settlement currency", "Currency the netting set settles in
          "the Params FX table.", ccy3(f"F{top}"),
          ("Invalid currency", "Enter a three-letter code from the FX table, or leave blank."))
 validate(ns, rng(6), "Counterparty class", "SOV = sovereign, INST = institution, CORP = corporate. Selects "
-         "the illustrative risk weight (CRE20; CRR Art. 114, 120-122; not registered). QCCP is refused: CCPs are out of scope.",
+         "the illustrative risk weight (CRE20; CRR Art. 114, 120-122; only Art. 120 registered). QCCP is refused: CCPs are "
+         "out of scope.",
          {"validate": "list", "source": ["SOV", "INST", "CORP"]},
          ("Invalid class", "Choose SOV, INST or CORP."))
 validate(ns, rng(7), "Counterparty CQS", "Credit quality step 1 to 6 of the counterparty; blank = unrated.",
          CQS, ("Invalid CQS", "Choose a whole number from 1 to 6, or leave blank."))
 validate(ns, rng(8), "SCRA grade", "Unrated institutions only: A, A_ENH (grade A with CET1 >= 14% and leverage "
-         "ratio >= 5%), B or C (CRE20.18-20.21; CRR Art. 120-121; not registered).",
+         "ratio >= 5%), B or C (CRE20.18-20.21; CRR Art. 121; not registered).",
          {"validate": "list", "source": ["A", "A_ENH", "B", "C"]},
          ("Invalid grade", "Choose A, A_ENH, B or C, or leave blank."))
 validate(ns, rng(9), "Remargin frequency N_R", "Business days between remargining; blank = 1, daily. Scales "
@@ -1109,8 +1111,8 @@ BVC_WIDTHS = [22, 46, 46, 30, 46, 26]
 for c, w in enumerate(BVC_WIDTHS):
     bc.set_column(2 + c, 2 + c, w)
 bc.merge_range(2, 2, 2, 7, "Basel CRE22 (effective 1 January 2023), CRE20 and CRE54 against the consolidated CRR of "
-         "26.06.2026. Checked against the registered copies (#197, #173): CRE22, CRE54, CRE56 and CRR Art. 192-227 "
-         "and 285 only; CRE20 and CRR Art. 92, 114-122, 271 and 306 are not registered.", F["note_wrap"])
+         "26.06.2026. Checked against the registered copies (#197, #173, #371): CRE22, CRE54, CRE56 and CRR Art. 120, "
+         "192-227 and 285 only; CRE20 and CRR Art. 92, 114, 121, 122, 271 and 306 are not registered.", F["note_wrap"])
 bc.set_row(2, 30)
 bc.set_row(4, 33.95)
 for c, h in enumerate(["Topic", "BCBS (Basel framework)", "EU CRR", "Same in both?", "Workbook treatment",
@@ -1161,8 +1163,11 @@ BVC = [
     ("Haircut floors", "Minimum haircut floors for non-centrally cleared SFTs with some counterparties.",
      "Not in the consolidated text.", "No", "Not implemented.", "CRE56"),
     ("Institution risk weights", "ECRA 20/30/50/100/150; short-term 20/20/20/50/150; SCRA 40 (30) / 75 / "
-     "150, short-term 20/50/150; original maturity of 3 months or less.", "Art. 120-121, not registered.", "Not checked", "Illustrative RW_Table; short-term only when every transaction "
-     "qualifies; the SCRA sovereign floor is not applied.", "CRE20.18-20.21; Art. 120-121 (not registered)"),
+     "150, short-term 20/50/150; original maturity of 3 months or less.", "Art. 120: 20/30/50/100/100/150; "
+     "original maturity of 3 months or less 20/20/20/50/50/150. Art. 121, not registered.", "Not checked: CRE20 "
+     "is not registered", "Illustrative RW_Table, rated weights equal to Art. 120; short-term only when every "
+     "transaction qualifies; no short-term credit assessment (Art. 120(3)); the SCRA sovereign floor is not applied.",
+     "CRE20.18-20.21 (not registered); Art. 120; Art. 121 (not registered)"),
     ("Corporate and sovereign risk weights", "Sovereigns 0/20/50/100/150; corporates 20/50/75/100/150, "
      "unrated 100%.", "Art. 114, 122, not registered.", "Not checked", "Illustrative RW_Table; transitional and "
      "output-floor treatments not modelled.", "CRE20.7, CRE20 corporates; Art. 114, 122 (not registered)"),

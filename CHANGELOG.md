@@ -497,6 +497,20 @@ to v1.0.0.
   `tests/derivations/prototype/regulatory-tables.json`); the list is in
   `docs/methodology/RULES.md`. No calculation changed: the VBA differs by
   comments only and the template's formulas and values are unchanged.
+- CRR Article 120 is registered as a third extract of the same CRR text
+  (#371), and the illustrative weights of rated institutions are checked
+  against it in `docs/methodology/PARAMETER_CHECK.md`: the twelve
+  `INST_CQS*` and `INST_ST_CQS*` weights equal its Tables 1 and 2 (30% for
+  credit quality step 2, as in force from 2025-01-01; the earlier 50% is
+  described, not implemented, since earlier reporting dates are refused).
+  The short-term condition is compared with Article 120(2) and (3): an
+  original maturity of three months or less, for every transaction of the
+  netting set, without short-term credit assessments. The weights stay
+  illustrative, and Articles 114, 121 and 122 and CRE20 stay unregistered.
+  The marks that called Article 120 unregistered are corrected in the
+  methodology documents, the `REFERENCE` comments of `CORE_Engine` and
+  `CORE_Config` and the template (Params, NettingSets, README and
+  Basel_vs_CRR); no weight, formula or calculation changed.
 - The numerical cases exist (#174): 19 `illustrative-*` fixtures in
   `tests/fixtures/`, each with expected results in `tests/expected/` in the
   `TEST_CASES.md` format. They are the 11 netting sets of the prototype's
