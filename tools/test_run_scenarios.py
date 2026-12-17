@@ -350,6 +350,16 @@ class EvaluateScenarioTests(unittest.TestCase):
         found.shaded = [("ns-duplicate", 7), ("ns-duplicate", 8)]
         self.assertTrue(rs.evaluate_scenario(scenario(), found).passed)
 
+    def test_an_exempt_cell_is_left_out_of_the_comparison_both_ways(self) -> None:
+        value = {"Severity": "ERROR", "Sheet": "Transactions", "Row": 5,
+                 "Message": "Market value must be a number above 0 - transaction T1 rejected."}
+        exempt = scenario(shading_exempt=[{"rule": "tx-market-value", "row": 5, "reason": "x"}])
+        self.assertTrue(rs.evaluate_scenario(exempt, run(checks=[value])).passed)
+        shaded = run(checks=[value])
+        shaded.shaded = [("tx-market-value", 5)]
+        self.assertTrue(rs.evaluate_scenario(exempt, shaded).passed)
+        self.assertFalse(rs.evaluate_scenario(scenario(), run(checks=[value])).passed)
+
     def test_the_cells_a_case_lists_must_be_exactly_those_shaded(self) -> None:
         found = run(checks=[{"Severity": "ERROR", "Sheet": "Transactions", "Row": 5, "Message": "Leg ID entered twice"}])
         found.shaded = [("tx-duplicate", 5)]
@@ -373,11 +383,13 @@ class EvaluateScenarioTests(unittest.TestCase):
             path = folder / rs.WORKBOOK
             data = json.loads(path.read_text(encoding="utf-8"))
             data["scenarios"][0]["expect"]["shaded"] = [{"rule": "no-such-rule", "row": 5}, {"rule": "tx-side"}]
+            data["scenarios"][0]["expect"]["shading_exempt"] = [{"rule": "tx-side", "row": 5}]
             path.write_text(json.dumps(data), encoding="utf-8")
             problems = rs.load_scenarios(folder)[1]
         finally:
             shutil.rmtree(folder)
         self.assertEqual(len([p for p in problems if "a shaded cell needs a rule" in p]), 2)
+        self.assertEqual(len([p for p in problems if "exempt from the shading check needs" in p]), 1)
 
     def test_the_fx_source_is_read_from_the_result_line(self) -> None:
         line = "OK | REGULATORY | errors 0 | warnings 0 | FX ECB reference rate of 2026-09-30 | CRR: E* 1"

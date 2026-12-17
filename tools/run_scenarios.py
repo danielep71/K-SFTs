@@ -261,6 +261,10 @@ def load_scenarios(root: Path) -> tuple[list[Scenario], list[str]]:
         for item in expect.get("shaded", []):
             if not isinstance(item, dict) or item.get("rule") not in SHADING or not isinstance(item.get("row"), int):
                 problems.append(f"{sid}: a shaded cell needs a rule of tools/input_rules.py and a sheet row")
+        for item in expect.get("shading_exempt", []):
+            if not isinstance(item, dict) or item.get("rule") not in SHADING or not isinstance(item.get("row"), int) \
+                    or not item.get("reason"):
+                problems.append(f"{sid}: a cell exempt from the shading check needs a rule, a sheet row and a reason")
         if "print_header" in expect:
             try:
                 re.compile(str(expect["print_header"]))
@@ -573,14 +577,16 @@ def shading_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
         return ["the shading of the input sheets could not be evaluated"] if complete or "shaded" in expect else []
     found: list[str] = []
     shaded = set(run.shaded)
+    exempt = {(str(item["rule"]), int(item["row"])) for item in expect.get("shading_exempt", [])}
     errors = [(str(row.get("Sheet")), num(row.get("Row")), str(row.get("Message", "")))
               for row in run.checks or [] if row.get("Severity") == "ERROR"]
     for sheet, row, message in errors:
         for rule in SHADING.values():
-            if rule.sheet == sheet and rule.message in message and row is not None and (rule.id, int(row)) not in shaded:
+            if rule.sheet == sheet and rule.message in message and row is not None \
+                    and (rule.id, int(row)) not in shaded | exempt:
                 found.append(f"{sheet}!{rule.column}{int(row)} is not shaded by {rule.id}, but Checks says {message!r}")
     if first_word(run.line) == "OK" and run.checks is not None:
-        for rule_id, row in sorted(shaded):
+        for rule_id, row in sorted(shaded - exempt):
             rule = SHADING[rule_id]
             if not any(sheet == rule.sheet and rule.message in message and (rule.duplicate or found_row == row)
                        for sheet, found_row, message in errors):

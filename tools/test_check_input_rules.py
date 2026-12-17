@@ -108,7 +108,7 @@ class TemplateTest(unittest.TestCase):
         self.assertFinding("Transactions!D5:D5004: a conditional format not listed")
 
     def test_a_changed_formula_is_reported_both_ways(self) -> None:
-        self.sheet("Transactions", lambda xml: xml.replace('TRIM($I5)="LENT"', 'TRIM($I5)="LENDER"', 1))
+        self.sheet("Transactions", lambda xml: xml.replace('|LENT|', '|LENDER|', 1))
         self.assertFinding("Transactions!I5:I5004: a conditional format not listed")
         self.assertFinding("rule tx-side of tools/input_rules.py is missing")
 

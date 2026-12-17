@@ -101,22 +101,30 @@ def cell(column: str) -> str:
     return f"${column}{{r}}"
 
 
+def text(ref: str) -> str:
+    """The text the engine reads (CORE_Util.SafeStr): trimmed, and blank for a worksheet error value."""
+    return f'IFERROR(TRIM({ref}),"")'
+
+
 def filled(ref: str) -> str:
     """Not blank as the engine reads it: some text once trimmed, or a number."""
-    return f"LEN(TRIM({ref}))>0"
+    return f"LEN({text(ref)})>0"
 
 
 def blank(ref: str) -> str:
-    return f"LEN(TRIM({ref}))=0"
+    return f"LEN({text(ref)})=0"
 
 
 def one_of(ref: str, codes: tuple[str, ...]) -> str:
-    return "OR(" + ",".join(f'TRIM({ref})="{code}"' for code in codes) + ")"
+    """A code of the list, in upper case as the engine compares it (UTxt): found whole between the bars
+    of "|CODE|CODE|", which needs no array and treats no character as a wildcard."""
+    listed = "|" + "|".join(codes) + "|"
+    return f'ISNUMBER(FIND("|"&UPPER({text(ref)})&"|","{listed}"))'
 
 
 def count(area: str, ref: str) -> str:
-    """How many cells of area hold the value of ref, trimmed and without case."""
-    return f"SUMPRODUCT(--(TRIM({area})=TRIM({ref})))"
+    """How many cells of area hold the value of ref, as the engine reads both, without case."""
+    return f"SUMPRODUCT(--({text(area)}={text(ref)}))"
 
 
 def earlier(column: str, rows: Rows) -> str:
@@ -126,7 +134,7 @@ def earlier(column: str, rows: Rows) -> str:
 
 def read_down_to(column: str, rows: Rows) -> str:
     """A code the engine reads: no blank code between the first row of the table and this one."""
-    return f"SUMPRODUCT(--(LEN(TRIM({earlier(column, rows)}))=0))=0"
+    return f"SUMPRODUCT(--(LEN({text(earlier(column, rows))})=0))=0"
 
 
 def repeated(column: str, rows: Rows) -> str:
@@ -136,8 +144,14 @@ def repeated(column: str, rows: Rows) -> str:
 
 
 def row_has_data(first: str, last: str) -> str:
-    """The engine reads a row when one of its input columns is not blank."""
-    return f"SUMPRODUCT(--(LEN(TRIM(${first}{{r}}:${last}{{r}}))>0))>0"
+    """The engine reads a row when one of its input columns is not blank (CORE_Util.RowHasData)."""
+    return f"SUMPRODUCT(--(LEN({text(f'${first}{{r}}:${last}{{r}}')})>0))>0"
+
+
+def above_zero(ref: str) -> str:
+    """A number above 0, or a text of one (CORE_Util.IsNum). A logical value, which VBA reads as -1, is not:
+    TRIM makes it the text TRUE or FALSE, which is no number."""
+    return f"IFERROR(--TRIM({ref})>0,FALSE)"
 
 
 def is_date(ref: str) -> str:
@@ -152,13 +166,8 @@ def is_date(ref: str) -> str:
 
 
 def is_cqs(ref: str) -> str:
-    """A whole number from 1 to 6, a number or a numeric text."""
-    value = f"--TRIM({ref})"
-    return f"IFERROR(AND({value}>=1,{value}<=6,{value}=INT({value})),FALSE)"
-
-
-def above_zero(ref: str) -> str:
-    return f"IFERROR(--TRIM({ref})>0,FALSE)"
+    """A whole number from 1 to 6, a number or a numeric text; a logical value is not, as in above_zero."""
+    return f"IFERROR(MATCH(--TRIM({ref}),{{1,2,3,4,5,6}},0)>0,FALSE)"
 
 
 def area(sheet: str | None, column: str, rows: Rows) -> str:
@@ -172,7 +181,7 @@ def rules(g: Geometry) -> list[Rule]:
     fx_codes = area("Params", "C", g.fx)
     ns_data = row_has_data("C", "P")  # NS_NCOLS columns, C to P
     tx_data = row_has_data("C", "R")  # TX_NCOLS columns but the comment, C to R
-    debt = f'TRIM({cell("J")})="DEBT"'
+    debt = f'{text(cell("J"))}="DEBT"'
     found: list[Rule] = [
         # NettingSets (CORE_Engine.LoadNettingSets, ReadNettingSet)
         Rule("ns-duplicate", "NettingSets", "C", ns,
@@ -216,7 +225,7 @@ def rules(g: Geometry) -> list[Rule]:
              "Risk-weight key listed twice"),
         Rule("fx-duplicate", "Params", "C", g.fx, repeated("C", g.fx), "Currency listed twice in the FX table"),
         Rule("fx-code", "Params", "C", g.fx,
-             f"AND({filled(cell('C'))},{read_down_to('C', g.fx)},LEN(TRIM({cell('C')}))<>3)",
+             f"AND({filled(cell('C'))},{read_down_to('C', g.fx)},LEN({text(cell('C'))})<>3)",
              "FX currency must be a 3-letter code"),
     ]
     return found

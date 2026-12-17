@@ -108,6 +108,13 @@
       "contains": "Market value must be a number above 0",
       "sheet": "Transactions"
      }
+    ],
+    "shading_exempt": [
+     {
+      "rule": "tx-market-value",
+      "row": 5,
+      "reason": "Column Q has a number format, so LibreOffice holds TRUE as the number 1 (ISLOGICAL is FALSE, TRIM gives 1) and no formula can tell it apart; in Excel TRIM gives the text TRUE, which is no number, so the cell is shaded"
+     }
     ]
    }
   },

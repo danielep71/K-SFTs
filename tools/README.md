@@ -214,7 +214,10 @@ match whole after the run (`M_Main.PrintHeaderText`, #402), for example
 `Reporting date 2026-09-30 \| REGULATORY \| Run \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}`.
 `shaded` lists the input cells that must be shaded after the run, as
 `{"rule": "tx-side", "row": 6}` (a rule of `tools/input_rules.py` and a sheet
-row), and no other (#372).
+row), and no other (#372). `shading_exempt` leaves a cell out of the
+comparison, as `{"rule": ..., "row": ..., "reason": ...}`, where LibreOffice
+cannot evaluate the rule as Excel does (a TRUE typed in a number-formatted
+market value reads as 1 there).
 A file that is malformed, a repeated id, an unknown step or a base fixture
 that does not exist fails the run before any case runs.
 
