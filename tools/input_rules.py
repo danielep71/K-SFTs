@@ -15,6 +15,10 @@ Params table is read down to its first blank code, so a code below it is not sha
 The formulas are written for the first row of their column, with {r} for that row: every
 column reference is absolute and every row reference relative, so that the same text, with
 another row, gives the formula of any cell of the column.
+
+Excel does not open a workbook whose conditional format refers to another sheet or holds an
+array constant. A table of another sheet is therefore reached through a workbook name
+(RANGE_NAMES), and no formula holds a {...} constant.
 """
 
 from __future__ import annotations
@@ -35,6 +39,10 @@ PARAMETERS = ("AsOfDate", "ReportingCcy", "Regime", "DaysPerYear", "HaircutBaseB
 REGULATORY_PARAMETERS = ("HaircutBaseBD", "HoldingRepoBD", "HoldingCapitalMarketBD", "HoldingLargeBD", "FXHaircut",
                          "NonEligibleHaircut", "NetWeight", "GrossWeight", "IssueCountThreshold", "CapitalRatio")
 FORMULA_LIMIT = 255  # characters of a formula of a conditional format or a data validation, as Excel's dialogs take
+
+# Workbook names of the tables a rule reads on another sheet
+FX_CODES = "FX_Codes"  # the currency codes of the FX table, Params
+NETTING_SET_IDS = "NettingSet_IDs"  # the netting-set IDs, NettingSets
 
 TX_TYPES = ("REPO", "REVREPO", "SECLEND", "SECBORROW", "MARGINLEND")
 SIDES = ("LENT", "RECEIVED")
@@ -182,19 +190,25 @@ def is_date(ref: str) -> str:
 
 
 def is_cqs(ref: str) -> str:
-    """A whole number from 1 to 6, a number or a numeric text; a logical value is not, as in above_zero."""
-    return f"IFERROR(MATCH(--TRIM({ref}),{{1,2,3,4,5,6}},0)>0,FALSE)"
+    """A whole number from 1 to 6, a number or a numeric text, as the engine tests it (Number = Int(Number),
+    1 to 6); a logical value is not, as in above_zero."""
+    return f"IFERROR(AND(MOD(--TRIM({ref}),1)=0,ABS(--TRIM({ref})-3.5)<=2.5),FALSE)"
 
 
 def area(sheet: str | None, column: str, rows: Rows) -> str:
-    prefix = f"{sheet}!" if sheet else ""
+    prefix = f"'{sheet}'!" if sheet else ""
     return f"{prefix}${column}${rows.first}:${column}${rows.last}"
+
+
+def range_names(g: Geometry) -> dict[str, str]:
+    """The workbook names the rules read another sheet through, with what each refers to."""
+    return {FX_CODES: area("Params", "C", g.fx), NETTING_SET_IDS: area("NettingSets", "C", g.netting_sets)}
 
 
 def rules(g: Geometry) -> list[Rule]:
     """Every shading rule of the input sheets, in the order the template lists them."""
     ns, tx = g.netting_sets, g.transactions
-    fx_codes = area("Params", "C", g.fx)
+    fx_codes = FX_CODES
     ns_data = row_has_data("C", "P")  # NS_NCOLS columns, C to P
     tx_data = row_has_data("C", "R")  # TX_NCOLS columns but the comment, C to R
     debt = f'{text(cell("J"))}="DEBT"'
@@ -212,7 +226,7 @@ def rules(g: Geometry) -> list[Rule]:
         Rule("tx-duplicate", "Transactions", "C", tx,
              f"AND({filled(cell('C'))},{count(earlier('C', tx), cell('C'))}>1)", "Leg ID entered twice"),
         Rule("tx-netting-set", "Transactions", "E", tx,
-             f"AND({tx_data},OR({blank(cell('E'))},{count(area('NettingSets', 'C', ns), cell('E'))}=0))",
+             f"AND({tx_data},OR({blank(cell('E'))},{count(NETTING_SET_IDS, cell('E'))}=0))",
              "not on NettingSets"),
         Rule("tx-type", "Transactions", "F", tx, f"AND({tx_data},NOT({one_of(cell('F'), TX_TYPES)}))",
              "is not REPO, REVREPO, SECLEND, SECBORROW or MARGINLEND"),

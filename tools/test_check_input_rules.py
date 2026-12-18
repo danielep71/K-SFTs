@@ -38,6 +38,15 @@ class RulesTest(unittest.TestCase):
             with self.subTest(rule=rule.id):
                 self.assertLessEqual(len(rule.at(rule.rows.last)), input_rules.FORMULA_LIMIT)
 
+    def test_no_formula_refers_to_another_sheet_or_holds_an_array_constant(self) -> None:
+        for rule in input_rules.rules(GEOMETRY):
+            with self.subTest(rule=rule.id):
+                self.assertIsNone(check_input_rules.excel_problem(rule.at(rule.rows.first)))
+        self.assertEqual(input_rules.range_names(GEOMETRY), {"FX_Codes": "'Params'!$C$100:$C$139",
+                                                             "NettingSet_IDs": "'NettingSets'!$C$7:$C$206"})
+        self.assertIsNotNone(check_input_rules.excel_problem("COUNTIF(Params!$C$100:$C$139,$F7)=0"))
+        self.assertIsNotNone(check_input_rules.excel_problem("MATCH($H7,{1,2,3},0)"))
+
     def test_ids_are_unique_and_messages_tell_the_rules_of_a_sheet_apart(self) -> None:
         rules = input_rules.rules(GEOMETRY)
         self.assertEqual(len({rule.id for rule in rules}), len(rules))
@@ -111,6 +120,16 @@ class TemplateTest(unittest.TestCase):
         self.sheet("Transactions", lambda xml: xml.replace('|LENT|', '|LENDER|', 1))
         self.assertFinding("Transactions!I5:I5004: a conditional format not listed")
         self.assertFinding("rule tx-side of tools/input_rules.py is missing")
+
+    def test_a_formula_excel_would_not_open_is_reported(self) -> None:
+        self.sheet("Transactions", lambda xml: xml.replace("FX_Codes", "Params!$C$100:$C$139", 1))
+        self.assertFinding("Transactions!R5:R5004: a conditional format refers to another sheet")
+        self.sheet("NettingSets", lambda xml: xml.replace("MOD(", "MATCH({1,2},", 1))
+        self.assertFinding("NettingSets!H7:H206: a conditional format holds an array constant")
+
+    def test_a_range_name_that_moved_is_reported(self) -> None:
+        rewrite(self.folder / TEMPLATE, "xl/workbook.xml", lambda xml: xml.replace("$C$100:$C$139", "$C$100:$C$120", 1))
+        self.assertFinding("workbook name FX_Codes must refer to 'Params'!$C$100:$C$139")
 
     def test_a_missing_validation_is_reported(self) -> None:
         self.sheet("Transactions", lambda xml: re.sub(r'<dataValidation [^>]*sqref="I5:I5004">.*?</dataValidation>',
