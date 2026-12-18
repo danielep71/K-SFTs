@@ -108,6 +108,10 @@ to v1.0.0.
   input column the engine reads has a validation with its messages; after
   every LibreOffice scenario, the shading is compared with the errors on
   Checks, both ways. Nothing changes in what the engine accepts or reports.
+  The rules read the FX codes and the netting-set IDs through the workbook
+  names `FX_Codes` and `NettingSet_IDs` and hold no array constant: Excel does
+  not open a workbook whose conditional format refers to another sheet or
+  holds one, which the gate now reports on every sheet.
 - A navigation bar in column A of every sheet, and a triangle that hides and
   shows it (#341). The bar lists the 18 sheets in six sections (Start,
   Inputs, Outputs, Reconciliation, Tests, Reference), each sheet a button with

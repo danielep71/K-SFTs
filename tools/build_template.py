@@ -889,6 +889,8 @@ if [code for code, *_ in PARAMS] != list(input_rules.PARAMETERS):
 INPUT_GEOMETRY = input_rules.Geometry(
     netting_sets=input_rules.Rows(HDR_NS + 2, last_ns + 1), transactions=input_rules.Rows(HDR_TX + 2, last_tx + 1),
     haircuts=HC_ROWS, risk_weights=RW_ROWS, fx=FX_ROWS)
+for range_name, refers_to in input_rules.range_names(INPUT_GEOMETRY).items():
+    wb.define_name(range_name, "=" + refers_to)  # the tables the rules read on another sheet
 SHADED_SHEETS = {"NettingSets": ns, "Transactions": tx, "Params": prm}
 for shading in input_rules.rules(INPUT_GEOMETRY):
     SHADED_SHEETS[shading.sheet].conditional_format(

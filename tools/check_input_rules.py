@@ -13,7 +13,10 @@ Reads src/workbook/SFT_Template.xlsx as XML and checks the input sheets
   every parameter of Params too, and the error message of a parameter with a regulatory
   value gives it;
 - no formula of a conditional format or a data validation of the input sheets is longer
-  than Excel's dialogs take (input_rules.FORMULA_LIMIT characters).
+  than Excel's dialogs take (input_rules.FORMULA_LIMIT characters);
+- no formula of a conditional format, on any sheet, refers to another sheet or holds an array
+  constant, which keep Excel from opening the workbook, and the workbook names the rules read another
+  sheet through (input_rules.range_names) refer to their tables.
 
 Static: Excel is not run. Whether the shading matches what the engine rejects is checked by
 tools/run_scenarios.py, in LibreOffice, after every workbook scenario.
@@ -84,6 +87,33 @@ def defined_names(package: zipfile.ZipFile) -> dict[str, tuple[str, str, int]]:
         if match and "localSheetId" not in item.attrib:
             found[item.attrib["name"]] = (match.group(1), match.group(2), int(match.group(3)))
     return found
+
+
+def range_names(package: zipfile.ZipFile) -> dict[str, str]:
+    """Workbook name: what it refers to, without quotes, for the names of the whole workbook."""
+    workbook = ElementTree.fromstring(package.read("xl/workbook.xml"))
+    return {item.attrib["name"]: (item.text or "").replace("'", "")
+            for item in workbook.iter(MAIN + "definedName") if "localSheetId" not in item.attrib}
+
+
+def excel_problem(formula: str) -> str | None:
+    """Why Excel would not open a conditional format with this formula, if it would not."""
+    if "!" in formula:
+        return "refers to another sheet (use a workbook name)"
+    if "{" in formula:
+        return "holds an array constant"
+    return None
+
+
+def check_openable(package: zipfile.ZipFile, parts: dict[str, str], findings: list[Finding]) -> None:
+    """Report a conditional format, on any sheet, that would keep Excel from opening the workbook."""
+    for name, part in parts.items():
+        for item in ElementTree.fromstring(package.read(part)).iter(MAIN + "conditionalFormatting"):
+            for formula in item.iter(MAIN + "formula"):
+                problem = excel_problem(formula.text or "")
+                if problem:
+                    findings.append(Finding(TEMPLATE, None, f"{name}!{item.attrib.get('sqref', '?')}: a conditional "
+                                            f"format {problem}, which keeps Excel from opening the workbook"))
 
 
 def geometry(names: dict[str, tuple[str, str, int]], root: Path) -> input_rules.Geometry:
@@ -191,12 +221,18 @@ def check(root: Path) -> tuple[list[Finding], int, int]:
             return findings, 0, 0
         g = geometry(names, root)
         rules = input_rules.rules(g)
+        found_ranges = range_names(package)
+        for range_name, refers_to in input_rules.range_names(g).items():
+            if found_ranges.get(range_name) != refers_to.replace("'", ""):
+                findings.append(Finding(TEMPLATE, None, f"workbook name {range_name} must refer to {refers_to}, "
+                                        f"not {found_ranges.get(range_name, 'nothing')}"))
         for rule in rules:
             if rule.message not in engine:
                 findings.append(Finding(RULES, None, f"rule {rule.id} cites {rule.message!r}, which {ENGINE} "
                                         "does not write"))
         formats = shade_formats(package)
         parts = sheet_parts(package)
+        check_openable(package, parts, findings)
         shaded = checked = 0
         for name in INPUT_SHEETS:
             if name not in parts:
