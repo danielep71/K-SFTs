@@ -90,7 +90,8 @@ to v1.0.0.
   no results (stopped, inputs validated, outputs cleared, no run yet).
   Printing still does not mark the workbook as changed. On Home, column D
   is wider (155), so that every step of a run fits on one line, and the
-  spare column past the bands (I) is narrow (4).
+  spare column past the bands (I) is narrow (4). The steps of a run keep a
+  height of one line each, so that Excel does not size the longest for two.
 - The input sheets shade a wrong input where it is typed or pasted, before a
   run (#372). A conditional format, which also sees a pasted value, shades in
   light red each value the engine would reject: a repeated netting-set ID

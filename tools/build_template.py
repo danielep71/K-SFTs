@@ -1651,6 +1651,9 @@ section(home, 10, 2, 3, "Steps of a run")
 for k, (tab, text) in enumerate(HOME_STEPS):
     home.write_url(11 + k, 2, f"internal:'{tab}'!A1", F["link"], f"Go to {tab}")
     home.write(11 + k, 3, text, F["home_v"])
+    # One line each, set as a height of its own (xlsxwriter leaves out one equal to the default, 15),
+    # or Excel sizes the wrapped step 7 for two lines
+    home.set_row(11 + k, 15.75)
 section(home, 20, 2, 3, "State of the workbook")
 home.write(21, 2, "Version", F["dash_k"])
 home.write(21, 3, f"K-SFTs {(ROOT / 'VERSION').read_text(encoding='utf-8').strip()}, the version of this template "
