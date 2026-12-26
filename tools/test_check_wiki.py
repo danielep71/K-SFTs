@@ -146,6 +146,12 @@ class Structure(Fixture):
         self.page("_Sidebar", "[Home](Home)\n- [Inputs](Inputs.md#-params)\n")
         self.assertEqual(self.findings(), [])
 
+    def test_file_name_with_spaces(self) -> None:
+        self.page("Workbook/Getting Started", BANNER + "# Getting started\n")
+        self.page("_Sidebar", "[Home](Home)\n- [Inputs](Inputs)\n- [Start](Getting-Started)\n")
+        self.home("[a](Getting-Started) [b](Getting%20Started)\n")
+        self.assertEqual(self.findings(), [])
+
     def test_duplicate_page(self) -> None:
         self.page("Other/Inputs", BANNER + "# Inputs\n")
         self.assertIn("page `Inputs` is also", self.findings()[0])

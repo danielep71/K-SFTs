@@ -66,7 +66,8 @@ class Wiki:
         for path in sorted(root.rglob("*.md")):
             if ".git" in path.relative_to(root).parts:
                 continue
-            name = path.stem
+            # GitHub serves `Getting Started.md` as the page `Getting-Started`
+            name = path.stem.replace(" ", "-")
             if name in wiki.pages:
                 wiki.duplicates.append(f"{path.relative_to(root).as_posix()}: page `{name}` "
                                        f"is also {wiki.pages[name].relative_to(root).as_posix()}")
