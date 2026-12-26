@@ -32,13 +32,13 @@ ROOT = Path(__file__).resolve().parents[1]
 CORE = "src/core/"
 HOSTS = ("src/workbook/", "src/modules/")
 EXCEL_NAMES = frozenset(name.casefold() for name in (
-    "ActiveCell", "ActiveSheet", "ActiveWorkbook", "Application", "Cells", "Chart", "Charts",
+    "ActiveCell", "ActiveSheet", "ActiveWorkbook", "Application", "Cells", "Chart", "Charts", "Excel",
     "ListObject", "ListObjects", "PivotTable", "Range", "Selection", "Shape", "Shapes",
     "Sheets", "ThisWorkbook", "Workbook", "Workbooks", "Worksheet", "WorksheetFunction",
     "Worksheets"))
 RANGE_MEMBERS = re.compile(r"\.(Value2|Offset|Resize|NumberFormat|Font|Interior|ClearContents|EntireRow|"
                            r"EntireColumn|Formula|FormulaR1C1|Address|CurrentRegion|End)\b", re.IGNORECASE)
-EXCEL_CONSTANT = re.compile(r"\bxl[A-Z]\w*")
+EXCEL_CONSTANT = re.compile(r"\bxl[A-Z]\w*", re.IGNORECASE)
 IDENTIFIER = re.compile(r"(?<![\w.])([A-Za-z_]\w*)")
 QUALIFIER = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\.")
 NAME_LINE = re.compile(r'^Attribute VB_Name = "([^"]+)"', re.MULTILINE)
