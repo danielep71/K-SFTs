@@ -42,6 +42,11 @@ VALID = {
     "own-procedure-named-like-a-host-one": "Private Function SheetValue() As Long\nEnd Function\n"
                                            "Private Sub Use()\n    Debug.Print SheetValue()\nEnd Sub\n",
     "private-host-procedure-name": "Private Sub Use()\n    Dim Hidden As Long\nEnd Sub\n",
+    "parameter-named-like-a-host-procedure": "Private Function Echo(ByVal SheetValue As Double) As Double\n"
+                                             "    Echo = SheetValue\nEnd Function\n",
+    "local-named-like-a-host-procedure": "Private Sub Use()\n    Dim Total As Double, SheetValue As Double\n"
+                                         "    Total = SheetValue\nEnd Sub\n",
+    "brackets-only-in-strings": "Private Sub Use()\n    Debug.Print \"outside [0, 1]\"\nEnd Sub\n",
     "identifier-containing-a-name": "Private Sub Use()\n    Dim RangeCount As Long\n    Dim Rows As Long\nEnd Sub\n",
 }
 
@@ -63,6 +68,10 @@ INVALID = {
                                "names the Excel object 'Excel'"),
     "library-qualified-application": ("Private Sub Use()\n    Excel.Application.ScreenUpdating = False\nEnd Sub\n",
                                       "names the Excel object 'Excel'"),
+    "bracket-cell": ("Private Sub Use()\n    [A1] = 1\nEnd Sub\n",
+                     "evaluates a [...] expression on the worksheet"),
+    "bracket-range": ("Private Sub Use()\n    Debug.Print [A1:B2].Rows.Count\nEnd Sub\n",
+                      "evaluates a [...] expression on the worksheet"),
     "qualified-host-call": ("Private Sub Use()\n    Debug.Print M_Host.SheetValue(\"A\")\nEnd Sub\n",
                             "calls into M_Host, outside src/core"),
     "unqualified-host-call": ("Private Sub Use()\n    Debug.Print SheetValue(\"A\")\nEnd Sub\n",

@@ -41,6 +41,8 @@ RANGE_MEMBERS = re.compile(r"\.(Value2|Offset|Resize|NumberFormat|Font|Interior|
 EXCEL_CONSTANT = re.compile(r"\bxl[A-Z]\w*", re.IGNORECASE)
 IDENTIFIER = re.compile(r"(?<![\w.])([A-Za-z_]\w*)")
 QUALIFIER = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\.")
+DECLARED = re.compile(r"\b(?:Dim|Static|ReDim(?:\s+Preserve)?|Const)\s+([A-Za-z_]\w*)|"
+                      r"\b([A-Za-z_]\w*)(?=(?:\s*\([^()]*\))?\s+As\b)", re.IGNORECASE)
 NAME_LINE = re.compile(r'^Attribute VB_Name = "([^"]+)"', re.MULTILINE)
 PUBLIC_PROCEDURE = re.compile(r"^\s*Public\s+(?:Static\s+)?(?:Sub|Function|Property\s+(?:Get|Let|Set))\s+"
                               r"([A-Za-z_]\w*)", re.IGNORECASE | re.MULTILINE)
@@ -68,12 +70,18 @@ def host_names(root: Path, components: list[str]) -> tuple[dict[str, str], dict[
 
 def analyze(path: str, text: str, modules: dict[str, str], procedures: dict[str, str]) -> list[Finding]:
     """Findings for one component of src/core."""
+    units = [unit for unit in logical_units(text.split("\n"), blank_strings=True)
+             if not unit[3].lstrip().startswith("Attribute ")]
+    # The component's own procedures, variables, constants and parameters (anywhere in it) are
+    # not calls into src/workbook or src/modules, even when they share a name with one there.
     own = {name.casefold() for name in PROCEDURE.findall(text)}
+    own.update(name.casefold() for _, _, _, code in units
+               for match in DECLARED.finditer(code) for name in match.groups() if name)
     findings: list[Finding] = []
-    for line, _, _, code in logical_units(text.split("\n"), blank_strings=True):
-        if code.lstrip().startswith("Attribute "):
-            continue
+    for line, _, _, code in units:
         problems: list[str] = []
+        if "[" in code:
+            problems.append("evaluates a [...] expression on the worksheet")
         for match in IDENTIFIER.finditer(code):
             word = match.group(1).casefold()
             if word in EXCEL_NAMES:
