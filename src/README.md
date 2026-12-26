@@ -6,7 +6,7 @@ Production VBA source: the only input to the K-SFTs workbook. It holds the
 `core/CORE_Config.bas`, `core/CORE_Engine.bas`, `core/CORE_Reconcile.bas` (the
 comparison with a bank's figures, [docs/methodology/RECONCILIATION.md](../docs/methodology/RECONCILIATION.md)),
 `core/CORE_BankFile.bas` (the reading of a bank file, [docs/methodology/BANK_FILES.md](../docs/methodology/BANK_FILES.md)),
-`core/CORE_Util.bas`, `modules/SFT_Formulas.bas`, `workbook/M_Main.bas`,
+`core/CORE_Util.bas`, `core/CORE_Formulas.bas` (the calculation of the `SFT_*` functions), `modules/SFT_Formulas.bas`, `workbook/M_Main.bas`,
 `workbook/M_Reconcile.bas` (the sheet side of that comparison and of a bank file's load), `workbook/M_Ribbon.bas` (the callbacks of the Ribbon tab,
 defined by `workbook/customUI14.xml` and drawn with `workbook/ribbon-icons/`,
 [docs/RIBBON.md](../docs/RIBBON.md)) and the template
@@ -18,7 +18,7 @@ differs where [PROTOTYPE.md](../docs/methodology/PROTOTYPE.md) lists it.
 | Location | Holds | Rule |
 | --- | --- | --- |
 | `core/` | Calculation engine | Never touches Excel; every standard module declares `Option Private Module` |
-| `modules/` | Public facade | Validates inputs and delegates to `core/`; supported declarations are listed in [docs/PUBLIC_API.txt](../docs/PUBLIC_API.txt). Until #249, `SFT_Formulas` holds the formulas itself ([architecture waiver](../docs/methodology/SUPPORT_MATRIX.md#architecture-waiver)) |
+| `modules/` | Public facade | Validates inputs and delegates to `core/`; supported declarations are listed in [docs/PUBLIC_API.txt](../docs/PUBLIC_API.txt). `SFT_Formulas` reads a range argument as its values and delegates to `core/CORE_Formulas`, which `CORE_Engine` calls too (#249) |
 | `classes/` | Class modules | Status stated in each class header |
 | `workbook/` | Document modules, `M_` standard modules and the macro-free workbook template | Host glue only; no calculation logic |
 | `forms/` | UserForms, `.frm` beside its `.frx` | Only if a form is needed |

@@ -66,7 +66,7 @@ Option Private Module
 '
 ' DEPENDENCIES
 '   CORE_Config for the layout, CORE_Util for conversions and sheet access,
-'   SFT_Formulas for the holding period, haircut scaling, both exposure
+'   CORE_Formulas for the holding period, haircut scaling, both exposure
 '   formulas, the net and gross exposures, the issue count and the own
 '   funds requirement.
 '
@@ -96,9 +96,9 @@ Option Private Module
 '
 ' KNOWN DEVIATION
 '   This module lives in src/core but reads and writes worksheets, which
-'   the repository structure reserves for src/workbook, calls SFT_Formulas
-'   in src/modules, and keeps module state (PRIVATE STATE below), which the
-'   house style excludes from src/core.
+'   the repository structure reserves for src/workbook, and keeps module
+'   state (PRIVATE STATE below), which the house style excludes from
+'   src/core.
 '
 ' COMPATIBILITY
 '   Excel VBA; no references beyond the defaults.
@@ -107,7 +107,7 @@ Option Private Module
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3904,13 +3904,13 @@ Private Sub CheckHoldingOverride( _
 '   An unused override is a WARNING.
 '
 ' DEPENDENCIES
-'   MinimumHolding, Checked, SFT_HoldingPeriod; CORE_Util for Min2.
+'   MinimumHolding, Checked, CORE_Formulas.HoldingPeriod; CORE_Util for Min2.
 '
 ' NOTES
 '   Disputes are left out of the minimum compared.
 '
 ' UPDATED
-'   2026-10-29
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3935,8 +3935,8 @@ Private Sub CheckHoldingOverride( _
             Else
                 Minimum = Min2(pHoldRepo, pHoldCMT)
             End If
-            Minimum = Checked(SFT_HoldingPeriod(Minimum, .LargeOrIlliquid, False, 0#, pHoldLarge), _
-                "SFT_HoldingPeriod")
+            Minimum = Checked(CORE_Formulas.HoldingPeriod(Minimum, .LargeOrIlliquid, False, 0#, pHoldLarge), _
+                "CORE_Formulas.HoldingPeriod")
         'Warn when the override is below it
             If .HoldingOverride < Minimum Then
                 LogMsg SEV_WARN, SH_NS, .ID, "Holding period override " & .HoldingOverride & _
@@ -4130,19 +4130,19 @@ Private Sub ComputeNettingSets()
 '     them to the totals of its regime; counts the others as withheld
 '
 ' ERROR POLICY
-'   Raises ERR_FORMULA_DOMAIN through Checked when an SFT_ function
+'   Raises ERR_FORMULA_DOMAIN through Checked when a CORE_Formulas function
 '   returns an error value.
 '
 ' DEPENDENCIES
 '   HoldingFor, ApplyHaircut, AddToPositions, AddToTransaction,
 '   FinishNetted, FinishSingles, RegimeIndex, Checked;
-'   SFT_CapitalRequirement.
+'   CORE_Formulas.CapitalRequirement.
 '
 ' NOTES
-'   The RWA is SFT_CapitalRequirement with a capital ratio of 1.
+'   The RWA is CORE_Formulas.CapitalRequirement with a capital ratio of 1.
 '
 ' UPDATED
-'   2026-10-26
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4228,9 +4228,10 @@ Private Sub ComputeNettingSets()
                 RegimeSlot = RegimeIndex(.Regime)
                 mRegSets(RegimeSlot) = mRegSets(RegimeSlot) + 1
                 If .Status = "VALID" Then
-                    .RWA = Checked(SFT_CapitalRequirement(.EStar, .RiskWeight, 1#), "SFT_CapitalRequirement")
-                    .OwnFunds = Checked(SFT_CapitalRequirement(.EStar, .RiskWeight, pCapRatio), _
-                        "SFT_CapitalRequirement")
+                    .RWA = Checked(CORE_Formulas.CapitalRequirement(.EStar, .RiskWeight, 1#), _
+                        "CORE_Formulas.CapitalRequirement")
+                    .OwnFunds = Checked(CORE_Formulas.CapitalRequirement(.EStar, .RiskWeight, pCapRatio), _
+                        "CORE_Formulas.CapitalRequirement")
                     mRegValid(RegimeSlot) = mRegValid(RegimeSlot) + 1
                     mRegEStar(RegimeSlot) = mRegEStar(RegimeSlot) + .EStar
                     mRegRWA(RegimeSlot) = mRegRWA(RegimeSlot) + .RWA
@@ -4301,7 +4302,7 @@ Private Function HoldingFor( _
 '   CRE22.57-22.58; CRR Art. 192(3), 224(2), 285(3)-(4).
 '
 ' UPDATED
-'   2026-10-25
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4309,8 +4310,8 @@ Private Function HoldingFor( _
 '------------------------------------------------------------------------------
     'Apply the netting set's drivers to the minimum of the types covered
         With mNS(Ns)
-            HoldingFor = Checked(SFT_HoldingPeriod(MinimumHolding(RepoStyle, CapitalMarket), .LargeOrIlliquid, _
-                .Disputes, .HoldingOverride, pHoldLarge), "SFT_HoldingPeriod")
+            HoldingFor = Checked(CORE_Formulas.HoldingPeriod(MinimumHolding(RepoStyle, CapitalMarket), _
+                .LargeOrIlliquid, .Disputes, .HoldingOverride, pHoldLarge), "CORE_Formulas.HoldingPeriod")
         End With
 
 End Function
@@ -4355,11 +4356,11 @@ Private Sub ApplyHaircut( _
 '     currency haircut when its currency differs from ExposureCcy
 '
 ' ERROR POLICY
-'   Raises ERR_FORMULA_DOMAIN through Checked when SFT_ScaledHaircut
+'   Raises ERR_FORMULA_DOMAIN through Checked when CORE_Formulas.ScaledHaircut
 '   returns an error value.
 '
 ' DEPENDENCIES
-'   Checked, SFT_ScaledHaircut.
+'   Checked, CORE_Formulas.ScaledHaircut.
 '
 ' NOTES
 '   None
@@ -4368,7 +4369,7 @@ Private Sub ApplyHaircut( _
 '   CRE22.46, 22.52, 22.59-22.60; CRR Art. 223, 224, 226, 227.
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4383,16 +4384,16 @@ Private Sub ApplyHaircut( _
             .Hfx = 0#
         'Scale the haircut unless the 0% haircut applies
             If Not mNS(.NsIndex).ZeroHaircut Then
-                .H = Checked(SFT_ScaledHaircut(.H10, HoldingBD, mNS(.NsIndex).RemarginBD, pHcBase), _
-                    "SFT_ScaledHaircut")
+                .H = Checked(CORE_Formulas.ScaledHaircut(.H10, HoldingBD, mNS(.NsIndex).RemarginBD, pHcBase), _
+                    "CORE_Formulas.ScaledHaircut")
             End If
         'Adjust the value up when lent; down, with any currency haircut, when received
             If .Sign > 0 Then
                 .Adjusted = .Value * (1# + .H)
             Else
                 If VBA.Len(ExposureCcy) > 0 And .Ccy <> ExposureCcy And Not mNS(.NsIndex).ZeroHaircut Then
-                    .Hfx = Checked(SFT_ScaledHaircut(pHfx, HoldingBD, mNS(.NsIndex).RemarginBD, pHcBase), _
-                        "SFT_ScaledHaircut")
+                    .Hfx = Checked(CORE_Formulas.ScaledHaircut(pHfx, HoldingBD, mNS(.NsIndex).RemarginBD, pHcBase), _
+                        "CORE_Formulas.ScaledHaircut")
                 End If
                 .Adjusted = .Value * (1# - .H - .Hfx)
             End If
@@ -4779,12 +4780,12 @@ Private Sub FinishOneNetted( _
 '     idiosyncratic terms and E*
 '
 ' ERROR POLICY
-'   Raises ERR_FORMULA_DOMAIN through Checked when an SFT_ function
+'   Raises ERR_FORMULA_DOMAIN through Checked when a CORE_Formulas function
 '   returns an error value.
 '
 ' DEPENDENCIES
-'   Checked, SFT_ScaledHaircut, SFT_NetExposure, SFT_GrossExposure,
-'   SFT_IssueCount, SFT_ExposureNetted.
+'   Checked, CORE_Formulas.ScaledHaircut, CORE_Formulas.NetExposure, CORE_Formulas.GrossExposure,
+'   CORE_Formulas.IssueCount, CORE_Formulas.ExposureNetted.
 '
 ' NOTES
 '   A 0% haircut netting set takes no currency haircut.
@@ -4793,7 +4794,7 @@ Private Sub FinishOneNetted( _
 '   CRE22.64-22.65; CRR Art. 220(3).
 '
 ' UPDATED
-'   2026-10-25
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4843,7 +4844,8 @@ Private Sub FinishOneNetted( _
         With mNS(Ns)
         'Scale the currency haircut unless the 0% haircut applies
             If Not .ZeroHaircut Then
-                Hfx = Checked(SFT_ScaledHaircut(pHfx, .HoldingBD, .RemarginBD, pHcBase), "SFT_ScaledHaircut")
+                Hfx = Checked(CORE_Formulas.ScaledHaircut(pHfx, .HoldingBD, .RemarginBD, pHcBase), _
+                    "CORE_Formulas.ScaledHaircut")
             End If
         'Set the haircut of each currency position; add the FX term of the
         'currencies other than the settlement currency
@@ -4864,9 +4866,9 @@ Private Sub FinishOneNetted( _
             If Issues > 0 Then
                 ReDim Preserve Es(1 To Issues)
                 ReDim Preserve Hs(1 To Issues)
-                .NetExposure = Checked(SFT_NetExposure(Es, Hs), "SFT_NetExposure")
-                .GrossExposure = Checked(SFT_GrossExposure(Es, Hs), "SFT_GrossExposure")
-                .IssueCount = VBA.CLng(Checked(SFT_IssueCount(Es, pThreshold), "SFT_IssueCount"))
+                .NetExposure = Checked(CORE_Formulas.NetExposure(Es, Hs), "CORE_Formulas.NetExposure")
+                .GrossExposure = Checked(CORE_Formulas.GrossExposure(Es, Hs), "CORE_Formulas.GrossExposure")
+                .IssueCount = VBA.CLng(Checked(CORE_Formulas.IssueCount(Es, pThreshold), "CORE_Formulas.IssueCount"))
             End If
         'Calculate the systematic and idiosyncratic terms
             .SystematicTerm = pNetW * .NetExposure
@@ -4874,8 +4876,8 @@ Private Sub FinishOneNetted( _
                 .IdiosyncraticTerm = pGrossW * .GrossExposure / Sqr(.IssueCount)
             End If
         'Calculate E*
-            .EStar = Checked(SFT_ExposureNetted(.SumE, .SumC, .NetExposure, .GrossExposure, .IssueCount, _
-                .FXTerm, pNetW, pGrossW), "SFT_ExposureNetted")
+            .EStar = Checked(CORE_Formulas.ExposureNetted(.SumE, .SumC, .NetExposure, .GrossExposure, .IssueCount, _
+                .FXTerm, pNetW, pGrossW), "CORE_Formulas.ExposureNetted")
         End With
 
 End Sub
@@ -4904,22 +4906,22 @@ Private Sub FinishSingles()
 '
 ' BEHAVIOR
 '   - Derives the basket haircuts of each transaction from its sums
-'   - Calculates its E* with SFT_ExposureSingle
+'   - Calculates its E* with CORE_Formulas.ExposureSingle
 '   - Adds its sums and E* to its netting set and keeps the longest holding
 '     period and its haircut scale
 '
 ' ERROR POLICY
-'   Raises ERR_FORMULA_DOMAIN through Checked when SFT_ExposureSingle
+'   Raises ERR_FORMULA_DOMAIN through Checked when CORE_Formulas.ExposureSingle
 '   returns an error value.
 '
 ' DEPENDENCIES
-'   Checked, SFT_ExposureSingle; CORE_Util for Max2.
+'   Checked, CORE_Formulas.ExposureSingle; CORE_Util for Max2.
 '
 ' NOTES
 '   Negative basket haircuts are passed as 0.
 '
 ' METHOD
-'   The basket haircuts passed to SFT_ExposureSingle are the value-weighted
+'   The basket haircuts passed to CORE_Formulas.ExposureSingle are the value-weighted
 '   averages of the legs' haircuts [CRE22.55], so E(1 + He) and
 '   C(1 - Hc - Hfx) equal the sums over the legs already kept in EAdjusted
 '   and CAdjusted.
@@ -4928,7 +4930,7 @@ Private Sub FinishSingles()
 '   CRE22.46, 22.55; CRR Art. 223.
 '
 ' UPDATED
-'   2026-10-25
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4961,8 +4963,8 @@ Private Sub FinishSingles()
                             HfxAvg = .FXTerm / .C
                             HcAvg = (.C - .CAdjusted - .FXTerm) / .C
                         End If
-                        .EStar = Checked(SFT_ExposureSingle(.E, Max2(HeAvg, 0#), .C, Max2(HcAvg, 0#), _
-                            Max2(HfxAvg, 0#)), "SFT_ExposureSingle")
+                        .EStar = Checked(CORE_Formulas.ExposureSingle(.E, Max2(HeAvg, 0#), .C, Max2(HcAvg, 0#), _
+                            Max2(HfxAvg, 0#)), "CORE_Formulas.ExposureSingle")
                         mNS(Ns).SumE = mNS(Ns).SumE + .E
                         mNS(Ns).SumC = mNS(Ns).SumC + .C
                         mNS(Ns).FXTerm = mNS(Ns).FXTerm + .FXTerm
@@ -4986,10 +4988,10 @@ Private Function Checked( _
 '                            CHECK A FORMULA RESULT
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Return the number an SFT_* function gave the engine. The engine checks
-'   every input before calling them, so an error value here means a defect:
-'   the run stops with ERR_FORMULA_DOMAIN rather than writing a wrong
-'   figure.
+'   Return the number a CORE_Formulas function gave the engine. The
+'   engine checks every input before calling them, so an error value here
+'   means a defect: the run stops with ERR_FORMULA_DOMAIN rather than
+'   writing a wrong figure.
 '
 ' ERROR POLICY
 '   Raises ERR_FORMULA_DOMAIN for an error value.

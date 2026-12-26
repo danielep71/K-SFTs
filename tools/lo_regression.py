@@ -47,7 +47,8 @@ import uno  # type: ignore[import-not-found,unused-ignore]
 from com.sun.star.beans import PropertyValue  # type: ignore[import-not-found,unused-ignore]
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ["src/core/CORE_Config.bas", "src/core/CORE_Util.bas", "src/modules/SFT_Formulas.bas",
+MODULES = ["src/core/CORE_Config.bas", "src/core/CORE_Util.bas", "src/core/CORE_Formulas.bas",
+           "src/modules/SFT_Formulas.bas",
            "src/core/CORE_Engine.bas", "src/core/CORE_BankFile.bas", "src/core/CORE_Reconcile.bas",
            "src/workbook/M_Reconcile.bas", "src/workbook/M_Main.bas"]
 RESULT_COLUMNS = {7: "holding_bd", 10: "sum_e", 11: "sum_c", 12: "net", 13: "gross", 14: "n", 15: "systematic",

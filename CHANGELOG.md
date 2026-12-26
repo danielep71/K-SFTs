@@ -261,6 +261,16 @@ without a release, and of *v1.0.0 - First supported release*, in progress.
 
 ### Changed
 
+- The calculation of the eight `SFT_*` functions moves into the core, in the
+  new module `src/core/CORE_Formulas.bas`, first step of #249. `SFT_Formulas`
+  keeps the worksheet functions, with the same names, arguments and results
+  (`docs/PUBLIC_API.txt`): it reads a range argument as its values and calls
+  `CORE_Formulas`, which `CORE_Engine` now calls instead of the facade. The
+  core module uses no Excel constant (its error codes are the values of
+  `#NUM!`, `#VALUE!` and `#REF!`) and no range. No result changes: the
+  LibreOffice regression (118 figures), the function cases and the workbook
+  scenarios are unchanged. Not yet run in Excel.
+
 - Quote the FX rates of Params as the market does (#397, behavior change).
   The rate column of the FX table is now **units of the currency per 1 unit
   of the reporting currency**, so with a EUR reporting currency EUR/USD 1.16

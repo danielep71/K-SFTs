@@ -9,12 +9,12 @@ Option Explicit
 ' PURPOSE
 '   Provide the building blocks of the exposure value of securities
 '   financing transactions (SFTs) under the financial collateral
-'   comprehensive method, with supervisory haircuts, as public functions
+'   comprehensive method, with supervisory haircuts, as worksheet functions
 '
 ' WHY THIS EXISTS
-'   The engine calls these functions, and they can also be entered in
-'   worksheet cells as user-defined functions, so every intermediate figure
-'   can be checked independently
+'   The public facade of CORE_Formulas: the functions can be entered in
+'   worksheet cells, so every intermediate figure of the engine can be
+'   checked independently with the same calculation (#249)
 '
 ' INPUTS
 '   None at module level
@@ -30,8 +30,9 @@ Option Explicit
 '       set (SFT_NetExposure, SFT_GrossExposure, SFT_IssueCount,
 '       SFT_ExposureNetted)
 '     - capital: the own funds requirement (SFT_CapitalRequirement)
-'     - private helpers that read ranges and arrays (ReadPairs, Flatten,
-'       ElementIsNumber)
+'     - a private helper that reads a range as its values (CellValues)
+'   Each function delegates to the function of CORE_Formulas with the same
+'   name without the SFT_ prefix.
 '
 ' ERROR POLICY
 '   Each function checks the domain of its inputs, stated in its INPUTS
@@ -40,13 +41,14 @@ Option Explicit
 '   #VALUE! for a value that is not a number where one is needed, #REF! for
 '   ranges of different sizes, and the error itself for an error value in a
 '   range. A VBA caller receives the same error value in the Variant result
-'   and tests it with IsError; CORE_Engine stops the run when it receives
-'   one. An overflow beyond the range of a Double also gives #NUM!. A
-'   Boolean is not a number: TRUE or FALSE in a range gives #VALUE!.
+'   and tests it with IsError. An overflow beyond the range of a Double
+'   also gives #NUM!. A Boolean is not a number: TRUE or FALSE in a range
+'   gives #VALUE!. The calculation and these checks are those of
+'   CORE_Formulas.
 '
 ' DEPENDENCIES
-'   VBA runtime and the Excel error constants (xlErrNum, xlErrValue,
-'   xlErrRef); no WorksheetFunction, so results do not depend on the Excel
+'   CORE_Formulas; Range.Value (late bound) and the Excel error constant
+'   xlErrNum; no WorksheetFunction, so results do not depend on the Excel
 '   version or the locale.
 '
 ' NOTES
@@ -73,7 +75,7 @@ Option Explicit
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-10-29
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 
@@ -102,9 +104,8 @@ Public Function SFT_HoldingPeriod( _
 '     at least OverrideBD when one is given, then doubled for Disputes.
 '
 ' WHY THIS EXISTS
-'   The supervisory haircuts are scaled to the holding period (see
-'   SFT_ScaledHaircut), which depends on the transaction type, the size and
-'   liquidity of the netting set, supervisory overrides and past disputes
+'   The worksheet function of CORE_Formulas.HoldingPeriod: the public
+'   contract listed in docs/PUBLIC_API.txt, kept in the facade (#249)
 '
 ' INPUTS
 '   MinimumBD
@@ -133,17 +134,13 @@ Public Function SFT_HoldingPeriod( _
 '   doubling beyond the range of a Double.
 '
 ' BEHAVIOR
-'   Validates the inputs, starts from MinimumBD, raises it to LargeBD when
-'   LargeOrIlliquid and to OverrideBD when that is longer, then doubles it
-'   for Disputes. The floors are applied before the doubling, which applies
-'   to the holding period that would otherwise be used.
+'   Returns CORE_Formulas.HoldingPeriod for the same arguments
 '
 ' ERROR POLICY
-'   Never raises: returns #NUM! for an input outside its domain (checked
-'   before the overflow handler is enabled) and for an overflow
+'   Never raises: returns the error value of CORE_Formulas.HoldingPeriod
 '
 ' DEPENDENCIES
-'   VBA runtime (CVErr); Excel error constant xlErrNum
+'   CORE_Formulas.HoldingPeriod
 '
 ' NOTES
 '   None
@@ -153,7 +150,7 @@ Public Function SFT_HoldingPeriod( _
 '   minimum for a netting set holding both types is in CRE22.58 only.
 '
 ' UPDATED
-'   2026-10-29
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -161,59 +158,13 @@ Public Function SFT_HoldingPeriod( _
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "SFT_Formulas.SFT_HoldingPeriod"
 
-    Dim Holding                 As Double       'Holding period being built, business days
-
-'------------------------------------------------------------------------------
-' VALIDATE INPUTS
-'------------------------------------------------------------------------------
-    'Return #NUM! for an input outside its domain
-        If MinimumBD < 1# Or OverrideBD < 0# Or LargeBD < 1# Then
-            SFT_HoldingPeriod = CVErr(xlErrNum)
-            Exit Function
-        End If
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Turn an overflow into #NUM!
-        On Error GoTo Overflowed
-
-'------------------------------------------------------------------------------
-' CALCULATE
-'------------------------------------------------------------------------------
-    'Start from the minimum holding period of the transaction type
-        Holding = MinimumBD
-    'Apply the floor for a large or illiquid netting set
-        If LargeOrIlliquid And LargeBD > Holding Then
-            Holding = LargeBD
-        End If
-    'Apply a longer holding period required by the supervisor or the bank
-        If OverrideBD > Holding Then
-            Holding = OverrideBD
-        End If
-    'Double the floored holding period after margin-call disputes
-        If Disputes Then
-            Holding = 2# * Holding
-        End If
-
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Return the holding period
-        SFT_HoldingPeriod = Holding
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-    'Exit before the error handler
-        Exit Function
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-Overflowed:
-    'Return #NUM! for an overflow
-        SFT_HoldingPeriod = CVErr(xlErrNum)
+    'Delegate to the core
+        SFT_HoldingPeriod = CORE_Formulas.HoldingPeriod( _
+            MinimumBD, LargeOrIlliquid, Disputes, OverrideBD, _
+            LargeBD)
 
 End Function
 
@@ -233,9 +184,8 @@ Public Function SFT_ScaledHaircut( _
 '     H = H10 * sqrt((N_R + T_M - 1) / BaseBD)
 '
 ' WHY THIS EXISTS
-'   The supervisory haircuts of the table assume a holding period of BaseBD
-'   business days with daily remargining; a transaction with another
-'   holding period or remargining frequency needs the scaled haircut
+'   The worksheet function of CORE_Formulas.ScaledHaircut: the public
+'   contract listed in docs/PUBLIC_API.txt, kept in the facade (#249)
 '
 ' INPUTS
 '   H10
@@ -257,14 +207,13 @@ Public Function SFT_ScaledHaircut( _
 '   overflow.
 '
 ' BEHAVIOR
-'   Validates the inputs, then applies the square-root-of-time formula
+'   Returns CORE_Formulas.ScaledHaircut for the same arguments
 '
 ' ERROR POLICY
-'   Never raises: returns #NUM! for an input outside its domain and for an
-'   overflow
+'   Never raises: returns the error value of CORE_Formulas.ScaledHaircut
 '
 ' DEPENDENCIES
-'   VBA runtime (CVErr, Sqr); Excel error constant xlErrNum
+'   CORE_Formulas.ScaledHaircut
 '
 ' NOTES
 '   None
@@ -276,7 +225,7 @@ Public Function SFT_ScaledHaircut( _
 '   columns for 5, 10 and 20 days only; other periods extend the formula.
 '
 ' UPDATED
-'   2026-10-26
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -285,38 +234,10 @@ Public Function SFT_ScaledHaircut( _
     Const PROC_NAME             As String = "SFT_Formulas.SFT_ScaledHaircut"
 
 '------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Turn an overflow into #NUM!
-        On Error GoTo Overflowed
-
-'------------------------------------------------------------------------------
-' VALIDATE INPUTS
-'------------------------------------------------------------------------------
-    'Return #NUM! for an input outside its domain
-        If H10 < 0# Or H10 > 1# Or HoldingBD < 1# Or RemarginBD < 1# Or BaseBD <= 0# Then
-            SFT_ScaledHaircut = CVErr(xlErrNum)
-            Exit Function
-        End If
-
-'------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Scale the haircut to the holding period and remargining frequency
-        SFT_ScaledHaircut = H10 * Sqr((RemarginBD + HoldingBD - 1#) / BaseBD)
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-    'Exit before the error handler
-        Exit Function
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-Overflowed:
-    'Return #NUM! for an overflow
-        SFT_ScaledHaircut = CVErr(xlErrNum)
+    'Delegate to the core
+        SFT_ScaledHaircut = CORE_Formulas.ScaledHaircut(H10, HoldingBD, RemarginBD, BaseBD)
 
 End Function
 
@@ -344,8 +265,8 @@ Public Function SFT_ExposureSingle( _
 '     E* = max(0, E * (1 + He) - C * (1 - Hc - Hfx))
 '
 ' WHY THIS EXISTS
-'   A transaction outside an eligible master netting agreement takes the
-'   exposure value of the single-transaction formula
+'   The worksheet function of CORE_Formulas.ExposureSingle: the public
+'   contract listed in docs/PUBLIC_API.txt, kept in the facade (#249)
 '
 ' INPUTS
 '   E
@@ -370,14 +291,13 @@ Public Function SFT_ExposureSingle( _
 '   an overflow.
 '
 ' BEHAVIOR
-'   Validates the inputs, applies the formula and floors the result at 0
+'   Returns CORE_Formulas.ExposureSingle for the same arguments
 '
 ' ERROR POLICY
-'   Never raises: returns #NUM! for an input outside its domain and for an
-'   overflow
+'   Never raises: returns the error value of CORE_Formulas.ExposureSingle
 '
 ' DEPENDENCIES
-'   VBA runtime (CVErr); Excel error constant xlErrNum
+'   CORE_Formulas.ExposureSingle
 '
 ' NOTES
 '   None
@@ -386,7 +306,7 @@ Public Function SFT_ExposureSingle( _
 '   CRE22.46; CRR Art. 223(2), (3), (5).
 '
 ' UPDATED
-'   2026-10-26
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -394,51 +314,11 @@ Public Function SFT_ExposureSingle( _
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "SFT_Formulas.SFT_ExposureSingle"
 
-    Dim Adjusted                As Double       'E(1 + He) - C(1 - Hc - Hfx)
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Turn an overflow into #NUM!
-        On Error GoTo Overflowed
-
-'------------------------------------------------------------------------------
-' VALIDATE INPUTS
-'------------------------------------------------------------------------------
-    'Return #NUM! for an input outside its domain
-        If E < 0# Or He < 0# Or C < 0# Or Hc < 0# Or Hfx < 0# Then
-            SFT_ExposureSingle = CVErr(xlErrNum)
-            Exit Function
-        End If
-
-'------------------------------------------------------------------------------
-' CALCULATE
-'------------------------------------------------------------------------------
-    'Apply the haircuts to the exposure and the collateral
-        Adjusted = E * (1# + He) - C * (1# - Hc - Hfx)
-    'Floor the exposure value at 0
-        If Adjusted < 0# Then
-            Adjusted = 0#
-        End If
-
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Return the fully adjusted exposure value
-        SFT_ExposureSingle = Adjusted
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-    'Exit before the error handler
-        Exit Function
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-Overflowed:
-    'Return #NUM! for an overflow
-        SFT_ExposureSingle = CVErr(xlErrNum)
+    'Delegate to the core
+        SFT_ExposureSingle = CORE_Formulas.ExposureSingle(E, He, C, Hc, Hfx)
 
 End Function
 
@@ -455,7 +335,8 @@ Public Function SFT_NetExposure( _
 '     net = | sum over issues s of E_s * H_s |
 '
 ' WHY THIS EXISTS
-'   The net exposure is one of the terms of SFT_ExposureNetted
+'   The worksheet function of CORE_Formulas.NetExposure: the public
+'   contract listed in docs/PUBLIC_API.txt, kept in the facade (#249)
 '
 ' INPUTS
 '   Es
@@ -472,16 +353,15 @@ Public Function SFT_NetExposure( _
 '   empty array, or the first error value found.
 '
 ' BEHAVIOR
-'   Reads both ranges with ReadPairs, sums E_s * H_s over the issues and
-'   returns the absolute value of the sum
+'   Reads Es and Hs as their values when a range is given (CellValues)
+'   and returns CORE_Formulas.NetExposure
 '
 ' ERROR POLICY
-'   Never raises: returns the worksheet error found by ReadPairs, and #NUM!
-'   for an overflow or an empty array
+'   Never raises: returns the error value of CORE_Formulas.NetExposure, and
+'   #NUM! for an error while reading a range
 '
 ' DEPENDENCIES
-'   ReadPairs; VBA runtime (Abs, CVErr, IsEmpty); Excel error constant
-'   xlErrNum
+'   CORE_Formulas.NetExposure; CellValues; Excel error constant xlErrNum
 '
 ' NOTES
 '   None
@@ -490,7 +370,7 @@ Public Function SFT_NetExposure( _
 '   CRE22.64-22.65; CRR Art. 220(3).
 '
 ' UPDATED
-'   2026-10-29
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -498,41 +378,17 @@ Public Function SFT_NetExposure( _
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "SFT_Formulas.SFT_NetExposure"
 
-    Dim Positions()             As Double       'E_s, flattened
-    Dim Haircuts()              As Double       'H_s, flattened
-    Dim Problem                 As Variant      'Error value found while reading; Empty for none
-    Dim Total                   As Double       'Running sum of E_s * H_s
-    Dim IssueIndex              As Long         'Issue
-
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    'Turn an overflow or an empty array into #NUM!
-        On Error GoTo Overflowed
-
-'------------------------------------------------------------------------------
-' READ INPUTS
-'------------------------------------------------------------------------------
-    'Read both ranges and return the first problem found
-        Problem = ReadPairs(Es, Hs, Positions, Haircuts)
-        If Not IsEmpty(Problem) Then
-            SFT_NetExposure = Problem
-            Exit Function
-        End If
-
-'------------------------------------------------------------------------------
-' CALCULATE
-'------------------------------------------------------------------------------
-    'Sum the haircut positions with their signs
-        For IssueIndex = 1 To UBound(Positions)
-            Total = Total + Positions(IssueIndex) * Haircuts(IssueIndex)
-        Next IssueIndex
+    'Turn an error while reading a range into #NUM!
+        On Error GoTo Failed
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Return the absolute value of the sum
-        SFT_NetExposure = Abs(Total)
+    'Delegate to the core, with the values of a range argument
+        SFT_NetExposure = CORE_Formulas.NetExposure(CellValues(Es), CellValues(Hs))
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -543,8 +399,8 @@ Public Function SFT_NetExposure( _
 '------------------------------------------------------------------------------
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
-Overflowed:
-    'Return #NUM! for an overflow or an empty array
+Failed:
+    'Return #NUM! for an error while reading a range
         SFT_NetExposure = CVErr(xlErrNum)
 
 End Function
@@ -562,7 +418,8 @@ Public Function SFT_GrossExposure( _
 '     gross = sum over issues s of |E_s| * H_s
 '
 ' WHY THIS EXISTS
-'   The gross exposure is one of the terms of SFT_ExposureNetted
+'   The worksheet function of CORE_Formulas.GrossExposure: the public
+'   contract listed in docs/PUBLIC_API.txt, kept in the facade (#249)
 '
 ' INPUTS
 '   Es
@@ -575,15 +432,15 @@ Public Function SFT_GrossExposure( _
 '   The gross exposure; the errors of SFT_NetExposure.
 '
 ' BEHAVIOR
-'   Reads both ranges with ReadPairs and sums |E_s| * H_s over the issues
+'   Reads Es and Hs as their values when a range is given (CellValues)
+'   and returns CORE_Formulas.GrossExposure
 '
 ' ERROR POLICY
-'   Never raises: returns the worksheet error found by ReadPairs, and #NUM!
-'   for an overflow or an empty array
+'   Never raises: returns the error value of CORE_Formulas.GrossExposure, and
+'   #NUM! for an error while reading a range
 '
 ' DEPENDENCIES
-'   ReadPairs; VBA runtime (Abs, CVErr, IsEmpty); Excel error constant
-'   xlErrNum
+'   CORE_Formulas.GrossExposure; CellValues; Excel error constant xlErrNum
 '
 ' NOTES
 '   None
@@ -592,7 +449,7 @@ Public Function SFT_GrossExposure( _
 '   CRE22.64-22.65; CRR Art. 220(3).
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -600,41 +457,17 @@ Public Function SFT_GrossExposure( _
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "SFT_Formulas.SFT_GrossExposure"
 
-    Dim Positions()             As Double       'E_s, flattened
-    Dim Haircuts()              As Double       'H_s, flattened
-    Dim Problem                 As Variant      'Error value found while reading; Empty for none
-    Dim Total                   As Double       'Running sum of |E_s| * H_s
-    Dim IssueIndex              As Long         'Issue
-
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    'Turn an overflow or an empty array into #NUM!
-        On Error GoTo Overflowed
-
-'------------------------------------------------------------------------------
-' READ INPUTS
-'------------------------------------------------------------------------------
-    'Read both ranges and return the first problem found
-        Problem = ReadPairs(Es, Hs, Positions, Haircuts)
-        If Not IsEmpty(Problem) Then
-            SFT_GrossExposure = Problem
-            Exit Function
-        End If
-
-'------------------------------------------------------------------------------
-' CALCULATE
-'------------------------------------------------------------------------------
-    'Sum the haircut absolute positions
-        For IssueIndex = 1 To UBound(Positions)
-            Total = Total + Abs(Positions(IssueIndex)) * Haircuts(IssueIndex)
-        Next IssueIndex
+    'Turn an error while reading a range into #NUM!
+        On Error GoTo Failed
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Return the sum
-        SFT_GrossExposure = Total
+    'Delegate to the core, with the values of a range argument
+        SFT_GrossExposure = CORE_Formulas.GrossExposure(CellValues(Es), CellValues(Hs))
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -645,8 +478,8 @@ Public Function SFT_GrossExposure( _
 '------------------------------------------------------------------------------
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
-Overflowed:
-    'Return #NUM! for an overflow or an empty array
+Failed:
+    'Return #NUM! for an error while reading a range
         SFT_GrossExposure = CVErr(xlErrNum)
 
 End Function
@@ -665,7 +498,8 @@ Public Function SFT_IssueCount( _
 '   Threshold times the largest absolute net position of the netting set.
 '
 ' WHY THIS EXISTS
-'   SFT_ExposureNetted divides the gross term by sqrt(N)
+'   The worksheet function of CORE_Formulas.IssueCount: the public
+'   contract listed in docs/PUBLIC_API.txt, kept in the facade (#249)
 '
 ' INPUTS
 '   Es
@@ -681,18 +515,15 @@ Public Function SFT_IssueCount( _
 '   error value found.
 '
 ' BEHAVIOR
-'   Validates Threshold, reads Es with ReadPairs (Es passed twice, any
-'   sign), finds the largest absolute position, then counts the non-zero
-'   positions of at least Threshold times it
+'   Reads Es as its values when a range is given (CellValues)
+'   and returns CORE_Formulas.IssueCount
 '
 ' ERROR POLICY
-'   Never raises: returns #NUM! for a threshold outside its domain (checked
-'   before the overflow handler is enabled), the worksheet error found by
-'   ReadPairs, and #NUM! for an overflow or an empty array
+'   Never raises: returns the error value of CORE_Formulas.IssueCount, and
+'   #NUM! for an error while reading a range
 '
 ' DEPENDENCIES
-'   ReadPairs; VBA runtime (Abs, CVErr, IsEmpty); Excel error constant
-'   xlErrNum
+'   CORE_Formulas.IssueCount; CellValues; Excel error constant xlErrNum
 '
 ' NOTES
 '   None
@@ -701,7 +532,7 @@ Public Function SFT_IssueCount( _
 '   CRE22.65; CRR Art. 220(3).
 '
 ' UPDATED
-'   2026-10-29
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -709,60 +540,17 @@ Public Function SFT_IssueCount( _
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "SFT_Formulas.SFT_IssueCount"
 
-    Dim Positions()             As Double       'E_s, flattened
-    Dim Haircuts()              As Double       'Unused: Es is passed twice to ReadPairs
-    Dim Problem                 As Variant      'Error value found while reading; Empty for none
-    Dim Largest                 As Double       'Largest |E_s|
-    Dim Count                   As Long         'Issues counted
-    Dim IssueIndex              As Long         'Issue
-
-'------------------------------------------------------------------------------
-' VALIDATE INPUTS
-'------------------------------------------------------------------------------
-    'Return #NUM! for a threshold outside its domain
-        If Threshold < 0# Or Threshold > 1# Then
-            SFT_IssueCount = CVErr(xlErrNum)
-            Exit Function
-        End If
-
 '------------------------------------------------------------------------------
 ' INITIALIZE
 '------------------------------------------------------------------------------
-    'Turn an overflow or an empty array into #NUM!
-        On Error GoTo Overflowed
-
-'------------------------------------------------------------------------------
-' READ INPUTS
-'------------------------------------------------------------------------------
-    'Read the positions, of any sign, and return the first problem found
-        Problem = ReadPairs(Es, Es, Positions, Haircuts, True)
-        If Not IsEmpty(Problem) Then
-            SFT_IssueCount = Problem
-            Exit Function
-        End If
-
-'------------------------------------------------------------------------------
-' COUNT
-'------------------------------------------------------------------------------
-    'Find the largest absolute position
-        For IssueIndex = 1 To UBound(Positions)
-            If Abs(Positions(IssueIndex)) > Largest Then
-                Largest = Abs(Positions(IssueIndex))
-            End If
-        Next IssueIndex
-    'Count the non-zero positions of at least Threshold times the largest
-        For IssueIndex = 1 To UBound(Positions)
-            If Positions(IssueIndex) <> 0# And _
-                Abs(Positions(IssueIndex)) >= Threshold * Largest Then
-                Count = Count + 1
-            End If
-        Next IssueIndex
+    'Turn an error while reading a range into #NUM!
+        On Error GoTo Failed
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Return the number of issues counted
-        SFT_IssueCount = Count
+    'Delegate to the core, with the values of a range argument
+        SFT_IssueCount = CORE_Formulas.IssueCount(CellValues(Es), Threshold)
 
 '------------------------------------------------------------------------------
 ' EXIT PROCEDURE
@@ -773,9 +561,8 @@ Public Function SFT_IssueCount( _
 '------------------------------------------------------------------------------
 ' ERROR HANDLER
 '------------------------------------------------------------------------------
-    'Also reached for an empty array, which Flatten cannot size.
-Overflowed:
-    'Return #NUM! for an overflow or an empty array
+Failed:
+    'Return #NUM! for an error while reading a range
         SFT_IssueCount = CVErr(xlErrNum)
 
 End Function
@@ -801,8 +588,8 @@ Public Function SFT_ExposureNetted( _
 '                 + sum over currencies k of |E_k^fx| * Hfx)
 '
 ' WHY THIS EXISTS
-'   A netting set covered by an eligible master netting agreement takes the
-'   netted formula instead of the single-transaction one
+'   The worksheet function of CORE_Formulas.ExposureNetted: the public
+'   contract listed in docs/PUBLIC_API.txt, kept in the facade (#249)
 '
 ' INPUTS
 '   SumE
@@ -837,15 +624,13 @@ Public Function SFT_ExposureNetted( _
 '   E*; #NUM! for an input outside its domain or an overflow.
 '
 ' BEHAVIOR
-'   Validates the inputs, computes the gross term when N is above 0, adds
-'   the terms and floors the result at 0
+'   Returns CORE_Formulas.ExposureNetted for the same arguments
 '
 ' ERROR POLICY
-'   Never raises: returns #NUM! for an input outside its domain and for an
-'   overflow
+'   Never raises: returns the error value of CORE_Formulas.ExposureNetted
 '
 ' DEPENDENCIES
-'   VBA runtime (CVErr, Int, Sqr); Excel error constant xlErrNum
+'   CORE_Formulas.ExposureNetted
 '
 ' NOTES
 '   None
@@ -854,7 +639,7 @@ Public Function SFT_ExposureNetted( _
 '   CRE22.64-22.65; CRR Art. 220(3).
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -862,62 +647,13 @@ Public Function SFT_ExposureNetted( _
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "SFT_Formulas.SFT_ExposureNetted"
 
-    Dim GrossTerm               As Double       'GrossWeight * gross / sqrt(N)
-    Dim Adjusted                As Double       'The value before the floor at 0
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Turn an overflow into #NUM!
-        On Error GoTo Overflowed
-
-'------------------------------------------------------------------------------
-' VALIDATE INPUTS
-'------------------------------------------------------------------------------
-    'Return #NUM! for an input outside its domain
-        If SumE < 0# Or SumC < 0# Or NetExposure < 0# Or GrossExposure < 0# Or N < 0# Or _
-            N <> Int(N) Or FXTerm < 0# Or NetWeight < 0# Or GrossWeight < 0# Then
-            SFT_ExposureNetted = CVErr(xlErrNum)
-            Exit Function
-        End If
-    'Return #NUM! for a gross exposure without any issue to divide it by
-        If N = 0# And GrossExposure > 0# Then
-            SFT_ExposureNetted = CVErr(xlErrNum)
-            Exit Function
-        End If
-
-'------------------------------------------------------------------------------
-' CALCULATE
-'------------------------------------------------------------------------------
-    'Compute the gross term; it stays 0 when no issue counts
-        If N > 0# Then
-            GrossTerm = GrossWeight * GrossExposure / Sqr(N)
-        End If
-    'Add the terms
-        Adjusted = SumE - SumC + NetWeight * NetExposure + GrossTerm + FXTerm
-    'Floor the exposure value at 0
-        If Adjusted < 0# Then
-            Adjusted = 0#
-        End If
-
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Return the fully adjusted exposure value
-        SFT_ExposureNetted = Adjusted
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-    'Exit before the error handler
-        Exit Function
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-Overflowed:
-    'Return #NUM! for an overflow
-        SFT_ExposureNetted = CVErr(xlErrNum)
+    'Delegate to the core
+        SFT_ExposureNetted = CORE_Formulas.ExposureNetted( _
+            SumE, SumC, NetExposure, GrossExposure, _
+            N, FXTerm, NetWeight, GrossWeight)
 
 End Function
 
@@ -943,8 +679,8 @@ Public Function SFT_CapitalRequirement( _
 '     K = EAD * RW * CapitalRatio
 '
 ' WHY THIS EXISTS
-'   The exposure value becomes a capital figure through the risk weight of
-'   the counterparty and the own funds ratio
+'   The worksheet function of CORE_Formulas.CapitalRequirement: the public
+'   contract listed in docs/PUBLIC_API.txt, kept in the facade (#249)
 '
 ' INPUTS
 '   EAD
@@ -963,25 +699,23 @@ Public Function SFT_CapitalRequirement( _
 '   SFT_CapitalRequirement(EAD, RW, 1).
 '
 ' BEHAVIOR
-'   Validates the inputs and returns their product
+'   Returns CORE_Formulas.CapitalRequirement for the same arguments
 '
 ' ERROR POLICY
-'   Never raises: returns #NUM! for an input outside its domain and for an
-'   overflow
+'   Never raises: returns the error value of CORE_Formulas.CapitalRequirement
 '
 ' DEPENDENCIES
-'   VBA runtime (CVErr); Excel error constant xlErrNum
+'   CORE_Formulas.CapitalRequirement
 '
 ' NOTES
-'   CORE_Engine calls it with CapitalRatio 1 for the risk-weighted exposure
-'   amount and with the configured ratio for the own funds requirement
+'   None
 '
 ' REFERENCE
 '   CRE22.48; RBC20.1 and CRR Art. 92(1)(c), (4), not registered;
 '   illustrative (D7).
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -990,333 +724,59 @@ Public Function SFT_CapitalRequirement( _
     Const PROC_NAME             As String = "SFT_Formulas.SFT_CapitalRequirement"
 
 '------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Turn an overflow into #NUM!
-        On Error GoTo Overflowed
-
-'------------------------------------------------------------------------------
-' VALIDATE INPUTS
-'------------------------------------------------------------------------------
-    'Return #NUM! for an input outside its domain
-        If EAD < 0# Or RiskWeight < 0# Or RiskWeight > 12.5 Or _
-            CapitalRatio < 0# Or CapitalRatio > 1# Then
-            SFT_CapitalRequirement = CVErr(xlErrNum)
-            Exit Function
-        End If
-
-'------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Return the own funds requirement
-        SFT_CapitalRequirement = EAD * RiskWeight * CapitalRatio
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-    'Exit before the error handler
-        Exit Function
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-Overflowed:
-    'Return #NUM! for an overflow
-        SFT_CapitalRequirement = CVErr(xlErrNum)
+    'Delegate to the core
+        SFT_CapitalRequirement = CORE_Formulas.CapitalRequirement(EAD, RiskWeight, CapitalRatio)
 
 End Function
 
 '
 '------------------------------------------------------------------------------
 '
-'                                   HELPERS
+'                                RANGE HELPERS
 '
 '------------------------------------------------------------------------------
 '
 
-Private Function ReadPairs( _
-    ByVal Es As Variant, _
-    ByVal Hs As Variant, _
-    ByRef Positions() As Double, _
-    ByRef Haircuts() As Double, _
-    Optional ByVal AnySign As Boolean = False) _
-    As Variant
-'
-'------------------------------------------------------------------------------
-'                       READ TWO RANGES OF THE SAME SIZE
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Flatten two ranges or arrays of the same size into two 1-based Double
-'   arrays, checking every element.
-'
-' WHY THIS EXISTS
-'   SFT_NetExposure, SFT_GrossExposure and SFT_IssueCount read their ranges
-'   the same way and return the same worksheet errors
-'
-' INPUTS
-'   Es
-'     Positions, any sign.
-'
-'   Hs
-'     Haircuts, 0 or more unless AnySign.
-'
-'   Positions
-'     Receives the flattened values of Es.
-'
-'   Haircuts
-'     Receives the flattened values of Hs.
-'
-'   AnySign
-'     True accepts a negative value in Hs (when Es is passed twice).
-'
-' RETURNS
-'   Empty when both were read; otherwise the worksheet error the caller
-'   returns: #REF! for different sizes, #VALUE! for text or a Boolean,
-'   #NUM! for a negative haircut, or the error value found.
-'
-' BEHAVIOR
-'   Flattens both inputs, compares their sizes, then checks and converts
-'   each pair of elements in order, stopping at the first problem. Blank
-'   cells and empty strings are left at 0.
-'
-' ERROR POLICY
-'   Returns the problem as a worksheet error value; an error raised by
-'   Flatten (an empty array) reaches the caller, whose handler returns
-'   #NUM!
-'
-' DEPENDENCIES
-'   Flatten, ElementIsNumber; VBA runtime; Excel error constants xlErrNum,
-'   xlErrValue, xlErrRef
-'
-' NOTES
-'   None
-'
-' UPDATED
-'   2026-10-29
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "SFT_Formulas.ReadPairs"
-
-    Dim PositionValues          As Variant      'Es as a flat 1-based Variant array
-    Dim HaircutValues           As Variant      'Hs as a flat 1-based Variant array
-    Dim Count                   As Long         'Number of elements
-    Dim ElementIndex            As Long         'Element
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Set explicitly: LibreOffice, which runs tools/lo_regression.py, keeps a
-    'Variant result from the previous call instead of starting with Empty.
-        ReadPairs = Empty
-
-'------------------------------------------------------------------------------
-' FLATTEN
-'------------------------------------------------------------------------------
-    'Flatten both inputs
-        PositionValues = Flatten(Es)
-        HaircutValues = Flatten(Hs)
-    'Return #REF! for inputs of different sizes
-        Count = UBound(PositionValues)
-        If UBound(HaircutValues) <> Count Then
-            ReadPairs = CVErr(xlErrRef)
-            Exit Function
-        End If
-    'Size the output arrays
-        ReDim Positions(1 To Count)
-        ReDim Haircuts(1 To Count)
-
-'------------------------------------------------------------------------------
-' CHECK EACH ELEMENT
-'------------------------------------------------------------------------------
-    'Check and convert each pair, stopping at the first problem
-        For ElementIndex = 1 To Count
-            'Return an error value found in the positions
-            If IsError(PositionValues(ElementIndex)) Then
-                ReadPairs = PositionValues(ElementIndex)
-                Exit Function
-            End If
-            'Return an error value found in the haircuts
-            If IsError(HaircutValues(ElementIndex)) Then
-                ReadPairs = HaircutValues(ElementIndex)
-                Exit Function
-            End If
-            'Return #VALUE! for an element that is not a number
-            If Not ElementIsNumber(PositionValues(ElementIndex)) Or _
-                Not ElementIsNumber(HaircutValues(ElementIndex)) Then
-                ReadPairs = CVErr(xlErrValue)
-                Exit Function
-            End If
-            'Convert the elements; blank cells and empty strings stay 0
-            If Not IsEmpty(PositionValues(ElementIndex)) And _
-                VarType(PositionValues(ElementIndex)) <> vbString Then
-                Positions(ElementIndex) = VBA.CDbl(PositionValues(ElementIndex))
-            End If
-            If Not IsEmpty(HaircutValues(ElementIndex)) And _
-                VarType(HaircutValues(ElementIndex)) <> vbString Then
-                Haircuts(ElementIndex) = VBA.CDbl(HaircutValues(ElementIndex))
-            End If
-            'Return #NUM! for a negative haircut unless any sign is accepted
-            If Haircuts(ElementIndex) < 0# And Not AnySign Then
-                ReadPairs = CVErr(xlErrNum)
-                Exit Function
-            End If
-        Next ElementIndex
-
-End Function
-
-Private Function Flatten( _
+Private Function CellValues( _
     ByVal Source As Variant) _
     As Variant
 '
 '------------------------------------------------------------------------------
-'                         FLATTEN A RANGE OR AN ARRAY
+'                         READ A RANGE AS ITS VALUES
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Turn a range, a 1-D or 2-D array or a single value into a 1-based 1-D
-'   Variant array, row by row.
-'
-' WHY THIS EXISTS
-'   A worksheet argument can be a Range, an array or a single value;
-'   ReadPairs reads all of them the same way
+'   Return the values of a range, or the argument itself when it is an
+'   array or a single value
 '
 ' INPUTS
 '   Source
 '     A Range, an array or a scalar.
 '
 ' RETURNS
-'   The array; one element for a scalar.
-'
-' BEHAVIOR
-'   Reads the value of a Range, wraps a scalar in a one-element array,
-'   tells a 1-D array from a 2-D one, and copies the elements row by row
-'
-' ERROR POLICY
-'   The probe of the second dimension suppresses its one expected error;
-'   any other error (an empty array, which cannot be sized) is raised to
-'   the caller
+'   Range.Value for a Range; the argument otherwise
 '
 ' DEPENDENCIES
-'   VBA runtime; Range.Value for a Range argument
+'   Range.Value, late bound
 '
 ' NOTES
-'   None
+'   The result is set on every path: LibreOffice, which runs
+'   tools/lo_regression.py, keeps a Variant result from the previous call
+'   instead of starting with Empty.
 '
 ' UPDATED
-'   2026-10-25
+'   2026-12-26
 '------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "SFT_Formulas.Flatten"
-
-    Dim Values                  As Variant      'Source values
-    Dim Flat()                  As Variant      'Result
-    Dim Dimensions              As Long         'Number of array dimensions: 1 or 2
-    Dim Probe                   As Long         'Upper bound of the second dimension, if any
-    Dim Count                   As Long         'Elements written
-    Dim SourceRow               As Long         'Row
-    Dim Col                     As Long         'Column
-
-'------------------------------------------------------------------------------
-' READ THE SOURCE
-'------------------------------------------------------------------------------
-    'Read the values of a Range, or take the argument as it is
-        If IsObject(Source) Then
-            Values = Source.Value
-        Else
-            Values = Source
-        End If
-    'Wrap a single value in a one-element array
-        If Not IsArray(Values) Then
-            ReDim Flat(1 To 1)
-            Flat(1) = Values
-            Flatten = Flat
-            Exit Function
-        End If
-
-'------------------------------------------------------------------------------
-' COUNT THE DIMENSIONS
-'------------------------------------------------------------------------------
-    'UBound on a missing dimension raises; that single expected error tells
-    'a 1-D array from a 2-D one.
-        Dimensions = 2
-        On Error Resume Next
-        Probe = UBound(Values, 2)
-        If Err.Number <> 0 Then
-            Dimensions = 1
-        End If
-        Err.Clear
-        On Error GoTo 0
-
-'------------------------------------------------------------------------------
-' FLATTEN
-'------------------------------------------------------------------------------
-    'Copy the elements of a 1-D array, or of a 2-D array row by row
-        If Dimensions = 1 Then
-            ReDim Flat(1 To UBound(Values) - LBound(Values) + 1)
-            For SourceRow = LBound(Values) To UBound(Values)
-                Count = Count + 1
-                Flat(Count) = Values(SourceRow)
-            Next SourceRow
-        Else
-            ReDim Flat(1 To (UBound(Values, 1) - LBound(Values, 1) + 1) * _
-                (Probe - LBound(Values, 2) + 1))
-            For SourceRow = LBound(Values, 1) To UBound(Values, 1)
-                For Col = LBound(Values, 2) To Probe
-                    Count = Count + 1
-                    Flat(Count) = Values(SourceRow, Col)
-                Next Col
-            Next SourceRow
-        End If
 
 '------------------------------------------------------------------------------
 ' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Return the flat array
-        Flatten = Flat
-
-End Function
-
-Private Function ElementIsNumber( _
-    ByVal Content As Variant) _
-    As Boolean
-'
-'------------------------------------------------------------------------------
-'                     TELL WHETHER AN ELEMENT IS A NUMBER
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Tell whether an element of a range is usable as a number: a number, a
-'   blank cell, or an empty string, which both count as 0. A Boolean is
-'   not, although IsNumeric accepts it.
-'
-' INPUTS
-'   Content
-'     One element of a flattened range or array.
-'
-' RETURNS
-'   True for a number, a blank cell or an empty string; False otherwise
-'
-' UPDATED
-'   2026-10-29
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' CLASSIFY
-'------------------------------------------------------------------------------
-    'Accept a blank cell, reject a Boolean, accept only an empty string,
-    'and test any other value with IsNumeric
-        If IsEmpty(Content) Then
-            ElementIsNumber = True
-        ElseIf VarType(Content) = vbBoolean Then
-            ElementIsNumber = False
-        ElseIf VarType(Content) = vbString Then
-            ElementIsNumber = (VBA.Len(Content) = 0)
+    'Read the values of a Range, or take the argument as it is
+        If IsObject(Source) Then
+            CellValues = Source.Value
         Else
-            ElementIsNumber = IsNumeric(Content)
+            CellValues = Source
         End If
 
 End Function
