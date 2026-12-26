@@ -80,6 +80,13 @@ INVALID = {
         "Private Function Echo(ByVal SheetValue As Double) As Double\n    Echo = SheetValue\nEnd Function\n"
         "Private Sub Use()\n    Debug.Print SheetValue(\"A1\")\nEnd Sub\n",
         "calls M_Host.SheetValue, outside src/core"),
+    "type-field-does-not-shadow": (
+        "Private Type Record\n    SheetValue As Double\nEnd Type\n"
+        "Private Sub Use()\n    Debug.Print SheetValue(\"A1\")\nEnd Sub\n",
+        "calls M_Host.SheetValue, outside src/core"),
+    "global-rows": ("Private Sub Use()\n    Rows(1).Hidden = True\nEnd Sub\n", "names the Excel object 'Rows'"),
+    "global-columns": ("Private Sub Use()\n    Columns(1).ColumnWidth = 10\nEnd Sub\n",
+                       "names the Excel object 'Columns'"),
     "qualified-host-call": ("Private Sub Use()\n    Debug.Print M_Host.SheetValue(\"A\")\nEnd Sub\n",
                             "calls into M_Host, outside src/core"),
     "unqualified-host-call": ("Private Sub Use()\n    Debug.Print SheetValue(\"A\")\nEnd Sub\n",

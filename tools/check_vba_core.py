@@ -43,6 +43,9 @@ IDENTIFIER = re.compile(r"(?<![\w.])([A-Za-z_]\w*)")
 QUALIFIER = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\.")
 DECLARED = re.compile(r"\b(?:Dim|Static|ReDim(?:\s+Preserve)?|Const)\s+([A-Za-z_]\w*)|"
                       r"\b([A-Za-z_]\w*)(?=(?:\s*\([^()]*\))?\s+As\b)", re.IGNORECASE)
+SHADOWABLE = frozenset(("rows", "columns"))  # Excel globals a core module may declare as its own
+TYPE_START = re.compile(r"^\s*(?:(?:Public|Private)\s+)?Type\s+[A-Za-z_]", re.IGNORECASE)
+TYPE_END = re.compile(r"^\s*End\s+Type\b", re.IGNORECASE)
 PROCEDURE_END = re.compile(r"^\s*End\s+(?:Sub|Function|Property)\b", re.IGNORECASE)
 NAME_LINE = re.compile(r'^Attribute VB_Name = "([^"]+)"', re.MULTILINE)
 PUBLIC_PROCEDURE = re.compile(r"^\s*Public\s+(?:Static\s+)?(?:Sub|Function|Property\s+(?:Get|Let|Set))\s+"
@@ -79,7 +82,14 @@ def analyze(path: str, text: str, modules: dict[str, str], procedures: dict[str,
     module_names = {name.casefold() for name in PROCEDURE.findall(text)}
     scopes: list[set[str]] = []
     inside = False
+    in_type = False
     for _, _, _, code in units:
+        # The fields of a user-defined type shadow nothing
+        if TYPE_START.match(code):
+            in_type = True
+        if in_type:
+            in_type = not TYPE_END.match(code)
+            continue
         declared = {name.casefold() for match in DECLARED.finditer(code) for name in match.groups() if name}
         if PROCEDURE.match(code):
             inside = True
@@ -106,6 +116,8 @@ def analyze(path: str, text: str, modules: dict[str, str], procedures: dict[str,
         for match in IDENTIFIER.finditer(code):
             word = match.group(1).casefold()
             if word in EXCEL_NAMES:
+                problems.append(f"names the Excel object {match.group(1)!r}")
+            elif word in SHADOWABLE and word not in own:
                 problems.append(f"names the Excel object {match.group(1)!r}")
             elif word in procedures and word not in own:
                 problems.append(f"calls {procedures[word]}.{match.group(1)}, outside src/core")
