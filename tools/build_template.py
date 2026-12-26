@@ -202,6 +202,7 @@ REGIME = {"validate": "list", "source": ["CRR"]}
 REGIMES = {"validate": "list", "source": ["BOTH", "CRR"]}
 SHARE = {"validate": "decimal", "criteria": "between", "minimum": 0, "maximum": 1}
 DAYS = {"validate": "integer", "criteria": "between", "minimum": 1, "maximum": 250}
+DAYS_PER_YEAR = ["366", "365", "364", "360"]  # the day counts DaysPerYear accepts, as CORE_Engine.LoadParams (#420)
 ANY_DATE = {"validate": "date", "criteria": ">", "value": 0}
 
 
@@ -461,9 +462,9 @@ PARAM_RULES: dict[str, tuple[str, str, dict[str, Any], tuple[str, str]]] = {
                      ("Invalid currency", "Choose a currency from the list, e.g. EUR.")),
     "Regime": ("Regime", "CRR = EU rules (Art. 220-227), the only supported regime; BCBS is refused. Used "
                "for every netting set without a regime override.", REGIME, ("Invalid regime", "Choose CRR.")),
-    "DaysPerYear": ("Days per year", "Calendar days per year for the residual maturity of debt securities. "
-                    "Normally 365.", {"validate": "decimal", "criteria": "between", "minimum": 360, "maximum": 366},
-                    ("Invalid day count", "Enter a number from 360 to 366. Normally 365.")),
+    "DaysPerYear": ("Days per year", "Calendar days per year for the residual maturity of debt securities: "
+                    "366, 365, 364 or 360. Normally 365.", {"validate": "list", "source": DAYS_PER_YEAR},
+                    ("Invalid day count", "Choose 366, 365, 364 or 360 from the list. Normally 365.")),
     "HaircutBaseBD": ("Haircut holding period", "Holding period of the haircut table, in business days. "
                       "Regulatory value 10 (CRE22.49; CRR Art. 224 Table 1).", DAYS,
                       ("Invalid holding period", "Enter a whole number of business days from 1 to 250. Regulatory "

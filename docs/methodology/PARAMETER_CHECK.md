@@ -82,7 +82,7 @@ points ([derived columns](#derived-columns); [DIFF-03](RULES.md#diff-03)).
 | P01 `AsOfDate` | 2026-09-30 (demo); refused before 2025-01-01 | None: the calculation date | [Version applicability](README.md#version-applicability) (D2) | user-input assumption |
 | P02 `ReportingCcy` | EUR (demo) | None | — | user-input assumption |
 | P03 `Regime` | CRR; BCBS refused | None: a repository decision (D1) | [Regulatory basis](README.md#regulatory-basis) | not in registered source |
-| P04 `DaysPerYear` | 365 | None: Table 1 states residual maturity *"expressed in years"* without a day count | p. 318 (PDF page 39), Table 1, column heading | user-input assumption |
+| P04 `DaysPerYear` | 365 (one of 366, 365, 364, 360; #420) | None: Table 1 states residual maturity *"expressed in years"* without a day count | p. 318 (PDF page 39), Table 1, column heading | user-input assumption |
 | P05 `HaircutBaseBD` | 10 | No base period: Art. 226 divides by `T_M` and takes `H_M` from the column for `T_M` (20, 10 or 5 days); 10 is the 10-day column | p. 321 (PDF page 42), Art. 226; p. 318 (PDF page 39), Table 1 | differs ([DIFF-03](RULES.md#diff-03), [assumption 9 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-points)); the same figure at `T_M` = 10 |
 | P06 `HoldingRepoBD` | 5 | 5 business days | p. 320 (PDF page 41), Art. 224(2)(b) | match |
 | P07 `HoldingCapitalMarketBD` | 10 | 10 business days | p. 320 (PDF page 41), Art. 224(2)(c); p. 281 (PDF page 2), Art. 192(3) | match ([DIFF-11](RULES.md#diff-11) for margin lending) |

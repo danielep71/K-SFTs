@@ -730,7 +730,7 @@
   },
   {
    "id": "params-days-per-year-zero",
-   "description": "A parameter outside its range stops the run: DaysPerYear 0",
+   "description": "A day count outside the list stops the run: DaysPerYear 0 (#420)",
    "base": "illustrative-single-reverse-repo-bund",
    "steps": [
     {
@@ -745,7 +745,7 @@
     "checks": [
      {
       "severity": "ERROR",
-      "contains": "outside [360, 366]",
+      "contains": "is not one of 366, 365, 364 or 360",
       "sheet": "Params"
      }
     ],
@@ -754,7 +754,7 @@
   },
   {
    "id": "params-days-per-year-negative",
-   "description": "A parameter outside its range stops the run: DaysPerYear -1",
+   "description": "A day count outside the list stops the run: DaysPerYear -1 (#420)",
    "base": "illustrative-single-reverse-repo-bund",
    "steps": [
     {
@@ -769,10 +769,78 @@
     "checks": [
      {
       "severity": "ERROR",
-      "contains": "outside [360, 366]",
+      "contains": "is not one of 366, 365, 364 or 360",
       "sheet": "Params"
      }
     ]
+   }
+  },
+  {
+   "id": "params-days-per-year-decimal",
+   "description": "A pasted day count of 365.25, within 360 to 366 but not in the list, stops the run and names the list (#420)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "DaysPerYear",
+     "value": 365.25
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "is not one of 366, 365, 364 or 360",
+      "sheet": "Params"
+     }
+    ]
+   }
+  },
+  {
+   "id": "params-days-per-year-366",
+   "description": "The listed day count 366 is accepted: the run completes (#420)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "DaysPerYear",
+     "value": 366
+    }
+   ],
+   "expect": {
+    "line": "OK"
+   }
+  },
+  {
+   "id": "params-days-per-year-364",
+   "description": "The listed day count 364 is accepted: the run completes (#420)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "DaysPerYear",
+     "value": 364
+    }
+   ],
+   "expect": {
+    "line": "OK"
+   }
+  },
+  {
+   "id": "params-days-per-year-360",
+   "description": "The listed day count 360 is accepted: the run completes (#420)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "DaysPerYear",
+     "value": 360
+    }
+   ],
+   "expect": {
+    "line": "OK"
    }
   },
   {
@@ -3621,7 +3689,7 @@
     "checks": [
      {
       "severity": "ERROR",
-      "contains": "outside [360, 366]",
+      "contains": "is not one of 366, 365, 364 or 360",
       "sheet": "Params"
      }
     ],

@@ -261,6 +261,13 @@ without a release, and of *v1.0.0 - First supported release*, in progress.
 
 ### Changed
 
+- `DaysPerYear` on Params is chosen from a list of the day counts 366, 365,
+  364 and 360, and `CORE_Engine.LoadParams` refuses any other value, a pasted
+  365.25 or 0 included, with *"Parameter … is not one of 366, 365, 364 or
+  360."* instead of *"outside [360, 366]"*; the run stops as before (#420).
+  The default 365 and every figure are unchanged. The counts of README and
+  ASSURANCE follow: 23 gates, 127 workbook scenarios. Not yet run in Excel.
+
 - The calculation of the eight `SFT_*` functions moves into the core, in the
   new module `src/core/CORE_Formulas.bas`, first step of #249. `SFT_Formulas`
   keeps the worksheet functions, with the same names, arguments and results
