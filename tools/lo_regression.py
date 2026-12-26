@@ -103,7 +103,11 @@ def formula_tests(root: Path = ROOT) -> tuple[str, int]:
                          f'failed = failed & " F-{k:02d}"\n    End If')
     lines += [f'    RunFormulaTests = passed & " of {len(tests)} PASS" & failed', "End Function",
               "Public Function RunEngine() As String",
-              "    RunEngine = M_Main.RunSFT_Silent()", "End Function"]
+              "    RunEngine = M_Main.RunSFT_Silent()", "End Function",
+              # Validate inputs without its message box: the engine's own validation, as the button calls it
+              "Public Function ValidateEngine() As String",
+              '    ValidateEngine = IIf(CORE_Engine.Calculate(False), "OK", "STOPPED") & " | validation"',
+              "End Function"]
     return "\n".join(lines) + "\n", len(tests)
 
 

@@ -5584,8 +5584,9 @@ Private Sub WriteRunInfo( _
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Write a one-line run summary to the Results cell named NM_RUNINFO: a
-'   failure, a validation-only run, a completed run with its counts, run
-'   class and duration, or a run stopped by input errors.
+'   failure, a validation stopped by input errors, a validation that went
+'   through, a completed run with its counts, run class and duration, or a
+'   run stopped by input errors.
 '
 ' WHY THIS EXISTS
 '   The summary tells at a glance whether the figures on the sheets are
@@ -5608,8 +5609,11 @@ Private Sub WriteRunInfo( _
 '   Nothing
 '
 ' BEHAVIOR
-'   Composes the first summary that applies (failure, validation, completed
-'   run, run stopped by input errors) and writes it to NM_RUNINFO.
+'   Composes the first summary that applies (failure, stopped validation,
+'   validation, completed run, run stopped by input errors) and writes it to
+'   NM_RUNINFO. A stopped validation reads "Last validation <stamp> STOPPED
+'   - see Checks sheet (n errors)", which Home and the printed header read
+'   as STOPPED (#411).
 '
 ' ERROR POLICY
 '   Never raises: the summary is informative. A protected or missing
@@ -5622,7 +5626,7 @@ Private Sub WriteRunInfo( _
 '   The write is the only statement under On Error Resume Next.
 '
 ' UPDATED
-'   2026-10-29
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -5641,6 +5645,8 @@ Private Sub WriteRunInfo( _
     'Compose the first summary that applies
         If VBA.Len(Failure) > 0 Then
             Summary = "Last run " & Stamp & " FAILED - " & Failure
+        ElseIf Not WroteOutputs And Not Completed Then
+            Summary = "Last validation " & Stamp & " STOPPED - see Checks sheet (" & mErrCount & " errors)"
         ElseIf Not WroteOutputs Then
             Summary = "Last validation " & Stamp & " | errors " & mErrCount & ", warnings " & mWarnCount & _
                 RunClassText() & " | outputs cleared: press Run SFT to calculate"

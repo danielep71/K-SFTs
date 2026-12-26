@@ -1443,14 +1443,16 @@ rsum.freeze_panes(3, FROZEN_COLS)
 # Formulas only (#367): every figure reads a cell that the engine, Checks or
 # the reconciliation already wrote; nothing is calculated anew and no macro
 # writes these sheets. Without a completed run (not run, stopped, validated,
-# cleared) no figure shows and the state line says why. A withheld netting set
+# cleared) no figure shows and the state line says why. A run or a validation
+# stopped by a blocking error is STOPPED (#411). A withheld netting set
 # (INVALID, INCOMPLETE) is counted beside a total, never added to it.
 RUN_STATE = ('=IF(LEFT(Results_RunInfo,8)="Last run",IF(ISNUMBER(SEARCH("FAILED",Results_RunInfo)),"STOPPED",'
-             '"COMPLETED"),IF(LEFT(Results_RunInfo,15)="Last validation","VALIDATED",'
+             '"COMPLETED"),IF(LEFT(Results_RunInfo,15)="Last validation",IF(ISNUMBER(SEARCH("STOPPED",'
+             'Results_RunInfo)),"STOPPED","VALIDATED"),'
              'IF(LEFT(Results_RunInfo,15)="Outputs cleared","CLEARED","NOT RUN")))')
 STATE_WHY = [("COMPLETED", "Figures of the last completed run. Withheld netting sets (INVALID, INCOMPLETE) are "
                            "counted beside the totals, never added to them."),
-             ("STOPPED", "No figures: the last run stopped. Checks says why."),
+             ("STOPPED", "No figures: the last Run SFT or Validate inputs stopped. Checks says why."),
              ("VALIDATED", "No figures: Validate inputs checked the inputs and cleared the outputs. Press Run SFT."),
              ("CLEARED", "No figures: the outputs were cleared. Press Run SFT."),
              ("NOT RUN", "No figures yet: press Run SFT.")]

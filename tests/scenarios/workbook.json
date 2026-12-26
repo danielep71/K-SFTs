@@ -3461,6 +3461,45 @@
    }
   },
   {
+   "id": "validate-inputs-stopped",
+   "description": "Validate inputs stopped by a blocking error (DaysPerYear 0) says so: its summary reads STOPPED, Home and the Dashboard say STOPPED and the printed header says the validation stopped (#411)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "validate",
+   "steps": [
+    {
+     "op": "set_name",
+     "name": "DaysPerYear",
+     "value": 0
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "outside [360, 366]",
+      "sheet": "Params"
+     }
+    ],
+    "dashboard": "STOPPED",
+    "print_header": "Validation \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2} stopped: no results"
+   }
+  },
+  {
+   "id": "validate-inputs-completed",
+   "description": "Validate inputs without a blocking error still shows VALIDATED on Home and the Dashboard, with no figure, and the printed header says the inputs were validated (#411)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "validate",
+   "steps": [],
+   "expect": {
+    "line": "OK",
+    "results_empty": true,
+    "dashboard": "VALIDATED",
+    "print_header": "Inputs validated \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}: no results"
+   }
+  },
+  {
    "id": "input-shading-duplicate-leg",
    "description": "A leg ID repeated, in another case and with a trailing space, shades the second leg on Transactions, which the engine rejects (#372)",
    "base": "illustrative-single-reverse-repo-bund",

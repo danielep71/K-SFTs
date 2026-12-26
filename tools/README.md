@@ -212,6 +212,10 @@ rates the FX table must hold after the run, to a relative 1e-9;
 `print_header` is a regular expression the header of a printed page must
 match whole after the run (`M_Main.PrintHeaderText`, #402), for example
 `Reporting date 2026-09-30 \| REGULATORY \| Run \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}`.
+`operation` (`run` by default, or `validate`) is the button pressed after the
+steps: `validate` calls the engine's validation, `CORE_Engine.Calculate(False)`
+as Validate inputs does, without its message box, and the line starts `OK` or
+`STOPPED` (#411).
 `shaded` lists the input cells that must be shaded after the run, as
 `{"rule": "tx-side", "row": 6}` (a rule of `tools/input_rules.py` and a sheet
 row), and no other (#372). `shading_exempt` leaves a cell out of the

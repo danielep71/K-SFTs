@@ -122,6 +122,31 @@ class LoadProblemTests(unittest.TestCase):
                         encoding="utf-8")
         self.assertTrue(any("not finite" in p for p in rs.load_function_cases(self.ws.root)[1]))
 
+    def test_an_unknown_operation_is_a_problem_and_validate_is_kept(self) -> None:
+        def unknown(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["operation"] = "explode"
+        self.assertTrue(any("operation must be one of run, validate" in p for p in self.scenario_problems(unknown)))
+        self.ws.edit(rs.WORKBOOK, lambda data: data["scenarios"][0].update(operation="validate"))
+        scenarios, problems = rs.load_scenarios(self.ws.root)
+        self.assertEqual(problems, [])
+        committed = rs.load_scenarios(ROOT)[0]
+        self.assertEqual([s.operation for s in scenarios], ["validate"] + [s.operation for s in committed[1:]])
+        self.assertEqual(committed[0].operation, "run")  # the default, without the key
+
+    def test_run_item_passes_the_operation_to_the_engine(self) -> None:
+        seen: list[str] = []
+
+        class Recorder:
+            def run_scenario(self, inputs: Any, mapping: Any, steps: Any, operation: str = "run") -> rs.ScenarioRun:
+                seen.append(operation)
+                return rs.ScenarioRun("OK")
+        mapping = fixture_keys.load_mapping(ROOT)
+        base = rs.load_scenarios(ROOT)[0][0].base
+        for operation in ("validate", "run"):
+            rs.run_item(ROOT, Recorder(), mapping, base, (), rs.Outcome("x", "scenario"),  # type: ignore[arg-type]
+                        lambda run: [], operation)
+        self.assertEqual(seen, ["validate", "run"])
+
     def test_a_scenario_with_a_missing_base_or_a_bad_step_is_a_problem(self) -> None:
         def base(data: dict[str, Any]) -> None:
             data["scenarios"][0]["base"] = "illustrative-no-such-case"
@@ -759,7 +784,7 @@ class FakeEngine:
         return run
 
     def run_scenario(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
-                     steps: Sequence[Mapping[str, Any]]) -> rs.ScenarioRun:
+                     steps: Sequence[Mapping[str, Any]], operation: str = "run") -> rs.ScenarioRun:
         if not self.queue:  # the reconciliation of each fixture: nothing written, nothing to disagree
             run = rs.ScenarioRun("OK", [], {}, [], [])
             run.dashboard = dashboard_shown(run)
