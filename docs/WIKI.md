@@ -41,6 +41,7 @@ pages cannot share a name, and a page is linked by that name alone
 | Banner | `> 📌 **Guide, not policy.**` and the repository documents the page follows, as links |
 | Repository links | Full URLs, `https://github.com/danielep71/K-SFTs/blob/<ref>/<path>` (`tree` for a directory). `<ref>` is `main` once a release is published; while the v1.0.0 candidate is described before its release, `release/1.0.0` |
 | Page links | The page name, with an optional heading fragment; no relative paths |
+| Heading emoji | One without a variation selector (`🔧`, not `⚙️`): GitHub keeps the selector in the heading's slug, so `#-settings` would not reach `## ⚙️ Settings` |
 | State of the project | No page says that a release exists before it is published, or names as current a version older than the latest release |
 | Validation | No page claims a validation that [ASSURANCE.md](methodology/ASSURANCE.md) does not |
 | Illustrative figures | Risk weight, RWA and own funds requirement are shown as illustrative; only E* is supported |
