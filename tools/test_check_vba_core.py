@@ -72,6 +72,14 @@ INVALID = {
                      "evaluates a [...] expression on the worksheet"),
     "bracket-range": ("Private Sub Use()\n    Debug.Print [A1:B2].Rows.Count\nEnd Sub\n",
                       "evaluates a [...] expression on the worksheet"),
+    "late-bound-range": ("Private Sub Use(ByVal Host As Object)\n    Debug.Print Host.Range(\"A1\").Value\nEnd Sub\n",
+                         "reads the Range member '.Range'"),
+    "late-bound-cells": ("Private Sub Use(ByVal Host As Object)\n    Debug.Print Host.Cells(1, 1).Value\nEnd Sub\n",
+                         "reads the Range member '.Cells'"),
+    "local-name-does-not-cover-another-procedure": (
+        "Private Function Echo(ByVal SheetValue As Double) As Double\n    Echo = SheetValue\nEnd Function\n"
+        "Private Sub Use()\n    Debug.Print SheetValue(\"A1\")\nEnd Sub\n",
+        "calls M_Host.SheetValue, outside src/core"),
     "qualified-host-call": ("Private Sub Use()\n    Debug.Print M_Host.SheetValue(\"A\")\nEnd Sub\n",
                             "calls into M_Host, outside src/core"),
     "unqualified-host-call": ("Private Sub Use()\n    Debug.Print SheetValue(\"A\")\nEnd Sub\n",

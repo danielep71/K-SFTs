@@ -36,13 +36,14 @@ EXCEL_NAMES = frozenset(name.casefold() for name in (
     "ListObject", "ListObjects", "PivotTable", "Range", "Selection", "Shape", "Shapes",
     "Sheets", "ThisWorkbook", "Workbook", "Workbooks", "Worksheet", "WorksheetFunction",
     "Worksheets"))
-RANGE_MEMBERS = re.compile(r"\.(Value2|Offset|Resize|NumberFormat|Font|Interior|ClearContents|EntireRow|"
+RANGE_MEMBERS = re.compile(r"\.(Range|Cells|Rows|Columns|UsedRange|Worksheets|Sheets|Value2|Offset|Resize|NumberFormat|Font|Interior|ClearContents|EntireRow|"
                            r"EntireColumn|Formula|FormulaR1C1|Address|CurrentRegion|End)\b", re.IGNORECASE)
 EXCEL_CONSTANT = re.compile(r"\bxl[A-Z]\w*", re.IGNORECASE)
 IDENTIFIER = re.compile(r"(?<![\w.])([A-Za-z_]\w*)")
 QUALIFIER = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\.")
 DECLARED = re.compile(r"\b(?:Dim|Static|ReDim(?:\s+Preserve)?|Const)\s+([A-Za-z_]\w*)|"
                       r"\b([A-Za-z_]\w*)(?=(?:\s*\([^()]*\))?\s+As\b)", re.IGNORECASE)
+PROCEDURE_END = re.compile(r"^\s*End\s+(?:Sub|Function|Property)\b", re.IGNORECASE)
 NAME_LINE = re.compile(r'^Attribute VB_Name = "([^"]+)"', re.MULTILINE)
 PUBLIC_PROCEDURE = re.compile(r"^\s*Public\s+(?:Static\s+)?(?:Sub|Function|Property\s+(?:Get|Let|Set))\s+"
                               r"([A-Za-z_]\w*)", re.IGNORECASE | re.MULTILINE)
@@ -72,13 +73,33 @@ def analyze(path: str, text: str, modules: dict[str, str], procedures: dict[str,
     """Findings for one component of src/core."""
     units = [unit for unit in logical_units(text.split("\n"), blank_strings=True)
              if not unit[3].lstrip().startswith("Attribute ")]
-    # The component's own procedures, variables, constants and parameters (anywhere in it) are
-    # not calls into src/workbook or src/modules, even when they share a name with one there.
-    own = {name.casefold() for name in PROCEDURE.findall(text)}
-    own.update(name.casefold() for _, _, _, code in units
-               for match in DECLARED.finditer(code) for name in match.groups() if name)
+    # The component's own procedures and module-level declarations, and the parameters and
+    # locals of the procedure being read, are not calls into src/workbook or src/modules, even
+    # when they share a name with one there.
+    module_names = {name.casefold() for name in PROCEDURE.findall(text)}
+    scopes: list[set[str]] = []
+    inside = False
+    for _, _, _, code in units:
+        declared = {name.casefold() for match in DECLARED.finditer(code) for name in match.groups() if name}
+        if PROCEDURE.match(code):
+            inside = True
+            scopes.append(set())
+        if inside:
+            scopes[-1] |= declared
+        else:
+            module_names |= declared
+        if PROCEDURE_END.match(code):
+            inside = False
     findings: list[Finding] = []
+    procedure = -1
+    inside = False
     for line, _, _, code in units:
+        if PROCEDURE.match(code):
+            procedure += 1
+            inside = True
+        own = module_names | scopes[procedure] if inside else module_names
+        if PROCEDURE_END.match(code):
+            inside = False
         problems: list[str] = []
         if "[" in code:
             problems.append("evaluates a [...] expression on the worksheet")
