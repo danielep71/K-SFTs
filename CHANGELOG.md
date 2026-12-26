@@ -280,6 +280,13 @@ without a release, and of *v1.0.0 - First supported release*, in progress.
   touch a worksheet. No message or result changes: the LibreOffice
   regression (118 figures) and the workbook scenarios are unchanged. Not
   yet run in Excel.
+- A new gate of `python tools/check.py`, `vba-core`
+  (`tools/check_vba_core.py`), refuses in `src/core/` any Excel object,
+  Range member or Excel constant and any call into `src/workbook/` or
+  `src/modules/`, third step of #249. `docs/REPOSITORY_STRUCTURE.md` and the
+  house style admit the one run state of `CORE_Engine` and the direct calls
+  of `M_Engine` and `M_Main` to it; the methodology names `CORE_Formulas`
+  where the formulas are implemented.
 
 - Quote the FX rates of Params as the market does (#397, behavior change).
   The rate column of the FX table is now **units of the currency per 1 unit
