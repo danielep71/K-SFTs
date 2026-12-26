@@ -1303,8 +1303,9 @@ Private Function SheetHelpText( _
                 Text = "The start page: what K-SFTs calculates and what it refuses, the " & _
                     "steps of a run, each with a link to its sheet, and the state of the " & _
                     "workbook."
-                Text = Text & vbLf & "- Last run: NOT RUN, COMPLETED, STOPPED, VALIDATED " & _
-                    "(Validate inputs cleared the outputs) or CLEARED, with the summary line " & _
+                Text = Text & vbLf & "- Last run: NOT RUN, COMPLETED, STOPPED (Run SFT or " & _
+                    "Validate inputs stopped), VALIDATED (Validate inputs cleared the " & _
+                    "outputs) or CLEARED, with the summary line " & _
                     "of Results, the netting sets by status and the errors and warnings on " & _
                     "Checks."
                 Text = Text & vbLf & vbLf & "Formulas only: no macro writes this sheet."
@@ -5281,6 +5282,8 @@ Public Function PrintHeaderText() As String
 '       yyyy-mm-dd hh:mm:ss", WHAT-IF in place of REGULATORY when the
 '       parameters differ from the reference set;
 '     - a stopped run: "Run yyyy-mm-dd hh:mm:ss stopped: no results";
+'     - a validation stopped by input errors: "Validation yyyy-mm-dd
+'       hh:mm:ss stopped: no results";
 '     - a validation: "Inputs validated yyyy-mm-dd hh:mm:ss: no results";
 '     - cleared outputs: "Outputs cleared yyyy-mm-dd hh:mm:ss: no results";
 '     - anything else, the template's text included: "No run yet: no
@@ -5303,7 +5306,7 @@ Public Function PrintHeaderText() As String
 '   ClearAllOutputs; a change there changes the header.
 '
 ' UPDATED
-'   2026-12-17
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -5359,10 +5362,14 @@ Public Function PrintHeaderText() As String
                         " | " & Text
                 End If
             End If
-    'A validation, or cleared outputs: no results
+    'A validation, stopped or not, or cleared outputs: no results
         ElseIf VBA.Left$(Summary, VBA.Len(CHECK_WORDS)) = CHECK_WORDS Then
-            Text = "Inputs validated " & VBA.Trim$(VBA.Mid$(Summary, VBA.Len(CHECK_WORDS) + 1, STAMP_LENGTH)) & _
-                ": no results"
+            Stamp = VBA.Trim$(VBA.Mid$(Summary, VBA.Len(CHECK_WORDS) + 1, STAMP_LENGTH))
+            If VBA.InStr(1, Summary, " STOPPED", vbBinaryCompare) > 0 Then
+                Text = "Validation " & Stamp & " stopped: no results"
+            Else
+                Text = "Inputs validated " & Stamp & ": no results"
+            End If
         ElseIf VBA.Left$(Summary, VBA.Len(CLEAR_WORDS)) = CLEAR_WORDS Then
             Text = "Outputs cleared " & VBA.Trim$(VBA.Mid$(Summary, VBA.Len(CLEAR_WORDS) + 1, STAMP_LENGTH)) & _
                 ": no results"

@@ -99,6 +99,10 @@ class Scenario:
     base: str
     steps: tuple[Mapping[str, Any], ...]
     expect: Mapping[str, Any]
+    operation: str = "run"  # the button pressed after the steps: run (Run SFT) or validate (Validate inputs)
+
+
+BUTTONS = {"run": "RunEngine", "validate": "ValidateEngine"}  # the TEST_LO function each operation calls
 
 
 @dataclass(frozen=True)
@@ -161,7 +165,7 @@ class Engine(Protocol):
     def run_functions(self, cases: Sequence[FunctionCase]) -> str: ...
 
     def run_scenario(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
-                     steps: Sequence[Mapping[str, Any]]) -> ScenarioRun: ...
+                     steps: Sequence[Mapping[str, Any]], operation: str = "run") -> ScenarioRun: ...
 
     def run_lifecycle(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
                       phases: Sequence[Phase]) -> tuple[list[ScenarioRun], dict[int, ScenarioRun]]: ...
@@ -235,6 +239,27 @@ def check_step(scenario_id: str, step: Mapping[str, Any], root: Path = ROOT) -> 
     return found
 
 
+def expect_problems(sid: str, expect: Mapping[str, Any]) -> list[str]:
+    """What is malformed in the expectations of a scenario, beyond its line."""
+    problems: list[str] = []
+    for item in list(expect.get("checks", [])) + list(expect.get("checks_absent", [])):
+        if item.get("severity") not in SEVERITIES or not item.get("contains"):
+            problems.append(f"{sid}: a check needs a severity and a text")
+    for item in expect.get("shaded", []):
+        if not isinstance(item, dict) or item.get("rule") not in SHADING or not isinstance(item.get("row"), int):
+            problems.append(f"{sid}: a shaded cell needs a rule of tools/input_rules.py and a sheet row")
+    for item in expect.get("shading_exempt", []):
+        if not isinstance(item, dict) or item.get("rule") not in SHADING or not isinstance(item.get("row"), int) \
+                or not item.get("reason"):
+            problems.append(f"{sid}: a cell exempt from the shading check needs a rule, a sheet row and a reason")
+    if "print_header" in expect:
+        try:
+            re.compile(str(expect["print_header"]))
+        except re.error:
+            problems.append(f"{sid}: print_header must be a regular expression")
+    return problems
+
+
 def load_scenarios(root: Path) -> tuple[list[Scenario], list[str]]:
     problems: list[str] = []
     scenarios: list[Scenario] = []
@@ -255,22 +280,12 @@ def load_scenarios(root: Path) -> tuple[list[Scenario], list[str]]:
         if not isinstance(expect, dict) or "line" not in expect:
             problems.append(f"{sid}: expect must hold a line")
             continue
-        for item in list(expect.get("checks", [])) + list(expect.get("checks_absent", [])):
-            if item.get("severity") not in SEVERITIES or not item.get("contains"):
-                problems.append(f"{sid}: a check needs a severity and a text")
-        for item in expect.get("shaded", []):
-            if not isinstance(item, dict) or item.get("rule") not in SHADING or not isinstance(item.get("row"), int):
-                problems.append(f"{sid}: a shaded cell needs a rule of tools/input_rules.py and a sheet row")
-        for item in expect.get("shading_exempt", []):
-            if not isinstance(item, dict) or item.get("rule") not in SHADING or not isinstance(item.get("row"), int) \
-                    or not item.get("reason"):
-                problems.append(f"{sid}: a cell exempt from the shading check needs a rule, a sheet row and a reason")
-        if "print_header" in expect:
-            try:
-                re.compile(str(expect["print_header"]))
-            except re.error:
-                problems.append(f"{sid}: print_header must be a regular expression")
-        scenarios.append(Scenario(sid, str(raw.get("description", "")), base, steps, expect))
+        problems += expect_problems(sid, expect)
+        operation = str(raw.get("operation", "run"))
+        if operation not in BUTTONS:
+            problems.append(f"{sid}: operation must be one of {', '.join(BUTTONS)}")
+            continue
+        scenarios.append(Scenario(sid, str(raw.get("description", "")), base, steps, expect, operation))
     if not scenarios:
         problems.append("workbook.json holds no scenario")
     return scenarios, problems
@@ -899,13 +914,14 @@ def scenario_failures(scenario: Scenario, run: ScenarioRun) -> list[str]:
 
 def run_item(root: Path, engine: Engine, mapping: fixture_keys.KeyTables, base: str,
              steps: Sequence[Mapping[str, Any]], outcome: Outcome,
-             judge: Callable[[ScenarioRun], list[str]]) -> Outcome:
-    """Load the base fixture, apply the steps, run the engine and let `judge` list what is wrong.
-    Whatever goes wrong becomes the item's failure, never an exception: one must not stop the rest."""
+             judge: Callable[[ScenarioRun], list[str]], operation: str = "run") -> Outcome:
+    """Load the base fixture, apply the steps, run the engine (or only validate the inputs) and let
+    `judge` list what is wrong. Whatever goes wrong becomes the item's failure, never an exception: one
+    must not stop the rest."""
     try:
         fixture = json.loads((root / FIXTURES / f"{base}.json").read_text(encoding="utf-8"))
         inputs = fixture_keys.prototype_inputs(fixture, mapping)
-        outcome.failures += judge(engine.run_scenario(inputs, mapping, steps))
+        outcome.failures += judge(engine.run_scenario(inputs, mapping, steps, operation))
     except Exception as error:
         outcome.failures.append(f"{type(error).__name__}: {error}")
     return outcome
@@ -937,7 +953,7 @@ def run_all(root: Path, engine: Engine, mapping: fixture_keys.KeyTables, cases: 
     for scenario in scenarios:
         outcomes.append(run_item(root, engine, mapping, scenario.base, scenario.steps,
                                  Outcome(scenario.id, "scenario", detail=scenario.description),
-                                 functools.partial(scenario_failures, scenario)))
+                                 functools.partial(scenario_failures, scenario), scenario.operation))
     ratio = capital_ratio(root)
     outcomes += [run_lifecycle_item(root, engine, mapping, life) for life in lifecycles]
     for path in sorted((root / FIXTURES).glob("*.json")):
@@ -1043,19 +1059,19 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
         return str(script.invoke((), (), ())[0])
 
     def run_scenario(self, inputs: fixture_keys.PrototypeInputs, mapping: fixture_keys.KeyTables,
-                     steps: Sequence[Mapping[str, Any]]) -> ScenarioRun:
+                     steps: Sequence[Mapping[str, Any]], operation: str = "run") -> ScenarioRun:
         doc = self._lo.open_engine_document(self._desktop, self._root)
         self.deleted.clear()
         self.loads = []
         try:
             self.write_inputs(doc, inputs, mapping)
             self.apply_all(doc, steps, inputs, mapping)
-            return self.run_and_read(doc)
+            return self.run_and_read(doc, operation)
         finally:
             doc.close(True)
 
-    def run_and_read(self, doc: Any) -> ScenarioRun:
-        line = self._lo.run_macro(doc, "RunEngine")
+    def run_and_read(self, doc: Any, operation: str = "run") -> ScenarioRun:
+        line = self._lo.run_macro(doc, BUTTONS[operation])
         positions = self.try_read(doc, "Positions_Header")
         run = ScenarioRun(line, self.try_read(doc, "Checks_Header"), self.try_results(doc),
                           None if positions is None else [r for r in positions if r.get("Kind") == "TRANSACTION"],

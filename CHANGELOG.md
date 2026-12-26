@@ -678,6 +678,16 @@ without a release, and of *v1.0.0 - First supported release*, in progress.
 
 ### Fixed
 
+- Validate inputs stopped by a blocking error, such as a missing reporting
+  date, now shows `STOPPED` instead of `VALIDATED` (#411). Its summary on
+  Results reads `Last validation <time> STOPPED - see Checks sheet (n
+  errors)`. Home and the Dashboard say `STOPPED`, and their state line now
+  names Run SFT or Validate inputs. The left header of the printed pages
+  says `Validation <time> stopped: no results`. A validation without a
+  blocking error still shows `VALIDATED`. The workbook scenarios can now
+  press Validate inputs instead of Run SFT (`operation: validate`); two new
+  scenarios cover a stopped and a completed validation (122 scenarios).
+
 - The documents and the workbook say what the code does (#409). The counts
   of README, INSTALLATION and ASSURANCE: 22 gates, 120 workbook scenarios,
   144 parameter rows, 87 TestCatalogue tests and 8 cases and 17 assertions of
