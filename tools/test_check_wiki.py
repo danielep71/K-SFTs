@@ -138,6 +138,14 @@ class Structure(Fixture):
         self.page("Workbook/Outputs", BANNER + "# Outputs\n")
         self.assertEqual(self.findings(), ["Workbook/Outputs.md:1: not linked from _Sidebar.md"])
 
+    def test_sidebar_wiki_url_counts(self) -> None:
+        self.page("_Sidebar", f"[Home]({URL}/wiki)\n- [Inputs]({URL}/wiki/Inputs#-params)\n")
+        self.assertEqual(self.findings(), [])
+
+    def test_sidebar_page_with_md_and_anchor_counts(self) -> None:
+        self.page("_Sidebar", "[Home](Home)\n- [Inputs](Inputs.md#-params)\n")
+        self.assertEqual(self.findings(), [])
+
     def test_duplicate_page(self) -> None:
         self.page("Other/Inputs", BANNER + "# Inputs\n")
         self.assertIn("page `Inputs` is also", self.findings()[0])

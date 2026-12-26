@@ -145,6 +145,19 @@ def page_problem(wiki: Wiki, anchors: dict[str, set[str]], name: str,
     return None
 
 
+def page_name(target: str) -> str | None:
+    """The wiki page a link names (a bare page name or a wiki URL), or None."""
+    match = WIKI_LINK.match(target)
+    if match:
+        return unquote(match.group(1) or "Home").replace(" ", "-")
+    if cl.is_external(target):
+        return None
+    reference = target.partition("#")[0].split("?", 1)[0]
+    if not reference or "/" in reference or reference.startswith("."):
+        return None
+    return unquote(reference).removesuffix(".md").replace(" ", "-")
+
+
 def link_problem(wiki: Wiki, anchors: dict[str, set[str]], source: Source, page: str,
                  target: str) -> str | None:
     """Why one link of a page is broken, or None."""
@@ -185,8 +198,8 @@ def check(wiki_root: Path, repo_root: Path, ref: str) -> list[str]:
             problem = link_problem(wiki, anchors, source, name, link.target)
             if problem:
                 findings.append(f"{wiki.label(name)}:{link.line}: `{link.target}`: {problem}")
-            elif name == "_Sidebar" and not cl.is_external(link.target):
-                linked.add(unquote(link.target.partition("#")[0]).removesuffix(".md"))
+            elif name == "_Sidebar":
+                linked.add(page_name(link.target) or "")
         if name not in SPECIAL and BANNER not in text:
             findings.append(f"{wiki.label(name)}:1: no \"Guide, not policy.\" banner")
     if "_Sidebar" in wiki.pages:
