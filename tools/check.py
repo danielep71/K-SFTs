@@ -117,6 +117,7 @@ def default_gates() -> list[Gate]:
         Gate("vba-conditionals", "python", (python, "tools/check_vba_conditionals.py")),
         Gate("vba-jumps", "python", (python, "tools/check_vba_jumps.py")),
         Gate("vba-public-api", "python", (python, "tools/check_vba_public_api.py")),
+        Gate("vba-core", "python", (python, "tools/check_vba_core.py")),
         Gate("vba-manifest", "python", (python, "tools/check_vba_manifest.py")),
         Gate("sheet-layout", "python", (python, "tools/check_sheet_layout.py")),
         Gate("input-rules", "python", (python, "tools/check_input_rules.py")),

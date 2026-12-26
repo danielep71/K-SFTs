@@ -81,8 +81,10 @@ change, and the reformatting of #307 renamed none.
 - No `Variant` where a specific type works. Arguments are `ByVal` unless the
   procedure's contract is to write an output parameter.
 - `src/core/` never touches the Excel object model (`Application`,
-  workbooks, sheets, ranges) and holds no mutable module-level state: a core
-  procedure depends only on its arguments
+  workbooks, sheets, ranges), which the `vba-core` gate checks, and holds no
+  mutable module-level state: a core procedure depends only on its
+  arguments. The one exception is the state of one run of the engine in
+  `CORE_Engine`, cleared by `ResetState` at the start of each run
   ([dependency direction](REPOSITORY_STRUCTURE.md#-dependency-direction)).
 - A `Declare` statement, if ever needed, uses `PtrSafe` and `LongPtr`,
   because 64-bit Excel is the

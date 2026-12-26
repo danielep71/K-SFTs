@@ -45,7 +45,7 @@ Taken by me on 2026-10-30 in #172.
 | Outputs (D7) | **E\* and its intermediate amounts are supported.** The risk weight, RWA and own funds requirement stay as **illustrative** outputs | D7 closed; RW, RWA and own funds are labelled illustrative (#248) |
 | CCP | **Bilateral SFTs only**, as D3 and D5 decided. Exposures to CCPs, qualifying or not, are out of scope | The `QCCP` counterparty class is rejected (#248) |
 | Calculation date | **From 2025-01-01**, as D2 decided ([version applicability](README.md#version-applicability)) | An earlier reporting date is rejected (#248) |
-| Architecture | **Waiver until v1.0.0** for the core/worksheet separation | [Below](#architecture-waiver); #249 |
+| Architecture | **Waiver until v1.0.0** for the core/worksheet separation | [Below](#architecture-waiver); #249 separates the code, the waiver ends when it closes |
 
 <a id="statuses"></a>
 
@@ -142,7 +142,7 @@ resolved here or assigned to the issue that resolves it.
 | Haircut-table eligibility | D6 closed: as the prototype |
 | Formulas and tables not checked against the registered copies | #173 traces and checks every supported rule; the risk-weight table stays unchecked while it is illustrative |
 | Demo expected values outside the test-case format | Converted by #174: each of the 11 netting sets of the demo portfolio is a fixture `illustrative-*` with an expected file in the test-case format (the three refusals above included); the demo file stays for the TestCatalogue |
-| `src/core/` reads and writes sheets; the formulas live in `src/modules/` | [Architecture waiver](#architecture-waiver) until v1.0.0; #249 |
+| `src/core/` reads and writes sheets; the formulas live in `src/modules/` | [Architecture waiver](#architecture-waiver) until v1.0.0; separated by #249 |
 | Assumption 1, mixed netting sets at 10 BD | Kept, supported |
 | Assumption 2, one haircut per issue | Kept: differing descriptions make the netting set INVALID |
 | Assumption 3, short-term risk weight only when every transaction qualifies | Kept, illustrative with the risk weight |
@@ -171,6 +171,7 @@ The prototype breaks both rules. By my decision of 2026-10-30:
 | Mitigations | The facade stays the only entry point of the workbook; the LibreOffice regression and the Excel run cover the engine end to end; every v0.3.0 fixture fixes the results before the code moves |
 | Ends | When [#249](https://github.com/danielep71/K-SFTs/issues/249) separates the core from the worksheet code, before the v1.0.0 contract is frozen ([#177](https://github.com/danielep71/K-SFTs/issues/177)) |
 | Follow-up trigger | #177 cannot start while #249 is open |
+| Status | Since #249 `src/core/` touches no worksheet, which the `vba-core` gate checks; the formulas are in `CORE_Formulas` and the sheet reading and writing in `M_Engine` and `M_Sheets`. [REPOSITORY_STRUCTURE.md](../REPOSITORY_STRUCTURE.md#-dependency-direction) admits the run state of `CORE_Engine` and the direct calls of `M_Engine` and `M_Main` to it. The waiver ends when #249 closes, after its Excel run |
 
 <a id="deferred-beyond-v100"></a>
 

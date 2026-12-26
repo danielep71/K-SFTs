@@ -121,9 +121,10 @@ Option Explicit
 '   and the test seams gTestFault and gTestEcbAnswer.
 '
 ' KNOWN DEVIATION
-'   This module calls CORE_Engine and CORE_Util in src/core directly; the
-'   repository structure routes src/workbook through the src/modules
-'   facade, which has no engine entry point yet.
+'   This module calls CORE_Util in src/core directly for its conversions;
+'   the repository structure routes src/workbook through the src/modules
+'   facade. Its reads of the run counters and totals of CORE_Engine are
+'   admitted by the repository structure (#249).
 '
 ' COMPATIBILITY
 '   Excel VBA; no references beyond the defaults. Download prices needs
@@ -134,7 +135,7 @@ Option Explicit
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------

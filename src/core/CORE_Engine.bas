@@ -93,9 +93,9 @@ Option Private Module
 '   it at the start of each run; the run counters stay readable until the
 '   next run. Touches no worksheet and no Excel application setting.
 '
-' KNOWN DEVIATION
-'   This module keeps module state (PRIVATE STATE below), which the house
-'   style excludes from src/core.
+' NOTES ON STATE
+'   The module state (PRIVATE STATE below) is the one module-level state
+'   the repository structure admits in src/core (#249).
 '
 ' COMPATIBILITY
 '   Excel VBA; no references beyond the defaults.

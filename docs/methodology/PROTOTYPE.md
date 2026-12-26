@@ -36,7 +36,9 @@ RW, RWA and own funds labelled illustrative
 closed; the source checks in #173 and the fixtures in #174; the core
 separation under a waiver until v1.0.0
 ([#249](https://github.com/danielep71/K-SFTs/issues/249)). The table stays as
-the record of 0.2.0. Since #248, this document describes the prototype as it
+the record of 0.2.0. Since #249 the formulas are in `CORE_Formulas`, the
+reading and writing of the sheets in `M_Engine` and `M_Sheets`, and
+`src/core/` touches no worksheet. Since #248, this document describes the prototype as it
 follows the support matrix.
 
 ## Contents

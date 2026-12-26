@@ -58,7 +58,7 @@ table (#173). The parameters of the template are checked value by value in
   and soft hyphens are removed and omissions are marked […], nothing else.
   A formula that the PDF prints as an image was read on the rendered page
   and is written in plain text.
-- **Notation.** The names of the code (`SFT_Formulas`, `CORE_Engine`):
+- **Notation.** The names of the code (`CORE_Formulas`, `CORE_Engine`):
   `E`, `C` market values in the reporting currency; `H10` the haircut of the
   table for 10 business days with daily remargining; `H` the scaled haircut;
   `Hfx` the currency haircut; `T_M` the holding period and `N_R` the business
@@ -285,9 +285,9 @@ the gross term is 0.
 number; the weights 0.4 and 0.6 and the threshold 0.1 are the Params values
 `NetWeight`, `GrossWeight`, `IssueCountThreshold`.
 
-**Implemented in.** `SFT_Formulas.SFT_ExposureNetted`,
-`SFT_Formulas.SFT_NetExposure`, `SFT_Formulas.SFT_GrossExposure`,
-`SFT_Formulas.SFT_IssueCount`, `CORE_Engine.FinishNetted`,
+**Implemented in.** `CORE_Formulas.ExposureNetted`,
+`CORE_Formulas.NetExposure`, `CORE_Formulas.GrossExposure`,
+`CORE_Formulas.IssueCount`, `CORE_Engine.FinishNetted`,
 `CORE_Engine.FinishOneNetted`.
 
 **Basel.** CRE22.64, CRE22.65.
@@ -344,7 +344,7 @@ transactions).
 of the legs lent of its transaction takes `Hfx` (the scaled 8 %, Table 4);
 the legs lent of one transaction must share one currency.
 
-**Implemented in.** `CORE_Engine.ApplyHaircut`, `SFT_Formulas.SFT_ExposureSingle`.
+**Implemented in.** `CORE_Engine.ApplyHaircut`, `CORE_Formulas.ExposureSingle`.
 
 **Basel.** CRE22.43, CRE22.46 item 6, CRE22.52.
 
@@ -367,7 +367,7 @@ against EUR cash).
 
 **Formula.** `C · (1 − Hc − Hfx)`, `Hc` and `Hfx` scaled (CRR.226).
 
-**Implemented in.** `CORE_Engine.ApplyHaircut`, `SFT_Formulas.SFT_ExposureSingle`.
+**Implemented in.** `CORE_Engine.ApplyHaircut`, `CORE_Formulas.ExposureSingle`.
 
 **Basel.** CRE22.46.
 
@@ -388,7 +388,7 @@ against EUR cash).
 
 **Formula.** `E · (1 + He)`, `He` scaled; 0 for cash lent.
 
-**Implemented in.** `CORE_Engine.ApplyHaircut`, `SFT_Formulas.SFT_ExposureSingle`.
+**Implemented in.** `CORE_Engine.ApplyHaircut`, `CORE_Formulas.ExposureSingle`.
 
 **Basel.** CRE22.46.
 
@@ -419,7 +419,7 @@ No maturity-mismatch adjustment is made: `C_VAM` is taken equal to `C_VA`.
 
 **Units and domains.** `E`, `C`, `He`, `Hc`, `Hfx` 0 or more; `E*` 0 or more.
 
-**Implemented in.** `SFT_Formulas.SFT_ExposureSingle`, `CORE_Engine.FinishSingles`.
+**Implemented in.** `CORE_Formulas.ExposureSingle`, `CORE_Engine.FinishSingles`.
 
 **Basel.** CRE22.46; CRE22.47 for the maturity mismatch.
 
@@ -565,7 +565,7 @@ only ([assumptions 1 and 10 of PROTOTYPE.md](PROTOTYPE.md#assumptions-and-open-p
 **Units and domains.** BD, whole numbers of at least 1; the flags are
 entered Y or N; the override can only lengthen `T_M`.
 
-**Implemented in.** `SFT_Formulas.SFT_HoldingPeriod`,
+**Implemented in.** `CORE_Formulas.HoldingPeriod`,
 `CORE_Engine.MinimumHolding`, `CORE_Engine.HoldingFor`,
 `CORE_Engine.CheckHoldingOverride`, `CORE_Engine.ComputeNettingSets`.
 
@@ -688,7 +688,7 @@ percentage.
 **Units and domains.** `N_R` BD, whole number of at least 1, 1 when blank
 (daily); `T_M` BD of at least 1.
 
-**Implemented in.** `SFT_Formulas.SFT_ScaledHaircut`,
+**Implemented in.** `CORE_Formulas.ScaledHaircut`,
 `CORE_Engine.ApplyHaircut`, `CORE_Engine.FinishOneNetted` (`Hfx`).
 
 **Basel.** CRE22.59 (the 10-day form used by the code).
@@ -828,7 +828,7 @@ LargeOrIlliquid = Y  when the number of trades of the netting set exceeded 5,000
 *>5,000 trades or illiquid collateral (Y/N)* on NettingSets (blank = N),
 read by `CORE_Engine.ReadNettingSet` into `LargeOrIlliquid`;
 `CORE_Engine.HoldingFor` passes it, with the Params value `HoldingLargeBD`,
-to `SFT_Formulas.SFT_HoldingPeriod`. Neither criterion is computed: the
+to `CORE_Formulas.HoldingPeriod`. Neither criterion is computed: the
 engine counts no trades and keeps no quarters, and it does not judge
 liquidity. The user enters Y when, for the quarter of the reporting date,
 the netting set exceeded 5,000 trades during the preceding quarter, or
@@ -840,7 +840,7 @@ and derivatives are out of scope ([SUPPORT_MATRIX.md](SUPPORT_MATRIX.md#matrix))
 **Units and domains.** `LargeBD` in BD, a whole number from 1 to 250 on
 Params; the flag Y or N.
 
-**Implemented in.** `SFT_Formulas.SFT_HoldingPeriod`, `CORE_Engine.HoldingFor`,
+**Implemented in.** `CORE_Formulas.HoldingPeriod`, `CORE_Engine.HoldingFor`,
 `CORE_Engine.ReadNettingSet`, `CORE_Engine.CheckHoldingOverride`,
 `CORE_Engine.LoadParams` (`HoldingLargeBD`).
 
@@ -879,7 +879,7 @@ override included, which is never less than that.
 **How the engine takes the conditions.** One Y/N input per netting set,
 *Margin disputes (Y/N)* on NettingSets (blank = N), read by
 `CORE_Engine.ReadNettingSet` into `Disputes` and applied by
-`SFT_Formulas.SFT_HoldingPeriod` through `CORE_Engine.HoldingFor`. The
+`CORE_Formulas.HoldingPeriod` through `CORE_Engine.HoldingFor`. The
 engine does not count disputes, measure how long they lasted against the
 applicable period, or track the two quarters that follow: the user enters
 Y when the reporting date falls in them.
@@ -887,7 +887,7 @@ Y when the reporting date falls in them.
 **Units and domains.** The flag Y or N; `T_M` in BD. A doubling beyond the
 range of a `Double` returns `#NUM!`.
 
-**Implemented in.** `SFT_Formulas.SFT_HoldingPeriod`, `CORE_Engine.HoldingFor`,
+**Implemented in.** `CORE_Formulas.HoldingPeriod`, `CORE_Engine.HoldingFor`,
 `CORE_Engine.ReadNettingSet`.
 
 **Basel.** CRE22.58, item 3, which measures the disputes against *"the
@@ -907,7 +907,7 @@ would apply excluding the application of this sub-paragraph"*.
   114, 121 and 122 (risk weights) and Article 92 (own funds requirement) are
   not in a registered extract, and CRE20 and RBC20 are not registered;
   `CORE_Engine.FindRiskWeight`, `CORE_Engine.LoadRiskWeightTable` and
-  `SFT_Formulas.SFT_CapitalRequirement` have no row in the traceability
+  `CORE_Formulas.CapitalRequirement` have no row in the traceability
   table. Article 120 (rated institutions) is registered since 2026-12-17
   (#371): the weights of its Tables 1 and 2 and the short-term condition
   are checked in [PARAMETER_CHECK.md](PARAMETER_CHECK.md#short-term-condition),
@@ -941,7 +941,7 @@ doubling after disputes are not verifiable in the CRR (CRE22.58 only). The
 code and documents cite other paragraphs as if verified:
 `CORE_Config.REF_HOLD_LARGE` and the Params reference of `HoldingLargeBD`
 in `tools/build_template.py` (*"CRR Art. 224(2), 285(3)"*);
-`SFT_Formulas.SFT_HoldingPeriod` and `CORE_Engine.HoldingFor` REFERENCE,
+`CORE_Formulas.HoldingPeriod` and `CORE_Engine.HoldingFor` REFERENCE,
 the template README row *Holding period*, PROTOTYPE.md (*Haircuts*) and
 SUPPORT_MATRIX.md (*More than 5,000 transactions*) (*"285(3)-(4)"*); the
 Basel_vs_CRR row *20-day holding period and disputes* says *"Through
@@ -1117,7 +1117,7 @@ Art. 192(3). **VBA and template corrected 2026-12-01:**
 **DIFF-12. Other citations outside the registered sources.** Cited but not
 in the CRR extract: Art. 271(1) and 273 (PROTOTYPE.md *Scope*; Basel_vs_CRR
 row *Exposure method*, 271(1)); Art. 92(1)(c) and (4)
-(`SFT_Formulas.SFT_CapitalRequirement`, `CORE_Config.REF_CAPRATIO`, the
+(`CORE_Formulas.CapitalRequirement`, `CORE_Config.REF_CAPRATIO`, the
 Params `CapitalRatio` reference, PROTOTYPE.md); Art. 114(2), 114(4), 120(1),
 120(2), 121(3), 121(3)(a), 122(1), 122(2) (risk-weight table references,
 `CORE_Config.SHORT_TERM_MONTHS`, PROTOTYPE.md); Art. 306(1)(a)

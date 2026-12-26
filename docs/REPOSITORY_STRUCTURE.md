@@ -134,19 +134,27 @@ The fixture schema, tolerances and provenance rules are defined in
 
 ```text
 src/workbook  ──▶  src/modules (facade)  ──▶  src/core
-                         │                       ▲
-src/classes  ◀───────────┘                       │
+     │                   │                       ▲
+     │   src/classes  ◀──┘                       │
+     └── M_Engine (the engine's run) ────────────┤
 tests/       ────────────────────────────────────┘ (may test core directly)
 examples/    ──▶  src/modules only
 ```
 
 - `src/core` depends on nothing outside `src/core` (and `src/classes` once
   classes exist). No Excel object model, no workbook, sheet or range access,
-  no user interface, no module-level run state.
+  no user interface. The `vba-core` gate (`tools/check_vba_core.py`)
+  enforces it. The one module-level state allowed is the state of one run
+  of the engine, in `CORE_Engine`: `ResetState` clears it at the start of
+  each run (#249).
 - `src/modules` validates inputs at the public boundary and delegates to the
   core. It holds no formulas of its own.
 - `src/workbook` and `src/forms` connect sheets, events and forms to the
-  facade. They do not compute.
+  facade. They do not compute. The engine's host glue, `M_Engine`, reads
+  the sheets into arrays, calls the run procedures of `CORE_Engine`
+  directly (they are not a public API: the facade has no run entry point)
+  and writes the rows the core builds; `M_Main` reads the run counters and
+  totals of `CORE_Engine` (#249).
 - `tests` may call core procedures directly; `examples` may not.
 
 <a id="public-api-boundary"></a>

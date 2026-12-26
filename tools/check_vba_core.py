@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Check that the VBA core never touches Excel.
+
+docs/REPOSITORY_STRUCTURE.md: ``src/core/`` never touches Excel, and the
+workbook depends on the core, never the reverse. In every component under
+``src/core/``, outside comments and string literals, this gate refuses:
+
+- the Excel object model: ``Worksheet``, ``Range``, ``Workbook``,
+  ``ThisWorkbook``, ``Application``, ``Cells``, ``Sheets`` and the other
+  names of ``EXCEL_NAMES``;
+- members only a Range has, such as ``.Value2``, ``.Offset`` or
+  ``.NumberFormat``;
+- Excel constants (``xlErrNum``, ``xlUp``...);
+- a call into ``src/workbook/`` or ``src/modules/``: a component of theirs
+  named as a qualifier, or a Public procedure of theirs that the core
+  component does not define itself.
+
+It reads the source only: it compiles nothing and runs nothing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from vba_lexer import Finding, logical_units, missing, read_component, report, tracked_components
+
+ROOT = Path(__file__).resolve().parents[1]
+CORE = "src/core/"
+HOSTS = ("src/workbook/", "src/modules/")
+EXCEL_NAMES = frozenset(name.casefold() for name in (
+    "ActiveCell", "ActiveSheet", "ActiveWorkbook", "Application", "Cells", "Chart", "Charts",
+    "ListObject", "ListObjects", "PivotTable", "Range", "Selection", "Shape", "Shapes",
+    "Sheets", "ThisWorkbook", "Workbook", "Workbooks", "Worksheet", "WorksheetFunction",
+    "Worksheets"))
+RANGE_MEMBERS = re.compile(r"\.(Value2|Offset|Resize|NumberFormat|Font|Interior|ClearContents|EntireRow|"
+                           r"EntireColumn|Formula|FormulaR1C1|Address|CurrentRegion|End)\b", re.IGNORECASE)
+EXCEL_CONSTANT = re.compile(r"\bxl[A-Z]\w*")
+IDENTIFIER = re.compile(r"(?<![\w.])([A-Za-z_]\w*)")
+QUALIFIER = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\.")
+NAME_LINE = re.compile(r'^Attribute VB_Name = "([^"]+)"', re.MULTILINE)
+PUBLIC_PROCEDURE = re.compile(r"^\s*Public\s+(?:Static\s+)?(?:Sub|Function|Property\s+(?:Get|Let|Set))\s+"
+                              r"([A-Za-z_]\w*)", re.IGNORECASE | re.MULTILINE)
+PROCEDURE = re.compile(r"^\s*(?:(?:Public|Private|Friend)\s+)?(?:Static\s+)?"
+                       r"(?:Sub|Function|Property\s+(?:Get|Let|Set))\s+([A-Za-z_]\w*)",
+                       re.IGNORECASE | re.MULTILINE)
+
+
+def host_names(root: Path, components: list[str]) -> tuple[dict[str, str], dict[str, str]]:
+    """The component names and the Public procedures of src/workbook and src/modules, each mapped
+    (case-folded) to the component that holds it."""
+    modules: dict[str, str] = {}
+    procedures: dict[str, str] = {}
+    for path in components:
+        if not path.startswith(HOSTS) or missing(root, path):
+            continue
+        text = read_component(root, path)
+        found = NAME_LINE.search(text)
+        name = found.group(1) if found else Path(path).stem
+        modules[name.casefold()] = name
+        for procedure in PUBLIC_PROCEDURE.findall(text):
+            procedures.setdefault(procedure.casefold(), name)
+    return modules, procedures
+
+
+def analyze(path: str, text: str, modules: dict[str, str], procedures: dict[str, str]) -> list[Finding]:
+    """Findings for one component of src/core."""
+    own = {name.casefold() for name in PROCEDURE.findall(text)}
+    findings: list[Finding] = []
+    for line, _, _, code in logical_units(text.split("\n"), blank_strings=True):
+        if code.lstrip().startswith("Attribute "):
+            continue
+        problems: list[str] = []
+        for match in IDENTIFIER.finditer(code):
+            word = match.group(1).casefold()
+            if word in EXCEL_NAMES:
+                problems.append(f"names the Excel object {match.group(1)!r}")
+            elif word in procedures and word not in own:
+                problems.append(f"calls {procedures[word]}.{match.group(1)}, outside src/core")
+        problems.extend(f"names the Excel constant {match.group(0)!r}" for match in EXCEL_CONSTANT.finditer(code))
+        problems.extend(f"reads the Range member {match.group(0)!r}" for match in RANGE_MEMBERS.finditer(code))
+        problems.extend(f"calls into {modules[match.group(1).casefold()]}, outside src/core"
+                        for match in QUALIFIER.finditer(code)
+                        if match.group(1).casefold() in modules and match.group(1).casefold() not in EXCEL_NAMES)
+        findings.extend(Finding(path, line, f"src/core never touches Excel: {problem}")
+                        for problem in dict.fromkeys(problems))
+    return findings
+
+
+def check(root: Path) -> tuple[list[Finding], int]:
+    components = tracked_components(root)
+    modules, procedures = host_names(root, components)
+    findings: list[Finding] = []
+    core = [path for path in components if path.startswith(CORE)]
+    for path in core:
+        if absent := missing(root, path):
+            findings.append(absent)
+            continue
+        findings.extend(analyze(path, read_component(root, path), modules, procedures))
+    return findings, len(core)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=ROOT)
+    args = parser.parse_args(argv)
+    findings, components = check(args.root.resolve())
+    return report("vba-core", findings, f"{components} component(s) of src/core")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
