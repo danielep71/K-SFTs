@@ -48,6 +48,8 @@ VALID = {
                                          "    Total = SheetValue\nEnd Sub\n",
     "brackets-only-in-strings": "Private Sub Use()\n    Debug.Print \"outside [0, 1]\"\nEnd Sub\n",
     "type-field-named-like-a-host-procedure": "Private Type Record\n    SheetValue As Double\nEnd Type\n",
+    "enum-member-named-like-a-host-procedure": "Private Enum Kind\n    SheetValue = 1\nEnd Enum\n"
+                                               "Private Sub Use()\n    Debug.Print SheetValue\nEnd Sub\n",
     "identifier-containing-a-name": "Private Sub Use()\n    Dim RangeCount As Long\n    Dim Rows As Long\nEnd Sub\n",
 }
 
@@ -92,6 +94,10 @@ INVALID = {
                         "names the Excel object 'Evaluate'"),
     "type-field-of-an-excel-type": ("Private Type Record\n    Cell As Range\nEnd Type\n",
                                     "names the Excel object 'Range'"),
+    "late-bound-evaluate": ("Private Sub Use(ByVal Host As Object)\n    Debug.Print Host.Evaluate(\"A1\")\nEnd Sub\n",
+                            "reads the Range member '.Evaluate'"),
+    "with-block-evaluate": ("Private Sub Use(ByVal Host As Object)\n    With Host\n        Debug.Print .Evaluate(\"A1\")\n"
+                            "    End With\nEnd Sub\n", "reads the Range member '.Evaluate'"),
     "qualified-host-call": ("Private Sub Use()\n    Debug.Print M_Host.SheetValue(\"A\")\nEnd Sub\n",
                             "calls into M_Host, outside src/core"),
     "unqualified-host-call": ("Private Sub Use()\n    Debug.Print SheetValue(\"A\")\nEnd Sub\n",

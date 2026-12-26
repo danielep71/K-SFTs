@@ -36,7 +36,7 @@ EXCEL_NAMES = frozenset(name.casefold() for name in (
     "ListObject", "ListObjects", "PivotTable", "Range", "Selection", "Shape", "Shapes",
     "Sheets", "ThisWorkbook", "Workbook", "Workbooks", "Worksheet", "WorksheetFunction",
     "Worksheets"))
-RANGE_MEMBERS = re.compile(r"\.(Range|Cells|Rows|Columns|UsedRange|Worksheets|Sheets|Value2|Offset|Resize|NumberFormat|Font|Interior|ClearContents|EntireRow|"
+RANGE_MEMBERS = re.compile(r"\.(Range|Cells|Evaluate|Rows|Columns|UsedRange|Worksheets|Sheets|Value2|Offset|Resize|NumberFormat|Font|Interior|ClearContents|EntireRow|"
                            r"EntireColumn|Formula|FormulaR1C1|Address|CurrentRegion|End)\b", re.IGNORECASE)
 EXCEL_CONSTANT = re.compile(r"\bxl[A-Z]\w*", re.IGNORECASE)
 IDENTIFIER = re.compile(r"(?<![\w.])([A-Za-z_]\w*)")
@@ -45,6 +45,9 @@ DECLARED = re.compile(r"\b(?:Dim|Static|ReDim(?:\s+Preserve)?|Const)\s+([A-Za-z_
                       r"\b([A-Za-z_]\w*)(?=(?:\s*\([^()]*\))?\s+As\b)", re.IGNORECASE)
 SHADOWABLE = frozenset(("rows", "columns", "evaluate"))  # Excel globals a core module may declare as its own
 TYPE_START = re.compile(r"^\s*(?:(?:Public|Private)\s+)?Type\s+[A-Za-z_]", re.IGNORECASE)
+ENUM_START = re.compile(r"^\s*(?:(?:Public|Private)\s+)?Enum\s+[A-Za-z_]", re.IGNORECASE)
+ENUM_END = re.compile(r"^\s*End\s+Enum\b", re.IGNORECASE)
+ENUM_MEMBER = re.compile(r"^\s*([A-Za-z_]\w*)")
 TYPE_END = re.compile(r"^\s*End\s+Type\b", re.IGNORECASE)
 PROCEDURE_END = re.compile(r"^\s*End\s+(?:Sub|Function|Property)\b", re.IGNORECASE)
 NAME_LINE = re.compile(r'^Attribute VB_Name = "([^"]+)"', re.MULTILINE)
@@ -80,7 +83,18 @@ def declarations(text: str, units: list[tuple[int, int, str, str]]) -> tuple[set
     scopes: list[set[str]] = []
     inside = False
     in_type = False
+    in_enum = False
     for _, _, _, code in units:
+        # The members of an enum are module-level constants
+        if ENUM_START.match(code):
+            in_enum = True
+            continue
+        if in_enum:
+            in_enum = not ENUM_END.match(code)
+            member = ENUM_MEMBER.match(code)
+            if in_enum and member:
+                module_names.add(member.group(1).casefold())
+            continue
         # The fields of a user-defined type shadow nothing
         if TYPE_START.match(code):
             in_type = True
