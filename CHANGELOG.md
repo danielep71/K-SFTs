@@ -240,6 +240,15 @@ to v1.0.0.
   real request, the button and the save and close events are not run by the
   LibreOffice harness and need the Excel run.
 
+- Check the wiki before a release (#368). `tools/check_wiki.py` checks a
+  clone of the wiki offline: every link to a page and its heading, every
+  link to a file, directory or heading of this repository at the expected
+  ref, the sidebar, the footer, and the "Guide, not policy." banner that names
+  the repository documents each page follows. [docs/WIKI.md](docs/WIKI.md)
+  describes the wiki, its rules and how to publish a change, and
+  [RELEASING.md](RELEASING.md#wiki) has a step that brings the wiki to each
+  published version.
+
 ### Changed
 
 - Quote the FX rates of Params as the market does (#397, behavior change).
