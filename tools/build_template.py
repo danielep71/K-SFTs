@@ -376,7 +376,7 @@ README = [
      "refusal of the Basel regime and of a CCP counterparty; DEMO-REJECTED shows how a rejected transaction "
      "withholds a netting set's E*."),
     ("Code", None),
-    ("Modules", "M_Main (macros), CORE_Engine (calculation), SFT_Formulas (public SFT_* functions), "
+    ("Modules", "M_Main (macros), CORE_Engine (calculation), CORE_Formulas (the SFT_* calculation), SFT_Formulas (public SFT_* functions), "
      "CORE_Reconcile and M_Reconcile (comparison with the bank sheets), CORE_BankFile (bank files), CORE_Config (layout and parameter set), "
      "CORE_Util (helpers). No external references: no Scripting.Dictionary, no WorksheetFunction."),
 ]
