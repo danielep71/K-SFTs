@@ -75,11 +75,11 @@ def host_names(root: Path, components: list[str]) -> tuple[dict[str, str], dict[
     return modules, procedures
 
 
-def declarations(text: str, units: list[tuple[int, int, str, str]]) -> tuple[set[str], list[set[str]]]:
+def declarations(units: list[tuple[int, int, str, str]]) -> tuple[set[str], list[set[str]]]:
     """The component's own procedures and module-level declarations, and for each procedure in
     order its parameters and locals. These are not calls into src/workbook or src/modules, even
     when they share a name with one there."""
-    module_names = {name.casefold() for name in PROCEDURE.findall(text)}
+    module_names = {name.casefold() for _, _, _, code in units for name in PROCEDURE.findall(code)}
     scopes: list[set[str]] = []
     inside = False
     in_type = False
@@ -118,7 +118,7 @@ def analyze(path: str, text: str, modules: dict[str, str], procedures: dict[str,
     """Findings for one component of src/core."""
     units = [unit for unit in logical_units(text.split("\n"), blank_strings=True)
              if not unit[3].lstrip().startswith("Attribute ")]
-    module_names, scopes = declarations(text, units)
+    module_names, scopes = declarations(units)
     findings: list[Finding] = []
     procedure = -1
     inside = False
@@ -142,7 +142,7 @@ def analyze(path: str, text: str, modules: dict[str, str], procedures: dict[str,
             word = match.group(1).casefold()
             if word in EXCEL_NAMES:
                 problems.append(f"names the Excel object {match.group(1)!r}")
-            elif word in SHADOWABLE and word not in own:
+            elif word in SHADOWABLE and word not in own and not field:
                 problems.append(f"names the Excel object {match.group(1)!r}")
             elif word in procedures and word not in own and not field:
                 problems.append(f"calls {procedures[word]}.{match.group(1)}, outside src/core")

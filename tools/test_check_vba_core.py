@@ -50,6 +50,7 @@ VALID = {
     "type-field-named-like-a-host-procedure": "Private Type Record\n    SheetValue As Double\nEnd Type\n",
     "enum-member-named-like-a-host-procedure": "Private Enum Kind\n    SheetValue = 1\nEnd Enum\n"
                                                "Private Sub Use()\n    Debug.Print SheetValue\nEnd Sub\n",
+    "type-fields-named-rows-and-columns": "Private Type Grid\n    Rows As Long\n    Columns As Long\nEnd Type\n",
     "identifier-containing-a-name": "Private Sub Use()\n    Dim RangeCount As Long\n    Dim Rows As Long\nEnd Sub\n",
 }
 
@@ -98,6 +99,10 @@ INVALID = {
                             "reads the Range member '.Evaluate'"),
     "with-block-evaluate": ("Private Sub Use(ByVal Host As Object)\n    With Host\n        Debug.Print .Evaluate(\"A1\")\n"
                             "    End With\nEnd Sub\n", "reads the Range member '.Evaluate'"),
+    "commented-signature-is-not-a-procedure": (
+        "' Old version: _\nPublic Function SheetValue() As Variant\nPrivate Sub Use()\n"
+        "    Debug.Print SheetValue(\"A1\")\nEnd Sub\n",
+        "calls M_Host.SheetValue, outside src/core"),
     "qualified-host-call": ("Private Sub Use()\n    Debug.Print M_Host.SheetValue(\"A\")\nEnd Sub\n",
                             "calls into M_Host, outside src/core"),
     "unqualified-host-call": ("Private Sub Use()\n    Debug.Print SheetValue(\"A\")\nEnd Sub\n",
