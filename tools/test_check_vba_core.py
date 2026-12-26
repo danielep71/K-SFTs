@@ -125,6 +125,11 @@ class CoreTest(unittest.TestCase):
                 self.assertTrue(any(text in item and "src/core/CORE_Fixture.bas:" in item
                                     for item in findings), findings)
 
+    def test_a_commented_host_signature_is_not_a_procedure(self) -> None:
+        files = core("Private Function Root() As Double\n    Root = Sqr(4)\nEnd Function\n")
+        files["src/workbook/M_Host.bas"] = HOST + "' Old version: _\nPublic Function Sqr(ByVal Value As Double) As Double\n"
+        self.assertEqual(run_check(check_vba_core.check, files), [])
+
     def test_a_workbook_module_may_touch_excel(self) -> None:
         files = core("Private Sub Use()\nEnd Sub\n")
         files["src/workbook/M_Host.bas"] = HOST + "Private Sub Draw()\n    Dim Sheet As Worksheet\nEnd Sub\n"

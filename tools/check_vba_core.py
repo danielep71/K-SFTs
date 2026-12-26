@@ -70,8 +70,9 @@ def host_names(root: Path, components: list[str]) -> tuple[dict[str, str], dict[
         found = NAME_LINE.search(text)
         name = found.group(1) if found else Path(path).stem
         modules[name.casefold()] = name
-        for procedure in PUBLIC_PROCEDURE.findall(text):
-            procedures.setdefault(procedure.casefold(), name)
+        for _, _, _, code in logical_units(text.split("\n"), blank_strings=True):
+            for procedure in PUBLIC_PROCEDURE.findall(code):
+                procedures.setdefault(procedure.casefold(), name)
     return modules, procedures
 
 
