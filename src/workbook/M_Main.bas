@@ -48,10 +48,10 @@ Option Explicit
 '   lists them on Checks.
 '
 ' DEPENDENCIES
-'   CORE_Engine for the calculation and its run counters; M_Reconcile for
+'   M_Engine for the run and CORE_Engine for its counters; M_Reconcile for
 '   the reconciliation with the bank sheets after a completed run and for
 '   LoadBankFile and ClearBankFigures, which fill and empty a bank sheet;
-'   CORE_Util and CORE_Config for the output sheets and the error numbers.
+'   M_Sheets and CORE_Config for the output sheets and the error numbers.
 '
 ' NOTES
 '   The macros must stay visible to the sheet buttons, so this module is not
@@ -2117,8 +2117,8 @@ Public Sub ReportingCurrencyChanged( _
 '   Never raises: an edit must never fail because of it.
 '
 ' DEPENDENCIES
-'   FxTableRate, RebaseFxTable, RebaseMessage, Notify; CORE_Util for
-'   NamedCell and SafeStr.
+'   FxTableRate, RebaseFxTable, RebaseMessage, Notify; M_Sheets.NamedCell;
+'   CORE_Util.SafeStr.
 '
 ' NOTES
 '   Undo cannot bring the rates back after a rebase, as for any change a
@@ -2152,7 +2152,7 @@ Public Sub ReportingCurrencyChanged( _
     'Ask nothing while an operation runs or in silent mode
         If mRunning Or gSilent Then Exit Sub
     'Ask only for an edit of the reporting currency on its own sheet
-        Set Cell = CORE_Util.NamedCell(PRM_REPCCY)
+        Set Cell = M_Sheets.NamedCell(PRM_REPCCY)
         If Cell Is Nothing Then Exit Sub
         If Not Sh Is Cell.Worksheet Then Exit Sub
         If Application.Intersect(Target, Cell) Is Nothing Then Exit Sub
@@ -2230,7 +2230,7 @@ Public Function RebaseFxTable_Silent( _
 '   puts the rates back and is raised again.
 '
 ' DEPENDENCIES
-'   RebaseFxTable; CORE_Util for NamedCell and SafeStr.
+'   RebaseFxTable; M_Sheets.NamedCell; CORE_Util.SafeStr.
 '
 ' NOTES
 '   Call example:
@@ -2260,8 +2260,8 @@ Public Function RebaseFxTable_Silent( _
 '------------------------------------------------------------------------------
     'Take the reporting currency when no code is given
         If VBA.Len(VBA.Trim$(Code)) = 0 Then
-            If Not CORE_Util.NamedCell(PRM_REPCCY) Is Nothing Then
-                Code = CORE_Util.SafeStr(CORE_Util.NamedCell(PRM_REPCCY).Value2)
+            If Not M_Sheets.NamedCell(PRM_REPCCY) Is Nothing Then
+                Code = CORE_Util.SafeStr(M_Sheets.NamedCell(PRM_REPCCY).Value2)
             End If
         End If
     'Rebase and return the result line
@@ -2312,8 +2312,8 @@ Private Function RebaseFxTable( _
 '   fingerprint back and is raised again.
 '
 ' DEPENDENCIES
-'   FxTableRate, ProtectSheets, PutFxPrint; CORE_Engine.FxTableFingerprint;
-'   CORE_Util for NamedCell, IsBlankCell and SafeStr.
+'   FxTableRate, ProtectSheets, PutFxPrint; M_Engine.FxTableFingerprint;
+'   M_Sheets.NamedCell; CORE_Util for IsBlankCell and SafeStr.
 '
 ' NOTES
 '   The divisor is written with Str$, with a decimal point whatever the
@@ -2377,7 +2377,7 @@ Private Function RebaseFxTable( _
 ' WORK OUT THE NEW RATES
 '------------------------------------------------------------------------------
     'Count the currencies down to the first blank one, past an error as the run does
-        Set Header = CORE_Util.NamedCell(NM_FX_TABLE)
+        Set Header = M_Sheets.NamedCell(NM_FX_TABLE)
         Do While Not CORE_Util.IsBlankCell(Header.Offset(Rows + 1, 0).Value) Or _
             VBA.IsError(Header.Offset(Rows + 1, 0).Value)
             Rows = Rows + 1
@@ -2415,10 +2415,10 @@ Private Function RebaseFxTable( _
 ' WRITE THEM ALL, OR NONE
 '------------------------------------------------------------------------------
     'A table as downloaded stays so: its fingerprint follows the rebase
-        If Not CORE_Util.NamedCell(NM_FX_PRICE_FP) Is Nothing Then
-            KeptPrint = CORE_Util.NamedCell(NM_FX_PRICE_FP).Value2
+        If Not M_Sheets.NamedCell(NM_FX_PRICE_FP) Is Nothing Then
+            KeptPrint = M_Sheets.NamedCell(NM_FX_PRICE_FP).Value2
             AsDownloaded = VBA.Len(CORE_Util.SafeStr(KeptPrint)) > 0 And _
-                CORE_Util.SafeStr(KeptPrint) = CORE_Engine.FxTableFingerprint()
+                CORE_Util.SafeStr(KeptPrint) = M_Engine.FxTableFingerprint()
         End If
     'Write with events off, protected for the user interface only
         mRunning = True
@@ -2432,7 +2432,7 @@ Private Function RebaseFxTable( _
                 Rebased = Rebased + 1
             End If
         Next RowIndex
-        If AsDownloaded Then PutFxPrint CORE_Engine.FxTableFingerprint()
+        If AsDownloaded Then PutFxPrint M_Engine.FxTableFingerprint()
         Application.EnableEvents = EventsOn
         mRunning = False
     'Return what was done
@@ -2503,7 +2503,7 @@ Private Function FxTableRate(ByVal Code As String) As Double
 '   Excel's errors are raised to the caller.
 '
 ' DEPENDENCIES
-'   CORE_Util for NamedCell, IsBlankCell and SafeStr.
+'   M_Sheets.NamedCell; CORE_Util for IsBlankCell and SafeStr.
 '
 ' NOTES
 '   None
@@ -2525,7 +2525,7 @@ Private Function FxTableRate(ByVal Code As String) As Double
 ' FIND
 '------------------------------------------------------------------------------
     'The first row of Code, down to the first blank currency, past an error
-        Set Header = CORE_Util.NamedCell(NM_FX_TABLE)
+        Set Header = M_Sheets.NamedCell(NM_FX_TABLE)
         If Header Is Nothing Then Exit Function
         RowIndex = 1
         Do While Not CORE_Util.IsBlankCell(Header.Offset(RowIndex, 0).Value) Or _
@@ -3089,7 +3089,7 @@ Private Function PriceSource( _
 '   Never raises.
 '
 ' DEPENDENCIES
-'   CORE_Util for NamedCell and SafeStr.
+'   M_Sheets.NamedCell; CORE_Util.SafeStr.
 '
 ' NOTES
 '   None
@@ -3113,7 +3113,7 @@ Private Function PriceSource( _
         Problem = vbNullString
         Text = VBA.Trim$(Given)
         If VBA.Len(Text) = 0 Then
-            Set Cell = CORE_Util.NamedCell(NM_FX_SOURCE)
+            Set Cell = M_Sheets.NamedCell(NM_FX_SOURCE)
             If Cell Is Nothing Then
                 Problem = "the workbook name '" & NM_FX_SOURCE & "' is missing."
                 Exit Function
@@ -3219,7 +3219,7 @@ Private Function ReportingCode() As String
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Read the cell when the name is there
-        Set Cell = CORE_Util.NamedCell(PRM_REPCCY)
+        Set Cell = M_Sheets.NamedCell(PRM_REPCCY)
         If Cell Is Nothing Then Exit Function
         ReportingCode = VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(Cell.Value2)))
         Set Cell = Nothing
@@ -3245,7 +3245,7 @@ Private Function ClosingPriceDate() As String
 '------------------------------------------------------------------------------
     'Format the date, or name it when it is not one
         On Error GoTo NoDate
-        ClosingPriceDate = VBA.Format$(VBA.CDate(CORE_Util.NamedCell(PRM_ASOF).Value2), "yyyy-mm-dd")
+        ClosingPriceDate = VBA.Format$(VBA.CDate(M_Sheets.NamedCell(PRM_ASOF).Value2), "yyyy-mm-dd")
         Exit Function
 NoDate:
         ClosingPriceDate = "the reporting date"
@@ -3302,7 +3302,7 @@ Private Function ClosingPricePairs() As Long
 ' RETURN VALUE
 '------------------------------------------------------------------------------
     'Count the rows whose pair is not blank
-        Set Header = CORE_Util.NamedCell(NM_FX_TABLE)
+        Set Header = M_Sheets.NamedCell(NM_FX_TABLE)
         If Header Is Nothing Then Exit Function
         For RowIndex = 1 To FxTableRows(Header)
             If VBA.Len(ClosingPair(Header, RowIndex)) > 0 Then
@@ -3333,9 +3333,9 @@ Private Sub PutFxPrint(ByVal Fingerprint As Variant)
 '------------------------------------------------------------------------------
     'Empty the cell, or write the fingerprint as text
         If VBA.Len(CORE_Util.SafeStr(Fingerprint)) = 0 Then
-            CORE_Util.NamedCell(NM_FX_PRICE_FP).Value2 = vbNullString
+            M_Sheets.NamedCell(NM_FX_PRICE_FP).Value2 = vbNullString
         Else
-            CORE_Util.NamedCell(NM_FX_PRICE_FP).Value2 = "'" & CORE_Util.SafeStr(Fingerprint)
+            M_Sheets.NamedCell(NM_FX_PRICE_FP).Value2 = "'" & CORE_Util.SafeStr(Fingerprint)
         End If
 
 End Sub
@@ -3503,7 +3503,7 @@ Private Function LookUpEcbRates( _
 ' DEPENDENCIES
 '   ClosingPair, IsReportingRow, FxTableRows, ReportingCode, EcbRequestUrl,
 '   EcbAnswer, EcbLatestRates, IndexOfCode, PutFxPrint, ProtectSheets;
-'   CORE_Engine.FxTableFingerprint; CORE_Util for NamedCell and SafeStr.
+'   M_Engine.FxTableFingerprint; M_Sheets.NamedCell; CORE_Util.SafeStr.
 '
 ' NOTES
 '   Params stays editable while the answer is awaited, so the inputs are
@@ -3564,20 +3564,20 @@ Private Function LookUpEcbRates( _
 ' VALIDATE INPUTS
 '------------------------------------------------------------------------------
     'Refuse without the table or the hidden cells
-        Set Header = CORE_Util.NamedCell(NM_FX_TABLE)
+        Set Header = M_Sheets.NamedCell(NM_FX_TABLE)
         If Header Is Nothing Then
             Problem = "the workbook name '" & NM_FX_TABLE & "' is missing."
-        ElseIf CORE_Util.NamedCell(NM_FX_PRICE_DATE) Is Nothing Then
+        ElseIf M_Sheets.NamedCell(NM_FX_PRICE_DATE) Is Nothing Then
             Problem = "the workbook name '" & NM_FX_PRICE_DATE & "' is missing."
-        ElseIf CORE_Util.NamedCell(NM_FX_PRICE_SRC) Is Nothing Then
+        ElseIf M_Sheets.NamedCell(NM_FX_PRICE_SRC) Is Nothing Then
             Problem = "the workbook name '" & NM_FX_PRICE_SRC & "' is missing."
-        ElseIf CORE_Util.NamedCell(NM_FX_PRICE_FP) Is Nothing Then
+        ElseIf M_Sheets.NamedCell(NM_FX_PRICE_FP) Is Nothing Then
             Problem = "the workbook name '" & NM_FX_PRICE_FP & "' is missing."
         End If
     'Refuse a reporting currency or a reporting date that cannot be asked for
         If VBA.Len(Problem) = 0 Then
             Reporting = ReportingCode()
-            AsOfValue = CORE_Util.NamedCell(PRM_ASOF).Value2
+            AsOfValue = M_Sheets.NamedCell(PRM_ASOF).Value2
             If Not Reporting Like "[A-Z][A-Z][A-Z]" Then
                 Problem = "the reporting currency '" & Reporting & "' is not a three-letter code."
             ElseIf VBA.VarType(AsOfValue) <> vbDouble Then
@@ -3614,9 +3614,9 @@ Private Function LookUpEcbRates( _
             LookUpEcbRates = "RESULT=REFUSED; reason=" & Problem
             Exit Function
         End If
-        KeptDate = CORE_Util.NamedCell(NM_FX_PRICE_DATE).Value2
-        KeptSource = CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2
-        KeptPrint = CORE_Util.NamedCell(NM_FX_PRICE_FP).Value2
+        KeptDate = M_Sheets.NamedCell(NM_FX_PRICE_DATE).Value2
+        KeptSource = M_Sheets.NamedCell(NM_FX_PRICE_SRC).Value2
+        KeptPrint = M_Sheets.NamedCell(NM_FX_PRICE_FP).Value2
     'Only three-letter codes go into the request: nothing else leaves the workbook
         ReDim Asked(1 To Count + 1)
         If Reporting <> "EUR" Then
@@ -3643,7 +3643,7 @@ Private Function LookUpEcbRates( _
 '------------------------------------------------------------------------------
     'One request, read into the latest rate of each code
         mRunning = True
-        StartPrint = CORE_Engine.FxTableFingerprint()
+        StartPrint = M_Engine.FxTableFingerprint()
         Answer = EcbAnswer(EcbRequestUrl(Asked, AsOf), Problem)
         If VBA.Len(Problem) = 0 Then
             If Not EcbLatestRates(Answer, Asked, AsOf, PerEuro, Days, Problem) Then
@@ -3706,8 +3706,8 @@ Private Function LookUpEcbRates( _
 ' CHECK THE INPUTS ARE THOSE ASKED FOR
 '------------------------------------------------------------------------------
     'Params stays editable while the answer is awaited: the date, the codes and every rate must be as asked
-        Changed = (CORE_Util.NamedCell(PRM_ASOF).Value2 <> AsOfValue) Or (ReportingCode() <> Reporting)
-        If CORE_Engine.FxTableFingerprint() <> StartPrint Then Changed = True
+        Changed = (M_Sheets.NamedCell(PRM_ASOF).Value2 <> AsOfValue) Or (ReportingCode() <> Reporting)
+        If M_Engine.FxTableFingerprint() <> StartPrint Then Changed = True
         For PairIndex = 1 To Count
             If VBA.UCase$(VBA.Trim$(CORE_Util.SafeStr(Header.Offset(PairRows(PairIndex), 0).Value2))) <> _
                 Codes(PairIndex) Then Changed = True
@@ -3745,9 +3745,9 @@ Private Function LookUpEcbRates( _
             Header.Offset(ReportRow, FX_COL_RATE).Value2 = 1#
         End If
     'The date, the source and the fingerprint of the table as downloaded
-        CORE_Util.NamedCell(NM_FX_PRICE_DATE).Value2 = AsOfValue
-        CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2 = FX_SOURCE_ECB
-        PutFxPrint CORE_Engine.FxTableFingerprint()
+        M_Sheets.NamedCell(NM_FX_PRICE_DATE).Value2 = AsOfValue
+        M_Sheets.NamedCell(NM_FX_PRICE_SRC).Value2 = FX_SOURCE_ECB
+        PutFxPrint M_Engine.FxTableFingerprint()
         mRunning = False
 
 '------------------------------------------------------------------------------
@@ -3781,8 +3781,8 @@ ErrorHandler:
                 Header.Offset(PairRows(PairIndex), FX_COL_RATE).Formula = Kept(PairIndex)
             Next PairIndex
             If ReportRow > 0 Then Header.Offset(ReportRow, FX_COL_RATE).Formula = ReportKept
-            CORE_Util.NamedCell(NM_FX_PRICE_DATE).Value2 = KeptDate
-            CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2 = KeptSource
+            M_Sheets.NamedCell(NM_FX_PRICE_DATE).Value2 = KeptDate
+            M_Sheets.NamedCell(NM_FX_PRICE_SRC).Value2 = KeptSource
             PutFxPrint KeptPrint
         End If
         mRunning = False
@@ -3919,11 +3919,11 @@ Private Function EcbAnswer( _
                 Exit Function
             Case "ecb-edit"
                 EcbAnswer = gTestEcbAnswer
-                CORE_Util.NamedCell(PRM_ASOF).Value2 = CORE_Util.NamedCell(PRM_ASOF).Value2 + 1
+                M_Sheets.NamedCell(PRM_ASOF).Value2 = M_Sheets.NamedCell(PRM_ASOF).Value2 + 1
                 Exit Function
             Case "ecb-edit-rate"
                 EcbAnswer = gTestEcbAnswer
-                CORE_Util.NamedCell(NM_FX_TABLE).Offset(2, FX_COL_RATE).Value2 = 1.2
+                M_Sheets.NamedCell(NM_FX_TABLE).Offset(2, FX_COL_RATE).Value2 = 1.2
                 Exit Function
             Case "ecb-offline"
                 Problem = EcbUnreachable("the server name could not be resolved")
@@ -4504,14 +4504,14 @@ Private Function StartPriceLookup(ByRef Problem As String) As Boolean
 ' VALIDATE INPUTS
 '------------------------------------------------------------------------------
     'Refuse without the table or the hidden cells
-        Set mPriceHeader = CORE_Util.NamedCell(NM_FX_TABLE)
+        Set mPriceHeader = M_Sheets.NamedCell(NM_FX_TABLE)
         If mPriceHeader Is Nothing Then
             Problem = "the workbook name '" & NM_FX_TABLE & "' is missing."
-        ElseIf CORE_Util.NamedCell(NM_FX_PRICE_DATE) Is Nothing Then
+        ElseIf M_Sheets.NamedCell(NM_FX_PRICE_DATE) Is Nothing Then
             Problem = "the workbook name '" & NM_FX_PRICE_DATE & "' is missing."
-        ElseIf CORE_Util.NamedCell(NM_FX_PRICE_SRC) Is Nothing Then
+        ElseIf M_Sheets.NamedCell(NM_FX_PRICE_SRC) Is Nothing Then
             Problem = "the workbook name '" & NM_FX_PRICE_SRC & "' is missing."
-        ElseIf CORE_Util.NamedCell(NM_FX_PRICE_FP) Is Nothing Then
+        ElseIf M_Sheets.NamedCell(NM_FX_PRICE_FP) Is Nothing Then
             Problem = "the workbook name '" & NM_FX_PRICE_FP & "' is missing."
         End If
         If VBA.Len(Problem) > 0 Then
@@ -4548,11 +4548,11 @@ Private Function StartPriceLookup(ByRef Problem As String) As Boolean
             Exit Function
         End If
     'The hidden cells, the reporting date and the calculation mode
-        mPriceKeptDate = CORE_Util.NamedCell(NM_FX_PRICE_DATE).Value2
-        mPriceKeptSource = CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2
-        mPriceKeptPrint = CORE_Util.NamedCell(NM_FX_PRICE_FP).Value2
-        mPriceAsOf = CORE_Util.NamedCell(PRM_ASOF).Value2
-        mPriceStartPrint = CORE_Engine.FxTableFingerprint()
+        mPriceKeptDate = M_Sheets.NamedCell(NM_FX_PRICE_DATE).Value2
+        mPriceKeptSource = M_Sheets.NamedCell(NM_FX_PRICE_SRC).Value2
+        mPriceKeptPrint = M_Sheets.NamedCell(NM_FX_PRICE_FP).Value2
+        mPriceAsOf = M_Sheets.NamedCell(PRM_ASOF).Value2
+        mPriceStartPrint = M_Engine.FxTableFingerprint()
 
 '------------------------------------------------------------------------------
 ' START THE LOOKUP
@@ -4671,7 +4671,7 @@ Private Function FinishPriceLookup( _
 ' DEPENDENCIES
 '   PricesPending, CellErrorNumber, ScratchState, ClosingPair,
 '   IsReportingRow, AbandonPriceLookup, ReleasePriceLookup, PutFxPrint;
-'   CORE_Engine.FxTableFingerprint.
+'   M_Engine.FxTableFingerprint.
 '
 ' NOTES
 '   None
@@ -4727,8 +4727,8 @@ Private Function FinishPriceLookup( _
             End If
         Next PairIndex
     'The reporting date, the pairs and every rate must still be the ones asked for
-        Changed = (CORE_Util.NamedCell(PRM_ASOF).Value2 <> mPriceAsOf)
-        If CORE_Engine.FxTableFingerprint() <> mPriceStartPrint Then Changed = True
+        Changed = (M_Sheets.NamedCell(PRM_ASOF).Value2 <> mPriceAsOf)
+        If M_Engine.FxTableFingerprint() <> mPriceStartPrint Then Changed = True
         For PairIndex = 1 To mPriceCount
             If ClosingPair(mPriceHeader, mPriceRows(PairIndex)) <> mPricePairs(PairIndex) Then Changed = True
         Next PairIndex
@@ -4785,9 +4785,9 @@ Private Function FinishPriceLookup( _
     'The reporting currency is 1 unit of itself, as a run requires
         If mPriceReportRow > 0 Then mPriceHeader.Offset(mPriceReportRow, FX_COL_RATE).Value2 = 1#
     'The date, the source and the fingerprint of the table as downloaded
-        CORE_Util.NamedCell(NM_FX_PRICE_DATE).Value2 = mPriceAsOf
-        CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2 = FX_SOURCE_CLOSING
-        PutFxPrint CORE_Engine.FxTableFingerprint()
+        M_Sheets.NamedCell(NM_FX_PRICE_DATE).Value2 = mPriceAsOf
+        M_Sheets.NamedCell(NM_FX_PRICE_SRC).Value2 = FX_SOURCE_CLOSING
+        PutFxPrint M_Engine.FxTableFingerprint()
         ReleasePriceLookup
 
 '------------------------------------------------------------------------------
@@ -4845,8 +4845,8 @@ Private Sub AbandonPriceLookup()
                 mPriceHeader.Offset(mPriceRows(PairIndex), FX_COL_RATE).Formula = mPriceKept(PairIndex)
             Next PairIndex
             If mPriceReportRow > 0 Then mPriceHeader.Offset(mPriceReportRow, FX_COL_RATE).Formula = mPriceReportKept
-            CORE_Util.NamedCell(NM_FX_PRICE_DATE).Value2 = mPriceKeptDate
-            CORE_Util.NamedCell(NM_FX_PRICE_SRC).Value2 = mPriceKeptSource
+            M_Sheets.NamedCell(NM_FX_PRICE_DATE).Value2 = mPriceKeptDate
+            M_Sheets.NamedCell(NM_FX_PRICE_SRC).Value2 = mPriceKeptSource
             PutFxPrint mPriceKeptPrint
         End If
         ReleasePriceLookup
@@ -5299,7 +5299,7 @@ Public Function PrintHeaderText() As String
 '   Never raises: an unreadable summary gives "No run yet: no results".
 '
 ' DEPENDENCIES
-'   CORE_Util.NamedCell; CORE_Config.NM_RUNINFO.
+'   M_Sheets.NamedCell; CORE_Config.NM_RUNINFO.
 '
 ' NOTES
 '   The words it looks for are those of CORE_Engine.WriteRunInfo and
@@ -5338,7 +5338,7 @@ Public Function PrintHeaderText() As String
 ' READ THE SUMMARY
 '------------------------------------------------------------------------------
     'The summary line, empty without the cell
-        Set Cell = CORE_Util.NamedCell(NM_RUNINFO)
+        Set Cell = M_Sheets.NamedCell(NM_RUNINFO)
         If Not Cell Is Nothing Then Summary = CORE_Util.SafeStr(Cell.Value2)
 
 '------------------------------------------------------------------------------
@@ -5704,7 +5704,7 @@ Private Function ExecuteOperation(ByVal Operation As Long) As String
 '   with it, or on its own when the operation succeeded.
 '
 ' DEPENDENCIES
-'   ProtectSheets, CORE_Engine.Calculate, M_Reconcile.ClearReconciliations,
+'   ProtectSheets, M_Engine.Calculate, M_Reconcile.ClearReconciliations,
 '   M_Reconcile.ReconcileAfterRun, ClearAllOutputs, RefreshSummaries,
 '   RestoreSettings, ReportOutcome, ReportFailure
 '
@@ -5793,10 +5793,10 @@ Private Function ExecuteOperation(ByVal Operation As Long) As String
     'Calculate and reconcile, validate or clear
         Select Case Operation
             Case OP_RUN
-                Completed = CORE_Engine.Calculate(True)
+                Completed = M_Engine.Calculate(True)
                 mReconMessage = M_Reconcile.ReconcileAfterRun(Completed)
             Case OP_VALIDATE
-                Completed = CORE_Engine.Calculate(False)
+                Completed = M_Engine.Calculate(False)
                 M_Reconcile.ClearReconciliations "No reconciliation: Validate inputs cleared the outputs " & _
                     Format$(Now, "yyyy-mm-dd hh:mm:ss") & "."
             Case OP_CLEAR
@@ -5861,7 +5861,7 @@ Private Sub ClearAllOutputs()
 '   located. Without the run-summary name the summary is not written.
 '
 ' DEPENDENCIES
-'   CORE_Util: ClearOutputBlock, GetSheet, OutputFirstRow, NamedCell;
+'   M_Sheets: ClearOutputBlock, GetSheet, OutputFirstRow, NamedCell;
 '   M_Reconcile.ClearReconciliations
 '
 ' UPDATED
@@ -6237,7 +6237,7 @@ Private Function ReportOutcome( _
                 End If
                 ReportOutcome = ReportOutcome & " | " & CORE_Engine.RunClass & " | errors " & _
                     CORE_Engine.ErrorCount & " | warnings " & CORE_Engine.WarningCount & _
-                    " | FX " & CORE_Engine.FxSourceText()
+                    " | FX " & M_Engine.FxSourceText()
                 If VBA.Len(Totals) > 0 Then
                     ReportOutcome = ReportOutcome & " | " & Totals
                 End If

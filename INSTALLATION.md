@@ -7,7 +7,7 @@ component lives in [docs/REPOSITORY_STRUCTURE.md](docs/REPOSITORY_STRUCTURE.md).
 
 > [!IMPORTANT]
 > **Status on 2026-12-26: the v1.0.0 candidate, in development.** The
-> production components are the ten modules in `src/` and `ThisWorkbook`,
+> production components are the twelve modules in `src/` and `ThisWorkbook`,
 > listed in `tools/vba-projects.json`, and the workbook template holds 18
 > protected sheets with a demo portfolio
 > ([docs/LAYOUT.md](docs/LAYOUT.md)); the calculation is the prototype's

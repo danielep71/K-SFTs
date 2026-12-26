@@ -166,7 +166,7 @@ The prototype breaks both rules. By my decision of 2026-10-30:
 
 | Item | Waiver |
 | --- | --- |
-| Scope | `CORE_Engine` and `CORE_Util` read and write sheets, `CORE_Engine` keeps module-level run state, and `M_Main` calls them directly. Since #249 the formulas are in `CORE_Formulas` (`src/core/`), which `CORE_Engine` and the facade `SFT_Formulas` call |
+| Scope | `CORE_Engine` keeps module-level run state, and `M_Main` calls `M_Engine` and the run counters of `CORE_Engine` directly. Since #249 the formulas are in `CORE_Formulas` (`src/core/`), which `CORE_Engine` and the facade `SFT_Formulas` call, and the reading and writing of the sheets is in `M_Engine` and `M_Sheets` (`src/workbook/`) |
 | Owner | Me |
 | Mitigations | The facade stays the only entry point of the workbook; the LibreOffice regression and the Excel run cover the engine end to end; every v0.3.0 fixture fixes the results before the code moves |
 | Ends | When [#249](https://github.com/danielep71/K-SFTs/issues/249) separates the core from the worksheet code, before the v1.0.0 contract is frozen ([#177](https://github.com/danielep71/K-SFTs/issues/177)) |
