@@ -6,13 +6,17 @@ and what is integrated
 Every change starts from an issue and arrives through a pull request.
 
 The repository holds a **prototype**, not a validated method
-([README.md](README.md)), released as 0.2.0. The current milestone,
-*v0.3.0 - Methodology and numerical assurance*, defines its supported scope
-([support matrix](docs/methodology/SUPPORT_MATRIX.md)) and verifies it
+([README.md](README.md)), released as 0.2.0. The milestone *v0.3.0 -
+Methodology and numerical assurance*, closed on 2026-12-06 without a
+release, defined its supported scope
+([support matrix](docs/methodology/SUPPORT_MATRIX.md)) and verified it
 ([#172](https://github.com/danielep71/K-SFTs/issues/172)–[#176](https://github.com/danielep71/K-SFTs/issues/176), [#248](https://github.com/danielep71/K-SFTs/issues/248)).
-Contributions today are to that work: scope, traceability, numerical
-fixtures, regression tests and workbook integrity, with tooling and
-documentation around them.
+The current milestone, *v1.0.0 - First supported release*, separates the
+core from the worksheet code, freezes the contract, and builds, certifies
+and packages the production workbook with its manual
+([#249](https://github.com/danielep71/K-SFTs/issues/249), [#177](https://github.com/danielep71/K-SFTs/issues/177)–[#181](https://github.com/danielep71/K-SFTs/issues/181)).
+Contributions today are to that work, with tooling and documentation around
+it.
 
 Never disclose a suspected vulnerability in an issue or pull request; follow
 [SECURITY.md](SECURITY.md). Every exchange follows the

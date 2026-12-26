@@ -5,7 +5,7 @@ It holds the commands of the sheet buttons and the sheets of the navigation bar,
 contract of the tab: the RibbonX source [`src/workbook/customUI14.xml`](../src/workbook/customUI14.xml), the callbacks of
 [`src/workbook/M_Ribbon.bas`](../src/workbook/M_Ribbon.bas) and the tables below must name the same controls;
 `tools/test_ribbon_contract.py` checks that they do, and `tools/ribbon_template.py` and `tools/ribbon_icons.py` check the
-package, in the `tool-tests`, `ribbon-template` and `ribbon-icons` gates of `python tools/check.py`.
+package; their tests run in the `tool-tests` gate of `python tools/check.py`.
 
 ## Layout
 

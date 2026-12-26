@@ -18,7 +18,7 @@ differs where [PROTOTYPE.md](../docs/methodology/PROTOTYPE.md) lists it.
 | Location | Holds | Rule |
 | --- | --- | --- |
 | `core/` | Calculation engine | Never touches Excel; every standard module declares `Option Private Module` |
-| `modules/` | Public facade | Validates inputs and delegates to `core/`; supported declarations are listed in [docs/PUBLIC_API.txt](../docs/PUBLIC_API.txt) |
+| `modules/` | Public facade | Validates inputs and delegates to `core/`; supported declarations are listed in [docs/PUBLIC_API.txt](../docs/PUBLIC_API.txt). Until #249, `SFT_Formulas` holds the formulas itself ([architecture waiver](../docs/methodology/SUPPORT_MATRIX.md#architecture-waiver)) |
 | `classes/` | Class modules | Status stated in each class header |
 | `workbook/` | Document modules, `M_` standard modules and the macro-free workbook template | Host glue only; no calculation logic |
 | `forms/` | UserForms, `.frm` beside its `.frx` | Only if a form is needed |

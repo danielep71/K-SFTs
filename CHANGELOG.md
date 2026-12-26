@@ -56,8 +56,8 @@ Use only the categories an entry needs.
 
 ## [Unreleased]
 
-Work of *v0.3.0 - Methodology and numerical assurance*. Later milestones lead
-to v1.0.0.
+Work of *v0.3.0 - Methodology and numerical assurance*, closed on 2026-12-06
+without a release, and of *v1.0.0 - First supported release*, in progress.
 
 ### Added
 
@@ -149,10 +149,12 @@ to v1.0.0.
   template by `tools/build_template.py`, so a workbook saved from the
   template as .xlsm has it. `tools/test_ribbon_contract.py` checks that the
   XML, the contract of [docs/RIBBON.md](docs/RIBBON.md), the callbacks and
-  the sheets agree, and `TEST_Buttons` has a ninth case for the maps (20
-  assertions). The `ribbon` case and the tab itself have not been run in
-  Excel yet; with macros disabled the tab shows but does nothing, and the
-  sheets stay reachable through the navigation bar.
+  the sheets agree, and `TEST_Buttons` has a case for the maps (`ribbon`).
+  The tab was checked by hand in Excel at `f69809c`: selected at opening,
+  and with macros disabled it shows but does nothing, the sheets staying
+  reachable through the navigation bar
+  ([tested environments](INSTALLATION.md#tested-environments)); the
+  `ribbon` case has not been run in Excel yet.
 - The reconciliation with a bank's figures (#365,
   [RECONCILIATION.md](docs/methodology/RECONCILIATION.md)): five of the
   placeholder sheets are built. **BankNettingSets** and **BankTransactions**
@@ -175,8 +177,11 @@ to v1.0.0.
   settings sit on the bank sheets, not on Params as the issue proposed, so
   no Params name moved. 26 `recon-` workbook scenarios cover the classes,
   the tolerances, the scale, the margin legs and the summary in LibreOffice
-  (`run_scenarios.py` gained the `copy_to_bank` and `hide_rows` steps); not
-  yet run in Excel. A bank's figure is a reference, not a validation.
+  (`run_scenarios.py` gained the `copy_to_bank` and `hide_rows` steps); the
+  formats of the bank sheets and the reconciliation after a run were checked
+  by hand in Excel at `f69809c`
+  ([tested environments](INSTALLATION.md#tested-environments)). A bank's
+  figure is a reference, not a validation.
 - **Home** and the **Dashboard** (#367), the last two placeholder sheets,
   formulas only. Home says what the workbook calculates and refuses, gives
   the steps of a run with a link to each sheet, the version of the template
@@ -193,7 +198,9 @@ to v1.0.0.
   `Dashboard_Withheld`. `run_scenarios.py` reads both sheets after every
   fixture run and checks each figure against Results, Checks and the
   reconciliation, and four scenarios cover an INCOMPLETE, two stopped and a
-  reconciled run; not yet run in Excel.
+  reconciled run. Checked by hand in Excel at `f69809c`: Home and the
+  Dashboard after a valid, an INCOMPLETE and a stopped run, each printed on
+  one page ([tested environments](INSTALLATION.md#tested-environments)).
 - A bank's figures can be loaded from a file (#366,
   [BANK_FILES.md](docs/methodology/BANK_FILES.md)). **Import file** on
   BankNettingSets and BankTransactions, and the Bank figures menu of the
@@ -216,7 +223,10 @@ to v1.0.0.
   for automation. 16 `bank-file-` workbook scenarios load the synthetic files
   of `tests/bankfiles/` (stored byte for byte) in LibreOffice through the new
   `load_bank` and `clear_bank` steps; workbook files, the file dialog and the
-  confirmations are Excel only and not yet run in Excel.
+  confirmations are Excel only. Bank files were loaded by hand in Excel at
+  `f69809c`: CSV, tab-separated text and `.xlsx` with `#N/A`, and an `.xlsx`
+  left open was refused
+  ([tested environments](INSTALLATION.md#tested-environments)).
 - Download prices and the FX source of every run (#397).
   A Download prices button beside the FX table of Params writes the rates of
   the reporting date, from the source chosen on its left: **ECB reference
@@ -667,6 +677,21 @@ to v1.0.0.
   suites. No VBA or template change.
 
 ### Fixed
+
+- The documents and the workbook say what the code does (#409). The counts
+  of README, INSTALLATION and ASSURANCE: 22 gates, 120 workbook scenarios,
+  144 parameter rows, 87 TestCatalogue tests and 8 cases and 17 assertions of
+  the button suite; the status of README, INSTALLATION, CONTRIBUTING and of
+  this file: 18 sheets, nine production modules, #173 and #174 delivered,
+  v0.3.0 closed and v1.0.0 current; the four groups of the Ribbon; the hand
+  checks in Excel at `f69809c` of #342, #365, #366 and #367; the tests of
+  the Ribbon in `tool-tests` (there is no `ribbon-template` or
+  `ribbon-icons` gate); the architecture waiver of `SFT_Formulas`. The help
+  of Checks lists WHAT-IF under INFO, the severity the engine logs. The
+  reporting date of Params refuses a date before 1 January 2025, as the
+  engine does, with its message; the minimum holding period of repo-style
+  transactions cites CRR Art. 224(2)(b). The two diagrams of the README no
+  longer show a BCBS regime, a QCCP class or a source outside the register.
 
 - The macro-enabled workbook opens on the K-SFTs tab of the Ribbon instead of
   Excel's Home tab (#342): `M_Ribbon.RibbonOnLoad` selects it, and selects it
