@@ -64,13 +64,15 @@
 
 > [!IMPORTANT]
 > **Status: working prototype, not a validated method.** The repository holds
-> a prototype that calculates E\*, RWA and own funds of SFT netting sets
+> a prototype that calculates E\* of SFT netting sets, with an illustrative
+> risk weight, RWA and own funds
 > ([PROTOTYPE.md](docs/methodology/PROTOTYPE.md)). It runs in Excel and
 > reproduces an independent reference, but it is not the methodology of
 > record and departs from recorded decisions. Nothing here should be used to
 > compute regulatory exposure. The regulatory basis is chosen: the EU CRR
-> controls, with the Basel Framework as the methodological reference;
-> products, collateral and outputs are still open decisions.
+> controls, with the Basel Framework as the methodological reference; the
+> products, collateral and outputs were decided in #172
+> ([support matrix](docs/methodology/SUPPORT_MATRIX.md)).
 
 > [!NOTE]
 > A workbook is **never stored in the repository as a macro-enabled file**.
@@ -138,9 +140,9 @@ fixes of its audit:
 | Regression harness | `TEST_Harness` with a neutral example suite: assertions, tolerances, error values, completeness and an Excel-state cleanup verdict ([running the harness](INSTALLATION.md#running-the-harness)) |
 | Excel evidence | A procedure and a checker that bind an Excel run to its exact commit, record by record ([recording an Excel run](INSTALLATION.md#recording-an-excel-run)) |
 | Workbook build | A macro-free template and an optional script that imports the repository's VBA into a workbook built from it ([synchronizing VBA](INSTALLATION.md#synchronizing-vba)) |
-| Repository checks | `python tools/check.py` with 20 gates, run by CI on every pull request and on pushes to `main` and `release/**` ([tools/README.md](tools/README.md)) |
+| Repository checks | `python tools/check.py` with 22 gates, run by CI on every pull request and on pushes to `main` and `release/**` ([tools/README.md](tools/README.md)) |
 | Governance | Branch model, integration and sync, rulesets on `main`, `release/**` and `v*` tags, review records, issue rules and a 20-label catalogue ([GOVERNANCE.md](docs/GOVERNANCE.md)) |
-| Prototype | E\* under the FCCM with supervisory haircuts (CRR Articles 220, 223, 224, 226, 227), risk weight, RWA and own funds per netting set; eight `SFT_*` worksheet functions; an 11-sheet template with a demo portfolio, a test catalogue and formula tests; an independent Python reference and a LibreOffice regression ([PROTOTYPE.md](docs/methodology/PROTOTYPE.md)) |
+| Prototype | E\* under the FCCM with supervisory haircuts (CRR Articles 220, 223, 224, 226, 227), risk weight, RWA and own funds per netting set; eight `SFT_*` worksheet functions; an 11-sheet template with a demo portfolio, a test catalogue and formula tests (18 sheets on `release/1.0.0`, with Home, the Dashboard and the reconciliation with a bank's figures); an independent Python reference and a LibreOffice regression ([PROTOTYPE.md](docs/methodology/PROTOTYPE.md)) |
 | Releases | SemVer, a changelog with its own gate, and a release procedure that separates preparation from publication ([RELEASING.md](RELEASING.md)) |
 
 Not available yet: the methodology of record and a validated calculation,
@@ -280,10 +282,10 @@ implementation reference.
 
 | Evidence | Result | Record |
 | --- | --- | --- |
-| Static gates | 20 gates, required to PASS on every pull request and run on pushes to `main` and `release/**`: tooling tests, labels, issue forms, test cases, expected files against the Python reference, changelog, documentation links, VBA source rules, workflows and their security invariants, Ruff and strict mypy | [tools/README.md](tools/README.md) |
+| Static gates | 22 gates, required to PASS on every pull request and run on pushes to `main` and `release/**`: tooling tests, labels, issue forms, test cases, expected files against the Python reference, changelog, documentation links, VBA source rules, sheet layout and input rules, workflows and their security invariants, Ruff and strict mypy | [tools/README.md](tools/README.md) |
 | Excel host run | Harness and example suite at `1a6f0f7` imported, compiled and run in Excel 16.0 (build 20430, 64-bit, VBA7) on Windows 11 Enterprise 25H2: the normal run passed, both failure paths ended as documented, `check_excel_run.py` PASS | [tested environments](INSTALLATION.md#tested-environments), #9 |
 | Workbook synchronization | The sync script imported the test modules into a workbook built from the template, and the suite passed in it | #102 |
-| Prototype in Excel | At `134656f`, on the same host: built and recorded with `tools/Record-KSFT-ExcelRun.cmd` (`check_excel_run.py` PASS); TestCatalogue 107 of 107 against the independent reference, FormulaTest 28 of 28, and all 11 sheets checked after a run and a rerun | [tested environments](INSTALLATION.md#tested-environments), #138 |
+| Prototype in Excel | At `134656f`, on the same host: built and recorded with `tools/Record-KSFT-ExcelRun.cmd` (`check_excel_run.py` PASS); TestCatalogue 107 of 107 against the independent reference, FormulaTest 28 of 28, and all 11 sheets checked after a run and a rerun. The template of `release/1.0.0` has 18 sheets and 87 TestCatalogue tests, whose result in Excel is not recorded since | [tested environments](INSTALLATION.md#tested-environments), #138 |
 | Prototype in LibreOffice | `tools/lo_regression.py`: the engine and the `SFT_*` tests headless, 118 figures equal to the reference (146 before #248 refused two demo netting sets) | [tools/README.md](tools/README.md#-prototype-scripts) |
 | Numerical fixtures in LibreOffice | `tools/run_fixtures.py`: 38 `illustrative-*` cases, 462 outputs, each compared with its tolerance, a step of the required `Repository integrity` check; not Excel evidence | [tests/README.md](tests/README.md#numerical-fixtures) |
 | Function cases and workbook scenarios in LibreOffice | `tools/run_scenarios.py`: 94 calls of the eight `SFT_*` functions on the edges of their domains, 120 workbook scenarios (bad inputs, damaged layout, the #141 regressions, the reconciliation with a bank's figures, the shading of wrong inputs), 7 lifecycles (reruns and recovery leave no residue), a reconciliation of the outputs of each of the 38 fixtures and the template's demo portfolio, each with its input shading compared with Checks, a step of the required `Repository integrity` check; not Excel evidence | [tools/README.md](tools/README.md#scenarios) |
@@ -328,11 +330,13 @@ The full layout, the dependency direction and the public API boundary are in
 
 - **Prototype only.** The calculation is a prototype, not the methodology of
   record: it follows the [support matrix](docs/methodology/SUPPORT_MATRIX.md)
-  (#248), but its formulas are not yet traced to the CRR (#173), its
-  expected values are illustrative,
-  and there is no numerical test case in the format of
-  [TEST_CASES.md](docs/methodology/TEST_CASES.md) and no production
-  workbook ([departures](docs/methodology/PROTOTYPE.md)).
+  (#248) and its rules are traced to the CRR (#173), but every expected
+  value of the numerical test cases in the format of
+  [TEST_CASES.md](docs/methodology/TEST_CASES.md) (#174, #175) is
+  illustrative, from my own Python reference, with no `published` or
+  `independent` case, and there is no production workbook
+  ([departures](docs/methodology/PROTOTYPE.md),
+  [assurance index](docs/methodology/ASSURANCE.md)).
 - **Excel evidence on one host.** Recorded manually on one 64-bit host;
   32-bit Office and other builds are untested.
 - **Regulatory texts registered, not yet checked against the prototype.**

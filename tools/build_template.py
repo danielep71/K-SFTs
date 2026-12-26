@@ -431,7 +431,7 @@ PARAMS = [
     ("HaircutBaseBD", "Holding period of the haircut table (BD)", P["HaircutBaseBD"], "in_int",
      "CRE22.49 / CRR Art. 224 Table 1 (10-day column)"),
     ("HoldingRepoBD", "Minimum holding period, repo-style transactions (BD)", P["HoldingRepoBD"], "in_int",
-     "CRE22.57 / CRR Art. 224(2)"),
+     "CRE22.57 / CRR Art. 224(2)(b)"),
     ("HoldingCapitalMarketBD", "Minimum holding period, other capital-market-driven transactions (BD)",
      P["HoldingCapitalMarketBD"], "in_int", "CRE22.57 / CRR Art. 224(2)(c), 192(3)"),
     ("HoldingLargeBD", "Holding period, >5,000 transactions or illiquid collateral (BD)", P["HoldingLargeBD"],
@@ -450,9 +450,10 @@ PARAMS = [
 ]
 PARAM_RULES: dict[str, tuple[str, str, dict[str, Any], tuple[str, str]]] = {
     "AsOfDate": ("Reporting date", "Date the exposures are calculated for. Residual maturities of debt "
-                 "securities are measured from it.",
-                 {"validate": "date", "criteria": ">", "value": dt.datetime(2000, 1, 1)},
-                 ("Invalid reporting date", "Enter a date after 1 January 2000.")),
+                 "securities are measured from it. From 1 January 2025.",
+                 {"validate": "date", "criteria": ">=", "value": dt.datetime(2025, 1, 1)},
+                 ("Invalid reporting date", "Enter a date on or after 1 January 2025, when the CRR as amended by "
+                  "Regulation (EU) 2024/1623 applies.")),
     "ReportingCcy": ("Reporting currency", "A currency of the list: the euro, then the currencies of the ECB "
                      "reference rates. Every amount is converted into it with the FX table below, which needs its "
                      "rate.", {"validate": "list", "source": list(FIXTURE["fx"])},
@@ -467,7 +468,7 @@ PARAM_RULES: dict[str, tuple[str, str, dict[str, Any], tuple[str, str]]] = {
                       ("Invalid holding period", "Enter a whole number of business days from 1 to 250. Regulatory "
                        "value: 10.")),
     "HoldingRepoBD": ("Minimum holding, repo-style", "Minimum holding period of repo-style transactions, in "
-                      "business days. Regulatory value 5 (CRE22.57; CRR Art. 224(2)).", DAYS,
+                      "business days. Regulatory value 5 (CRE22.57; CRR Art. 224(2)(b)).", DAYS,
                       ("Invalid holding period", "Enter a whole number of business days from 1 to 250. Regulatory "
                        "value: 5.")),
     "HoldingCapitalMarketBD": ("Minimum holding, capital market", "Minimum holding period of other "

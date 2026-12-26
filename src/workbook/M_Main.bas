@@ -1286,7 +1286,7 @@ Private Function SheetHelpText( _
 '   1,000 characters, which tools/test_sheet_help.py checks.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1387,9 +1387,9 @@ Private Function SheetHelpText( _
                 Text = "Every finding of a run, each with the sheet and row concerned."
                 Text = Text & vbLf & "- ERROR: input rejected; the netting set's E* is " & _
                     "withheld, or the run stops."
-                Text = Text & vbLf & "- WARNING: accepted with an assumption, including " & _
-                    "each difference from the regulatory parameter set (WHAT-IF)."
-                Text = Text & vbLf & "- INFO: information only."
+                Text = Text & vbLf & "- WARNING: accepted with an assumption."
+                Text = Text & vbLf & "- INFO: information only, including each difference " & _
+                    "from the regulatory parameter set (WHAT-IF)."
                 Text = Text & vbLf & vbLf & "Written by Run SFT and Validate inputs."
             Case "shBankNettingSets"
                 Text = "The bank's own figures per netting set, compared with Results " & _

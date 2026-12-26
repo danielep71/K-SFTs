@@ -6,18 +6,20 @@ written is in [docs/VBA_HOUSE_STYLE.md](docs/VBA_HOUSE_STYLE.md); where each
 component lives in [docs/REPOSITORY_STRUCTURE.md](docs/REPOSITORY_STRUCTURE.md).
 
 > [!IMPORTANT]
-> **Status on 2026-10-29: working prototype.** The production components
-> are the five prototype modules in `src/`, listed in
-> `tools/vba-projects.json`, and the workbook template holds the prototype's
-> 11 protected sheets with a demo portfolio
-> ([PROTOTYPE.md](docs/methodology/PROTOTYPE.md)); the prototype is not the
-> methodology of record. The import, compile and harness steps below were
-> first run on a host on 2026-10-24
+> **Status on 2026-12-26: the v1.0.0 candidate, in development.** The
+> production components are the nine modules in `src/` and `ThisWorkbook`,
+> listed in `tools/vba-projects.json`, and the workbook template holds 18
+> protected sheets with a demo portfolio
+> ([docs/LAYOUT.md](docs/LAYOUT.md)); the calculation is the prototype's
+> ([PROTOTYPE.md](docs/methodology/PROTOTYPE.md)), not the methodology of
+> record, and it is not validated
+> ([ASSURANCE.md](docs/methodology/ASSURANCE.md)). The import, compile and
+> harness steps below were first run on a host on 2026-10-24
 > ([#9](https://github.com/danielep71/K-SFTs/issues/9)), with the
 > prototype on 2026-10-25
-> ([#135](https://github.com/danielep71/K-SFTs/pull/135)), and last on
-> 2026-10-29 ([#138](https://github.com/danielep71/K-SFTs/issues/138)), all
-> recorded in [tested environments](#tested-environments). The
+> ([#135](https://github.com/danielep71/K-SFTs/pull/135)), and last
+> recorded on 2026-12-12 at `f69809c`, all in
+> [tested environments](#tested-environments). The
 > [developer setup](#developer-setup) has been run from a fresh clone on
 > Linux. How changes are proposed is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -187,7 +189,7 @@ The gates and modes are described in [tools/README.md](tools/README.md).
 7. **Save**, and close and reopen when a clean session is needed.
 
 The workbook saved from the template has a **K-SFTs** tab on the Ribbon
-(Run, Navigate, Help), whose commands are the macros of `M_Main`; it works
+(Run, Bank figures, Navigate, Help), whose commands are the macros of `M_Main`; it works
 once `M_Main` and `M_Ribbon` are imported ([docs/RIBBON.md](docs/RIBBON.md)).
 With macros disabled the tab shows but does nothing, and the sheets stay
 reachable through the navigation bar.
@@ -319,7 +321,7 @@ more entry points show the failure paths and are expected to fail:
   the active sheet back and never saves the workbook; the outputs stay cleared.
   A passing run ends with
   `RESULT=PASS; suite=buttons; operation=PASS; completeness=COMPLETE;
-  cases=9; assertions=20; failures=0; cleanup=PASS; recovery=NONE`. Its
+  cases=8; assertions=17; failures=0; cleanup=PASS; recovery=NONE`. Its
   evidence is not yet part of `SaveExampleEvidence` and `check_excel_run.py`:
   copy the last lines into the issue or pull request.
 - **Complete log.** The Immediate window keeps only its last 200 lines. To

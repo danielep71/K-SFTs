@@ -187,7 +187,7 @@
 <rect x="900" y="1132" width="870" height="162" rx="0" fill="white" stroke="#B9CEE5" stroke-width="1.5"/>
 <text x="48" y="1174" font-family="Georgia, serif" font-size="27" fill="#293F58" font-weight="normal" text-anchor="start">RWA = E* × RW;     minimum total capital = 8% × RWA</text>
 <text x="48" y="1210" font-family="Arial, sans-serif" font-size="19" fill="#293F58" font-weight="normal" text-anchor="start">RW comes from the counterparty credit-risk rules, not the haircut table.</text>
-<text x="48" y="1238" font-family="Arial, sans-serif" font-size="19" fill="#293F58" font-weight="normal" text-anchor="start">Prototype classes: sovereign, institution, corporate and QCCP.</text>
+<text x="48" y="1238" font-family="Arial, sans-serif" font-size="19" fill="#293F58" font-weight="normal" text-anchor="start">Classes: sovereign, institution and corporate; a QCCP is refused.</text>
 <text x="48" y="1266" font-family="Arial, sans-serif" font-size="19" fill="#293F58" font-weight="normal" text-anchor="start">8% excludes capital buffers, Pillar 2 and other prudential requirements.</text>
 <text x="920" y="1170" font-family="Arial, sans-serif" font-size="22" fill="#203D65" font-weight="bold" text-anchor="start">Prototype controls</text>
 <text x="920" y="1208" font-family="Arial, sans-serif" font-size="19" fill="#293F58" font-weight="normal" text-anchor="start">INVALID or INCOMPLETE sets: exposure is withheld.</text>
@@ -195,8 +195,8 @@
 <text x="920" y="1264" font-family="Arial, sans-serif" font-size="19" fill="#293F58" font-weight="normal" text-anchor="start">REGULATORY is a parameter-match label, not regulatory certification.</text>
 <rect x="30" y="1310" width="1740" height="125" rx="5" fill="#FFF6EA" stroke="#CB7C32" stroke-width="1.5"/>
 <text x="50" y="1342" font-family="Arial, sans-serif" font-size="22" fill="#A75B16" font-weight="bold" text-anchor="start">CRR / Basel and prototype limits</text>
-<text x="50" y="1374" font-family="Arial, sans-serif" font-size="19" fill="#293F58" font-weight="normal" text-anchor="start">The prototype carries both CRR and BCBS regimes and a QCCP class, although the recorded first scope is CRR bilateral SFTs. Mixed sets use 10 BD in both regimes.</text>
+<text x="50" y="1374" font-family="Arial, sans-serif" font-size="19" fill="#293F58" font-weight="normal" text-anchor="start">The workbook calculates the EU CRR only, for bilateral SFTs: a BCBS regime and a QCCP netting set are refused (#248). Mixed sets use 10 BD.</text>
 <text x="50" y="1404" font-family="Arial, sans-serif" font-size="19" fill="#293F58" font-weight="normal" text-anchor="start">Commodity repos, maturity mismatch, VaR / IMM, leverage ratio, CVA and CRE56 haircut floors are not implemented. Source-by-source certification remains outstanding.</text>
-<text x="30" y="1470" font-family="Arial, sans-serif" font-size="16" fill="#536B86" font-weight="normal" text-anchor="start">Sources: CRR consolidated 26 June 2026, Arts. 92, 197, 206, 220, 223–227, 285; Basel CRE22; docs/methodology/PROTOTYPE.md and SFT_Formulas.bas.</text>
-<text x="30" y="1495" font-family="Arial, sans-serif" font-size="16" fill="#536B86" font-weight="normal" text-anchor="start">Simplified calculation reference • Prototype v0.2.0 • Reviewed 26 October 2026 • No claim of a validated regulatory method.</text>
+<text x="30" y="1470" font-family="Arial, sans-serif" font-size="16" fill="#536B86" font-weight="normal" text-anchor="start">Sources: CRR consolidated 26 June 2026, Arts. 92, 197, 206, 220, 223–227, 285; Basel CRE22; docs/methodology/SUPPORT_MATRIX.md, PROTOTYPE.md and SFT_Formulas.bas.</text>
+<text x="30" y="1495" font-family="Arial, sans-serif" font-size="16" fill="#536B86" font-weight="normal" text-anchor="start">Simplified calculation reference • Prototype • Reviewed 26 December 2026 • No claim of a validated regulatory method.</text>
 </svg>
