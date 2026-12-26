@@ -152,12 +152,30 @@ production workbook is packaged, attach nothing. Then check that a fresh clone o
 `python tools/check.py`, and that the release page names the tag and the
 candidate SHA.
 
+<a id="wiki"></a>
+
+Then bring the [Wiki](https://github.com/danielep71/K-SFTs/wiki) to the
+published version ([docs/WIKI.md](docs/WIKI.md)). It is edited in its own
+repository, outside this repository's checks, so nothing fails when it lags
+behind; this step is what keeps it current:
+
+1. Every page that states the current version or the state of the project
+   names the new release, and none says a later version is released.
+2. The pages of what the release added or changed agree with its versioned
+   documents and its changelog section; where they differ, the documents
+   govern and the page is corrected.
+3. Links to files of this repository point to `main`, and
+   `python tools/check_wiki.py <wiki clone> --ref main` passes.
+4. No page carries private names or data.
+
+Record the wiki commit with the release evidence.
+
 ## 🧾 Evidence record
 
 Keep with the release, in the release notes or the closing issue: the
 candidate SHA, the integration pull request, the `check.py --ci` and
 `Repository integrity` results, the `check_excel_run.py` report with the host
-it names, the tag name and its target, and any deviation. Logs and artifacts
+it names, the tag name and its target, the wiki commit, and any deviation. Logs and artifacts
 expire, so copy the decisive lines
 ([docs/GOVERNANCE.md](docs/GOVERNANCE.md#accepted-limitations)).
 
@@ -183,3 +201,4 @@ expire, so copy the decisive lines
 | 7 | I decided to publish | ☐ |
 | 8 | Annotated tag on the candidate | ☐ |
 | 9 | GitHub Release published from the tag and verified | ☐ |
+| 10 | [Wiki](#wiki) brought to the published version, `check_wiki.py --ref main` passing, its commit recorded | ☐ |

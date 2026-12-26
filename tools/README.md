@@ -335,6 +335,36 @@ Each finding is printed as `path:line: message`; exit code 0 means no
 findings, 1 findings. `test_check_links.py`, in `tool-tests`, has a fixture
 repository for each rule.
 
+## 📚 Wiki
+
+`check_wiki.py` checks a clone of the [Wiki](https://github.com/danielep71/K-SFTs/wiki)
+against this repository, offline, before a release or after an edit of the
+wiki ([docs/WIKI.md](../docs/WIKI.md)). It is not a gate: the wiki is a Git
+repository of its own, outside this repository's checks.
+
+```sh
+python tools/check_wiki.py ../K-SFTs.wiki --ref main
+```
+
+Every Markdown page of the clone, in any folder, is a page named by its file
+name; links are extracted as `check_links.py` extracts them. It fails when:
+
+- a link to a page (a name with no scheme and no `/`, or a
+  `https://github.com/danielep71/K-SFTs/wiki/<Page>` URL) names no page, or
+  its fragment is not a heading slug or `<a id>` of that page;
+- a link to a file of this repository (`…/blob/<ref>/<path>`, `…/tree/<ref>/<path>`
+  for a directory) uses another ref than `--ref` (default `main`), names a
+  path missing at that ref, or a fragment that is not a heading of that
+  Markdown file at that ref, read from Git (`<ref>`, or else `origin/<ref>`);
+- a relative path or an `http:` link is used, two pages share a name,
+  `_Sidebar.md` or `_Footer.md` is missing, a page other than Home is not in
+  the sidebar, or a page lacks the `**Guide, not policy.**` banner.
+
+Links to issues, releases and other sites are not opened. Each finding is
+printed as `page:line: message`; exit code 0 means no findings, 1 findings.
+`test_check_wiki.py`, in `tool-tests`, has a fixture repository and wiki for
+each rule.
+
 <a id="external-links"></a>
 
 ## 🌐 External links
