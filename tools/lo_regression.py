@@ -4,7 +4,7 @@ Not a substitute for Excel: LibreOffice runs the exported VBA with
 `Option VBASupport 1`, which is close to, but not, the VBE. It is the check
 that can run without Excel (CI, Linux): it loads the template, inserts the
 modules of src/ into the document's Basic library, runs M_Main.RunSFT_Silent
-(CORE_Engine.Calculate) and every SFT_* unit test, and compares Results with
+(M_Engine.Calculate) and every SFT_* unit test, and compares Results with
 tests/derivations/prototype/demo-portfolio.expected.json.
 
 Harness-only shims, applied to an in-memory copy of the source, never to the
@@ -50,7 +50,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MODULES = ["src/core/CORE_Config.bas", "src/core/CORE_Util.bas", "src/core/CORE_Formulas.bas",
            "src/modules/SFT_Formulas.bas",
            "src/core/CORE_Engine.bas", "src/core/CORE_BankFile.bas", "src/core/CORE_Reconcile.bas",
-           "src/workbook/M_Reconcile.bas", "src/workbook/M_Main.bas"]
+           "src/workbook/M_Sheets.bas", "src/workbook/M_Engine.bas", "src/workbook/M_Reconcile.bas",
+           "src/workbook/M_Main.bas"]
 RESULT_COLUMNS = {7: "holding_bd", 10: "sum_e", 11: "sum_c", 12: "net", 13: "gross", 14: "n", 15: "systematic",
                   16: "idiosyncratic", 17: "fx_term", 18: "e_star", 20: "rw_key", 21: "rw", 22: "rwa",
                   23: "own_funds", 24: "status"}
@@ -107,7 +108,7 @@ def formula_tests(root: Path = ROOT) -> tuple[str, int]:
               "    RunEngine = M_Main.RunSFT_Silent()", "End Function",
               # Validate inputs without its message box: the engine's own validation, as the button calls it
               "Public Function ValidateEngine() As String",
-              '    ValidateEngine = IIf(CORE_Engine.Calculate(False), "OK", "STOPPED") & " | validation"',
+              '    ValidateEngine = IIf(M_Engine.Calculate(False), "OK", "STOPPED") & " | validation"',
               "End Function"]
     return "\n".join(lines) + "\n", len(tests)
 

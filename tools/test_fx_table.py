@@ -177,7 +177,7 @@ class FxTableTests(unittest.TestCase):
         rows = rows[: rows.index("End Function")]
         self.assertIn("Do While Not CORE_Util.IsBlankCell(Header.Offset(FxTableRows + 1, 0).Value) Or "
                       "VBA.IsError(Header.Offset(FxTableRows + 1, 0).Value)", rows)
-        engine = (ROOT / "src" / "core" / "CORE_Engine.bas").read_text(encoding="cp1252")
+        engine = (ROOT / "src" / "workbook" / "M_Engine.bas").read_text(encoding="cp1252")
         block = engine[engine.index("Private Function FxBlockText("):]
         block = block[: block.index("End Function")]
         self.assertIn("Do While Not IsBlankCell(Header.Offset(RowIndex, 0).Value) Or "
@@ -189,10 +189,10 @@ class FxTableTests(unittest.TestCase):
         # is never written over; the silent wait counts by Now, since Timer starts again at midnight.
         main = re.sub(r" _\n\s*", " ", MAIN_MODULE.read_text(encoding="cp1252"))
         start = main[main.index("Private Function StartPriceLookup("):]
-        self.assertIn("mPriceStartPrint = CORE_Engine.FxTableFingerprint()", start[: start.index("End Function")])
+        self.assertIn("mPriceStartPrint = M_Engine.FxTableFingerprint()", start[: start.index("End Function")])
         finish = main[main.index("Private Function FinishPriceLookup("):]
         finish = finish[: finish.index("End Function")]
-        check = finish.index("If CORE_Engine.FxTableFingerprint() <> mPriceStartPrint Then Changed = True")
+        check = finish.index("If M_Engine.FxTableFingerprint() <> mPriceStartPrint Then Changed = True")
         self.assertLess(check, finish.index("WRITE THEM ALL") if "WRITE THEM ALL" in finish
                         else finish.index("WRITE THE RATES"))
         wait = main[main.index("Private Function LookUpClosingPrices("):]

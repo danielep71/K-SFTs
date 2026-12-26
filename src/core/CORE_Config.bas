@@ -83,10 +83,10 @@ Option Private Module
     'Every sheet has two narrow margin columns (A:B); rows 1:2 hold the
     'title (K-SFTs in C1, the sheet title in C2). Every table starts in
     'column C and is located through the workbook name of its first header
-    'cell, with data from the next row (CORE_Util.TableHeaderRow,
+    'cell, with data from the next row (M_Sheets.TableHeaderRow,
     'TableFirstRow and, for the output tables, OutputFirstRow), so its rows
     'can move. Column numbers in this module (NS_, TX_, RS_ and the others)
-    'count from the first table column; CORE_Util.TableCell and TableRange
+    'count from the first table column; M_Sheets.TableCell and TableRange
     'add COL_OFFSET
     Public Const COL_OFFSET     As Long = 2     'Margin columns left of every table
 
@@ -109,7 +109,7 @@ Option Private Module
 '------------------------------------------------------------------------------
     'Each parameter is a row with its code under "Code" and its value under
     '"Value", read through the workbook name equal to its code
-    '(CORE_Util.GetParam). The top-left cells of NM_HC_TABLE, NM_RW_TABLE
+    '(M_Sheets.GetParam). The top-left cells of NM_HC_TABLE, NM_RW_TABLE
     'and NM_FX_TABLE are the header cells of the three lookup tables, each
     'running down to its first blank key
     Public Const NM_PRM_CODE        As String = "Params_Code"   'Header cell "Code"
@@ -381,7 +381,7 @@ Option Private Module
 ' OUTPUT TABLE COLUMNS
 '------------------------------------------------------------------------------
     'Number of columns the engine clears and writes on each output sheet,
-    'and the position of the main Results columns (WriteResults writes them
+    'and the position of the main Results columns (ResultsRows fills them
     'by literal index; no procedure reads these constants)
     Public Const RS_NCOLS       As Long = 24    'Results
     Public Const RS_ID          As Long = 1     'Results: NettingSetID, or TOTAL CRR

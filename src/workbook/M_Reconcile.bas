@@ -45,7 +45,7 @@ Option Private Module
 '
 ' DEPENDENCIES
 '   CORE_Reconcile for the comparison; CORE_BankFile for reading a bank
-'   file; CORE_Util for the tables and names; CORE_Config for the layout.
+'   file; M_Sheets for the tables and names; CORE_Config for the layout.
 '
 ' NOTES
 '   The ReconSummary sheet is formulas only: it reads the two reconciliation
@@ -262,7 +262,7 @@ Public Function LoadBankFile( _
 '   CORE_BankFile: DecodeText, SplitRecords, CheckBankRecords,
 '   BankTextColumns;
 '   CORE_Reconcile: HeadersProblem, HasBankRows; ReadTextCells,
-'   ReadWorkbookCells, AppendLoadChecks, ClearKind; CORE_Util: NamedCell,
+'   ReadWorkbookCells, AppendLoadChecks, ClearKind; M_Sheets: NamedCell,
 '   TableRange, LastDataRowAny
 '
 ' NOTES
@@ -465,7 +465,7 @@ Public Function ClearBankFigures( _
 '   are raised to M_Main.
 '
 ' DEPENDENCIES
-'   CORE_Reconcile.HeadersProblem; ClearKind; CORE_Util: NamedCell,
+'   CORE_Reconcile.HeadersProblem; ClearKind; M_Sheets: NamedCell,
 '   TableRange, LastDataRowAny
 '
 ' NOTES
@@ -849,7 +849,7 @@ Private Sub AppendLoadChecks( _
 '   the message still report the load.
 '
 ' DEPENDENCIES
-'   CORE_Util: TableFirstRow, GetSheet, LastDataRowAny, TableRange
+'   M_Sheets: TableFirstRow, GetSheet, LastDataRowAny, TableRange
 '
 ' NOTES
 '   None
@@ -948,7 +948,7 @@ Private Function ReconcileKind( _
 '
 ' DEPENDENCIES
 '   CORE_Reconcile: HeadersProblem, SettingsProblem, HasBankRows,
-'   CompareNettingSets, CompareTransactions, SummaryText; CORE_Util:
+'   CompareNettingSets, CompareTransactions, SummaryText; M_Sheets:
 '   GetSheet, NamedCell, TableFirstRow, TableRange, LastDataRowAny,
 '   WriteBlock, FormatColumns
 '

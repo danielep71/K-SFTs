@@ -15,9 +15,11 @@
         "src/core/CORE_Reconcile.bas",
         "src/core/CORE_Util.bas",
         "src/modules/SFT_Formulas.bas",
+        "src/workbook/M_Engine.bas",
         "src/workbook/M_Main.bas",
         "src/workbook/M_Reconcile.bas",
-        "src/workbook/M_Ribbon.bas"
+        "src/workbook/M_Ribbon.bas",
+        "src/workbook/M_Sheets.bas"
       ]
     },
     "development": {
@@ -30,9 +32,11 @@
         "src/core/CORE_Reconcile.bas",
         "src/core/CORE_Util.bas",
         "src/modules/SFT_Formulas.bas",
+        "src/workbook/M_Engine.bas",
         "src/workbook/M_Main.bas",
         "src/workbook/M_Reconcile.bas",
         "src/workbook/M_Ribbon.bas",
+        "src/workbook/M_Sheets.bas",
         "tests/modules/TEST_Buttons.bas",
         "tests/modules/TEST_Examples.bas",
         "tests/modules/TEST_Harness.bas",

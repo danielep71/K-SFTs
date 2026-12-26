@@ -12,7 +12,9 @@ Option Private Module
 '   financing transactions (SFTs) on the input sheets under the financial
 '   collateral comprehensive method with supervisory haircuts, its risk
 '   weight, risk-weighted exposure amount and own funds requirement, and
-'   write the intermediate and final figures to the output sheets.
+'   build the intermediate and final figures of the output sheets. It
+'   calculates on arrays: M_Engine reads the sheets and writes the rows
+'   (#249).
 '
 '     with an eligible master netting agreement             [CRE22.65]
 '       E* = max(0, sum E - sum C + 0.4 net + 0.6 gross / sqrt(N)
@@ -23,23 +25,22 @@ Option Private Module
 '     RWA = E* x RW;  own funds requirement = 8% x RWA
 '
 ' WHY THIS EXISTS
-'   M_Main needs one routine that turns the input sheets into E*, RWA and
-'   own funds requirements and writes every intermediate figure and every
-'   rejected input to the output sheets, so that each result can be traced
-'   back to its netting set, transactions and legs.
+'   A run needs one engine that turns its inputs into E*, RWA and own funds
+'   requirements, with every intermediate figure and every rejected input,
+'   so that each result can be traced back to its netting set,
+'   transactions and legs.
 '
 ' INPUTS
 '   None at module level
 '
 ' RETURNS
-'   Nothing at module level. Calculate reports whether the run completed;
-'   the results are written to Results, Positions, LegCalc and Checks.
+'   Nothing at module level. The Rows functions build the rows of Results,
+'   Positions, LegCalc and Checks, and RunSummary the run summary; M_Engine
+'   writes them.
 '
 ' BEHAVIOR
-'   Calculate reads the Params, NettingSets and Transactions sheets (see
-'   STATE OWNERSHIP) and runs, in order:
-'     - ClearOutputSheets, ValidateSchema: clear old results, check the
-'       layout;
+'   M_Engine.Calculate clears the state with ResetState, checks the layout
+'   and, with the arrays it reads, runs in order:
 '     - LoadParams, LoadFXTable, LoadHaircutTable, LoadRiskWeightTable,
 '       LoadNettingSets: read the inputs;
 '     - ClassifyRun: regulatory or what-if run;
@@ -50,25 +51,23 @@ Option Private Module
 '       conditions, issue consistency, holding period override, risk-weight
 '       key and status of each netting set;
 '     - ComputeNettingSets: holding period, haircuts, positions and E*;
-'     - WriteResults, WritePositions, WriteLegCalc, WriteChecks: outputs;
-'     - WriteRunInfo: the run summary.
+'     - ResultsRows, PositionsRows, LegCalcRows, ChecksRows: output rows;
+'     - RunSummary: the run summary.
 '
 ' ERROR POLICY
 '   Invalid inputs are not VBA errors. They are logged as ERROR, WARNING or
 '   INFO lines for the Checks sheet: an invalid leg rejects its whole
 '   transaction and its netting set is INCOMPLETE; an invalid netting set
-'   is INVALID; in both cases E* is withheld. An invalid layout, parameter
-'   or Params table, or no usable netting set, stops the run. A Checks sheet
-'   that cannot be written withdraws the results and raises
-'   ERR_CHECKS_WRITE. Any other unexpected error withdraws the results, is
-'   logged on Checks and in the run summary, and is raised unchanged to
-'   M_Main.
+'   is INVALID; in both cases E* is withheld. An invalid parameter or
+'   Params table, or no usable netting set, stops the run: the load returns
+'   False. Any unexpected error is raised to M_Engine.Calculate, which
+'   withdraws the results.
 '
 ' DEPENDENCIES
-'   CORE_Config for the layout, CORE_Util for conversions and sheet access,
-'   CORE_Formulas for the holding period, haircut scaling, both exposure
-'   formulas, the net and gross exposures, the issue count and the own
-'   funds requirement.
+'   CORE_Config for the layout, CORE_Util for conversions and keyed
+'   lookups, CORE_Formulas for the holding period, haircut scaling, both
+'   exposure formulas, the net and gross exposures, the issue count and the
+'   own funds requirement.
 '
 ' NOTES
 '   Each netting set, transaction, leg, issue and currency position is
@@ -79,26 +78,24 @@ Option Private Module
 '   CRR is the only supported regime (D1; the support matrix, #248). The
 '   regime is set on Params and can be set per netting set, and a table row
 '   applies to BOTH or CRR; a BCBS value anywhere is refused. The
-'   two-regime totals stay in the code until the core is separated from
-'   the worksheets (#249); they only ever hold CRR. The differences between
-'   CRE22 and the CRR are documented on the Basel_vs_CRR sheet.
+'   two-regime totals stay in the code; they only ever hold CRR. The
+'   differences between CRE22 and the CRR are documented on the
+'   Basel_vs_CRR sheet.
 '
 ' PUBLIC SURFACE
-'   None outside this VBA project. Calculate, TotalsText, RunClass and the
-'   run counters are Public for M_Main; Option Private Module keeps them
-'   off the supported external surface.
+'   None outside this VBA project. ResetState, LogMsg, the loads, the
+'   checks and calculation, the Rows functions and RunSummary are Public
+'   for M_Engine; TotalsText, RunClass and the run counters for M_Main.
+'   Option Private Module keeps them off the supported external surface.
 '
 ' STATE OWNERSHIP
-'   Owns the module state below. ResetState clears it at the start of each
-'   run; the run counters stay readable until the next run. Reads the input
-'   sheets and Params; writes Results, Positions, LegCalc and Checks.
-'   Changes no Excel application setting.
+'   Owns the module state below, the state of one run. ResetState clears
+'   it at the start of each run; the run counters stay readable until the
+'   next run. Touches no worksheet and no Excel application setting.
 '
 ' KNOWN DEVIATION
-'   This module lives in src/core but reads and writes worksheets, which
-'   the repository structure reserves for src/workbook, and keeps module
-'   state (PRIVATE STATE below), which the house style excludes from
-'   src/core.
+'   This module keeps module state (PRIVATE STATE below), which the house
+'   style excludes from src/core.
 '
 ' COMPATIBILITY
 '   Excel VBA; no references beyond the defaults.
@@ -253,6 +250,7 @@ Option Private Module
     Private pGrossW     As Double   'Gross weight
     Private pThreshold  As Double   'Issue-count threshold
     Private pCapRatio   As Double   'Own funds per unit of RWA
+    Private mParams     As Collection   'Parameter values read by M_Engine, keyed by code
 
     'Lookup tables of Params
     Private mHcKeys()       As String       'Haircut keys
@@ -309,165 +307,6 @@ Option Private Module
 '
 '------------------------------------------------------------------------------
 '
-
-Public Function Calculate( _
-    ByVal WriteOutputs As Boolean) As Boolean
-'
-'------------------------------------------------------------------------------
-'                                RUN THE ENGINE
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Run the engine once: load the inputs, calculate every leg, transaction
-'   and netting set, and write the outputs.
-'
-' WHY THIS EXISTS
-'   M_Main starts every run through this one entry point, which fixes the
-'   order of the steps and withdraws the results after a failure.
-'
-' INPUTS
-'   WriteOutputs
-'     True writes every output sheet; False validates only: it clears the
-'     output tables and writes the Checks sheet and the run summary.
-'
-' RETURNS
-'   True when the run completed. Individual transactions may still have
-'   been rejected; the Checks sheet lists them. False when an input sheet,
-'   input table or Params layout is not as expected, or a parameter, a
-'   Params table or the netting sets could not be loaded, or an output
-'   sheet or output header name is missing.
-'
-' BEHAVIOR
-'   - Resets the module state and clears the old outputs first, for
-'     validation too, so that a failed or validation-only run can never
-'     leave earlier results looking current
-'   - Checks the layout, loads the parameters, the FX, haircut and
-'     risk-weight tables and the netting sets, and stops at the first step
-'     that fails
-'   - Classifies the run, loads the legs, builds the transactions, checks
-'     and computes the netting sets
-'   - Writes Results, Positions and LegCalc when WriteOutputs is True
-'   - Writes the Checks sheet and the run summary in every case
-'
-' ERROR POLICY
-'   Raises ERR_CHECKS_WRITE when the Checks sheet cannot be written, after
-'   clearing the other output sheets. Any other error clears the output
-'   sheets, is logged on Checks and in the run summary, and is raised with
-'   its original number, source and description.
-'
-' DEPENDENCIES
-'   The load, check, compute and write procedures of this module;
-'   CORE_Config for the severities and ERR_CHECKS_WRITE.
-'
-' NOTES
-'   The source of ERR_CHECKS_WRITE is the literal "CORE_Engine.Calculate".
-'
-' STATE OWNERSHIP
-'   Resets all module state, then fills it for this run.
-'
-' UPDATED
-'   2026-10-29
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "CORE_Engine.Calculate"
-
-    Dim StartTime       As Double   'Timer value at the start
-    Dim ChecksFailure   As String   'Why the Checks sheet could not be written
-    Dim ErrNumber       As Long     'Unexpected error: number
-    Dim ErrSource       As String   'Unexpected error: source
-    Dim ErrDescription  As String   'Unexpected error: description
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Note the start time and clear the state of the previous run
-        StartTime = Timer
-        ResetState
-    'Enable controlled error handling
-        On Error GoTo Failed
-
-'------------------------------------------------------------------------------
-' LOAD INPUTS
-'------------------------------------------------------------------------------
-    'Clear old outputs first, for validation too, so that a failed or
-    'validation-only run can never leave earlier results looking current
-        ClearOutputSheets
-    'Check the layout and load the inputs; stop at the first step that fails
-        If Not ValidateSchema() Then GoTo Finish
-        If Not LoadParams() Then GoTo Finish
-        If Not LoadFXTable() Then GoTo Finish
-        If Not LoadHaircutTable() Then GoTo Finish
-        If Not LoadRiskWeightTable() Then GoTo Finish
-        If Not LoadNettingSets() Then GoTo Finish
-    'Classify the run as regulatory or what-if
-        ClassifyRun
-
-'------------------------------------------------------------------------------
-' CALCULATE
-'------------------------------------------------------------------------------
-    'Read the legs, build the transactions, check and compute the netting sets
-        LoadLegs
-        BuildTransactions
-        CheckNettingSets
-        ComputeNettingSets
-    'Write the detailed outputs unless the run only validates
-        If WriteOutputs Then
-            WriteResults
-            WritePositions
-            WriteLegCalc
-        End If
-    'Report the run as completed
-        Calculate = True
-
-'------------------------------------------------------------------------------
-' WRITE CHECKS AND RUN SUMMARY
-'------------------------------------------------------------------------------
-Finish:
-    'Withdraw the results and raise when the Checks sheet cannot be written
-        If Not WriteChecks(ChecksFailure) Then
-            Calculate = False
-            ClearOutputSheets
-            WriteRunInfo Timer - StartTime, False, WriteOutputs, "the Checks sheet could not be written (" & _
-                ChecksFailure & "); results withdrawn"
-            On Error GoTo 0
-            Err.Raise ERR_CHECKS_WRITE, "CORE_Engine.Calculate", _
-                "The Checks sheet could not be written (" & ChecksFailure & _
-                "); results withdrawn. Unprotect or repair the Checks sheet and run again."
-        End If
-    'Write the run summary
-        WriteRunInfo Timer - StartTime, Calculate, WriteOutputs, vbNullString
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-    'Exit before the error handler
-        Exit Function
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-Failed:
-    'Capture the original error
-        ErrNumber = Err.Number
-        ErrSource = Err.Source
-        ErrDescription = Err.Description
-    'Withdraw everything written so far and log the original error, both
-    'best effort
-        Calculate = False
-        On Error Resume Next
-        ClearOutputSheets
-        LogMsg SEV_ERROR, vbNullString, vbNullString, "Run stopped by error " & ErrNumber & ": " & _
-            ErrDescription & " - results withdrawn."
-        WriteChecks ChecksFailure
-        WriteRunInfo Timer - StartTime, False, WriteOutputs, "error " & ErrNumber & ": " & ErrDescription
-    'Restore normal error handling
-        On Error GoTo 0
-    'Raise the original error unchanged
-        Err.Raise ErrNumber, ErrSource, ErrDescription
-
-End Function
 
 Public Property Get ErrorCount() As Long
 
@@ -691,7 +530,7 @@ End Function
 '------------------------------------------------------------------------------
 '
 
-Private Sub ResetState()
+Public Sub ResetState()
 
 '
 '------------------------------------------------------------------------------
@@ -777,7 +616,7 @@ Private Sub ResetState()
 
 End Sub
 
-Private Sub LogMsg( _
+Public Sub LogMsg( _
     ByVal Severity As String, _
     ByVal SheetName As String, _
     ByVal Reference As String, _
@@ -974,414 +813,13 @@ End Function
 '
 '------------------------------------------------------------------------------
 '
-'                                 SCHEMA CHECK
-'
-'------------------------------------------------------------------------------
-'
-
-Private Function ValidateSchema() As Boolean
-
-'
-'------------------------------------------------------------------------------
-'                          CHECK THE WORKBOOK LAYOUT
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Check the workbook layout before anything is read: every sheet, every
-'   workbook name that locates a table or a parameter, and the header text
-'   of every column the engine reads.
-'
-' WHY THIS EXISTS
-'   The engine reads by column number, so a header that differs means a
-'   column was inserted, deleted or moved.
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   True when the layout is as expected; otherwise False with the problems
-'   found logged (missing sheets first; then the first header mismatch of
-'   each table), and the run stops.
-'
-' BEHAVIOR
-'   - Checks that every sheet exists; stops when one is missing
-'   - Compares the headers of the input tables and the Params tables
-'   - Checks the header names of the output sheets
-'   - Checks the workbook name of every parameter
-'
-' ERROR POLICY
-'   Layout problems are logged as ERROR messages, not raised.
-'
-' DEPENDENCIES
-'   SheetPresent, HeaderProblems, NamedHeaderProblems, ParameterCodes;
-'   CORE_Config for the sheet, header and name constants; CORE_Util for
-'   TableHeaderRow, TableHeaderName and NamedCell.
-'
-' NOTES
-'   None
-'
-' UPDATED
-'   2026-10-26
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME As String = "CORE_Engine.ValidateSchema"
-
-    Dim SheetNames  As Variant  'Sheets the engine needs
-    Dim Codes       As Variant  'Parameter codes
-    Dim Problems    As Long     'Problems found
-    Dim ItemIndex   As Long     'Position in a list
-
-'------------------------------------------------------------------------------
-' SHEETS
-'------------------------------------------------------------------------------
-    'Log every missing sheet
-        SheetNames = Array(SH_PARAMS, SH_NS, SH_TX, SH_RESULTS, SH_POSITIONS, SH_LEGCALC, SH_CHECKS)
-        For ItemIndex = LBound(SheetNames) To UBound(SheetNames)
-            If Not SheetPresent(VBA.CStr(SheetNames(ItemIndex))) Then
-                LogMsg SEV_ERROR, VBA.CStr(SheetNames(ItemIndex)), vbNullString, _
-                    "Sheet missing - rebuild the workbook from the template."
-                Problems = Problems + 1
-            End If
-        Next ItemIndex
-    'Stop when a sheet is missing
-        If Problems > 0 Then
-            Exit Function
-        End If
-
-'------------------------------------------------------------------------------
-' TABLE HEADERS
-'------------------------------------------------------------------------------
-    'Compare the headers of the input tables and the Params tables
-        Problems = Problems + HeaderProblems(SH_NS, TableHeaderRow(SH_NS), NS_HEADERS, NM_NS_HEADER)
-        Problems = Problems + HeaderProblems(SH_TX, TableHeaderRow(SH_TX), TX_HEADERS, NM_TX_HEADER)
-        Problems = Problems + NamedHeaderProblems(NM_HC_TABLE, HC_HEADERS)
-        Problems = Problems + NamedHeaderProblems(NM_RW_TABLE, RW_HEADERS)
-        Problems = Problems + NamedHeaderProblems(NM_FX_TABLE, FX_HEADERS)
-        Problems = Problems + NamedHeaderProblems(NM_PRM_CODE, PRM_CODE_HEADER)
-        Problems = Problems + NamedHeaderProblems(NM_PRM_VALUE, PRM_VALUE_HEADER)
-    'Check the header name of every output sheet
-        SheetNames = Array(SH_RESULTS, SH_POSITIONS, SH_LEGCALC, SH_CHECKS)
-        For ItemIndex = LBound(SheetNames) To UBound(SheetNames)
-            If TableHeaderRow(VBA.CStr(SheetNames(ItemIndex))) = 0 Then
-                LogMsg SEV_ERROR, VBA.CStr(SheetNames(ItemIndex)), vbNullString, "Workbook name '" & _
-                    TableHeaderName(VBA.CStr(SheetNames(ItemIndex))) & _
-                    "' is missing or no longer refers to the first header cell in column C."
-                Problems = Problems + 1
-            End If
-        Next ItemIndex
-
-'------------------------------------------------------------------------------
-' PARAMETER NAMES
-'------------------------------------------------------------------------------
-    'Check the workbook name of every parameter
-        Codes = ParameterCodes()
-        For ItemIndex = LBound(Codes) To UBound(Codes)
-            If NamedCell(VBA.CStr(Codes(ItemIndex))) Is Nothing Then
-                LogMsg SEV_ERROR, SH_PARAMS, VBA.CStr(Codes(ItemIndex)), "Workbook name of parameter missing or broken."
-                Problems = Problems + 1
-            End If
-        Next ItemIndex
-    'Pass only when no problem was found
-        ValidateSchema = (Problems = 0)
-
-End Function
-
-Private Function ParameterCodes() As Variant
-
-'
-'------------------------------------------------------------------------------
-'                           LIST THE PARAMETER CODES
-'------------------------------------------------------------------------------
-' PURPOSE
-'   The codes of every parameter the engine reads, in Params order.
-'
-' UPDATED
-'   2026-10-24
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' RETURN VALUE
-'------------------------------------------------------------------------------
-    'Return the codes in Params order
-        ParameterCodes = Array(PRM_ASOF, PRM_REPCCY, PRM_REGIME, PRM_DAYSYEAR, PRM_HCBASE, PRM_HOLD_REPO, _
-            PRM_HOLD_CMT, PRM_HOLD_LARGE, PRM_HFX, PRM_NONELIG, PRM_NETW, PRM_GROSSW, _
-            PRM_NTHRESH, PRM_CAPRATIO)
-
-End Function
-
-Private Function SheetPresent( _
-    ByVal SheetName As String) As Boolean
-'
-'------------------------------------------------------------------------------
-'                         TELL WHETHER A SHEET EXISTS
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Tell whether this workbook has a worksheet with the given tab name.
-'
-' NOTES
-'   The tab name is compared ignoring case.
-'
-' UPDATED
-'   2026-10-24
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME As String = "CORE_Engine.SheetPresent"
-
-    Dim Sheet       As Worksheet    'Each worksheet
-
-'------------------------------------------------------------------------------
-' SEARCH
-'------------------------------------------------------------------------------
-    'Return True at the first worksheet with that tab name
-        For Each Sheet In ThisWorkbook.Worksheets
-            If VBA.StrComp(Sheet.Name, SheetName, vbTextCompare) = 0 Then
-                SheetPresent = True
-                Exit Function
-            End If
-        Next Sheet
-
-End Function
-
-Private Function HeaderProblems( _
-    ByVal SheetName As String, _
-    ByVal HeaderRow As Long, _
-    ByVal Expected As String, _
-    ByVal HeaderName As String) As Long
-'
-'------------------------------------------------------------------------------
-'                    COMPARE THE HEADERS OF AN INPUT TABLE
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Compare the header row of an input table with the expected headers,
-'   ignoring case, spaces and line breaks; an empty expected entry is a
-'   column that is not read.
-'
-' WHY THIS EXISTS
-'   The engine reads input columns by number; a moved column must stop the
-'   run before anything is read.
-'
-' INPUTS
-'   SheetName
-'     The input sheet.
-'
-'   HeaderRow
-'     Sheet row of the headers; 0 when the workbook name is missing.
-'
-'   Expected
-'     The expected headers, separated by "|", from column 1 of the table.
-'
-'   HeaderName
-'     The workbook name that locates the header row, for the message.
-'
-' RETURNS
-'   0 when they match; 1 with the first difference logged otherwise.
-'
-' BEHAVIOR
-'   Logs a missing header name; otherwise compares the headers column by
-'   column and logs the first difference.
-'
-' ERROR POLICY
-'   Differences are logged as ERROR messages, not raised.
-'
-' DEPENDENCIES
-'   HeaderKey, LogMsg; CORE_Util for GetSheet, TableCell and SafeStr.
-'
-' NOTES
-'   None
-'
-' UPDATED
-'   2026-10-25
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME As String = "CORE_Engine.HeaderProblems"
-
-    Dim Parts()     As String       'Expected headers, 0-based
-    Dim Sheet       As Worksheet    'The input sheet
-    Dim Found       As String       'Header in the sheet
-    Dim Col         As Long         'Position in Parts; column Col + 1
-
-'------------------------------------------------------------------------------
-' COMPARE
-'------------------------------------------------------------------------------
-    'Report a missing or broken header name
-        If HeaderRow = 0 Then
-            LogMsg SEV_ERROR, SheetName, vbNullString, "Workbook name '" & HeaderName & _
-                "' is missing or no longer refers to the first header cell in column C."
-            HeaderProblems = 1
-            Exit Function
-        End If
-    'Split the expected headers
-        Set Sheet = GetSheet(SheetName)
-        Parts = Split(Expected, "|")
-    'Compare every read column and report the first difference
-        For Col = 0 To UBound(Parts)
-            If VBA.Len(Parts(Col)) > 0 Then
-                Found = SafeStr(TableCell(Sheet, HeaderRow, Col + 1).Value)
-                If HeaderKey(Found) <> HeaderKey(Parts(Col)) Then
-                    LogMsg SEV_ERROR, SheetName, vbNullString, "Column " & (Col + 1) & " header is '" & Found & _
-                        "', expected '" & Parts(Col) & "': a column was inserted, deleted or moved.", HeaderRow
-                    HeaderProblems = 1
-                    Exit Function
-                End If
-            End If
-        Next Col
-
-End Function
-
-Private Function NamedHeaderProblems( _
-    ByVal NameText As String, _
-    ByVal Expected As String) As Long
-'
-'------------------------------------------------------------------------------
-'                    COMPARE THE HEADERS OF A PARAMS TABLE
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Compare the cells from a workbook name's top-left cell rightwards with
-'   the expected headers of a Params table or parameter column.
-'
-' WHY THIS EXISTS
-'   The Params tables are located by workbook names and read by offset; a
-'   moved column must stop the run before anything is read.
-'
-' INPUTS
-'   NameText
-'     The workbook name of the table or column.
-'
-'   Expected
-'     The expected headers, separated by "|"; an empty entry is not read.
-'
-' RETURNS
-'   0 when they match; 1 with the problem logged otherwise.
-'
-' BEHAVIOR
-'   Logs a missing workbook name; otherwise compares the headers cell by
-'   cell and logs the first difference, with a note when the FX table still
-'   has the rate header from before the market quote (OldFxHeaderNote).
-'
-' ERROR POLICY
-'   Differences are logged as ERROR messages, not raised.
-'
-' DEPENDENCIES
-'   HeaderKey, OldFxHeaderNote, LogMsg; CORE_Util for NamedCell and SafeStr.
-'
-' NOTES
-'   None
-'
-' UPDATED
-'   2026-12-12
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME As String = "CORE_Engine.NamedHeaderProblems"
-
-    Dim Cell        As Range    'The name's top-left cell
-    Dim Parts()     As String   'Expected headers, 0-based
-    Dim Found       As String   'Header in the sheet
-    Dim Col         As Long     'Position in Parts
-
-'------------------------------------------------------------------------------
-' COMPARE
-'------------------------------------------------------------------------------
-    'Report a missing or broken workbook name
-        Set Cell = NamedCell(NameText)
-        If Cell Is Nothing Then
-            LogMsg SEV_ERROR, SH_PARAMS, NameText, "Workbook name missing or broken - rebuild from the template."
-            NamedHeaderProblems = 1
-            Exit Function
-        End If
-    'Split the expected headers
-        Parts = Split(Expected, "|")
-    'Compare every read cell and report the first difference
-        For Col = 0 To UBound(Parts)
-            If VBA.Len(Parts(Col)) > 0 Then
-                Found = SafeStr(Cell.Offset(0, Col).Value)
-                If HeaderKey(Found) <> HeaderKey(Parts(Col)) Then
-                    LogMsg SEV_ERROR, SH_PARAMS, NameText, "Header '" & Found & "' found where '" & Parts(Col) & _
-                        "' was expected." & OldFxHeaderNote(NameText, Cell, UBound(Parts)), Cell.Row
-                    NamedHeaderProblems = 1
-                    Exit Function
-                End If
-            End If
-        Next Col
-
-End Function
-
-Private Function OldFxHeaderNote( _
-    ByVal NameText As String, _
-    ByVal Cell As Range, _
-    ByVal RateColumn As Long) As String
-'
-'------------------------------------------------------------------------------
-'               TELL HOW TO MOVE AN FX TABLE TO THE MARKET QUOTE
-'------------------------------------------------------------------------------
-' PURPOSE
-'   The note added to a header difference of the FX table when its rate
-'   column still has the header from before the market quote; otherwise
-'   an empty string.
-'
-' WHY THIS EXISTS
-'   The rates of such a table are the inverse of what the engine reads, so
-'   the user must invert them: they are never converted silently.
-'
-' UPDATED
-'   2026-12-12
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' COMPARE
-'------------------------------------------------------------------------------
-    'Only the FX table has a header from before the market quote
-        If VBA.StrComp(NameText, NM_FX_TABLE, vbTextCompare) <> 0 Then Exit Function
-    'Give the note when its rate column still has the old header
-        If HeaderKey(SafeStr(Cell.Offset(0, RateColumn).Value)) = HeaderKey(FX_HEADER_BEFORE_MARKET) Then
-            OldFxHeaderNote = " FX rates are now units of the currency per 1 unit of the reporting " & _
-                "currency (#397): invert every rate and rename the headers; the rates are not converted for you."
-        End If
-
-End Function
-
-Private Function HeaderKey( _
-    ByVal Header As String) As String
-'
-'------------------------------------------------------------------------------
-'                              NORMALISE A HEADER
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Normalise a header for comparison: upper case, without spaces, tabs or
-'   line breaks.
-'
-' UPDATED
-'   2026-10-24
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' RETURN VALUE
-'------------------------------------------------------------------------------
-    'Remove spaces, tabs and line breaks, then convert to upper case
-        HeaderKey = VBA.UCase$(Replace(Replace(Replace(Replace(Header, " ", vbNullString), vbTab, vbNullString), _
-            vbCr, vbNullString), vbLf, vbNullString))
-
-End Function
-
-'
-'------------------------------------------------------------------------------
-'
 '                                  PARAMETERS
 '
 '------------------------------------------------------------------------------
 '
 
-Private Function LoadParams() As Boolean
+Public Function LoadParams( _
+    ByVal Values As Collection) As Boolean
 
 '
 '------------------------------------------------------------------------------
@@ -1395,7 +833,10 @@ Private Function LoadParams() As Boolean
 '   the run before any leg is read.
 '
 ' INPUTS
-'   None
+'   Values
+'     The value (Range.Value2) of each parameter, keyed by its code, as
+'     M_Engine reads them through their workbook names; Empty for a name
+'     that does not resolve.
 '
 ' RETURNS
 '   True when every parameter is usable; otherwise False with each problem
@@ -1412,13 +853,13 @@ Private Function LoadParams() As Boolean
 '   Problems are logged as ERROR messages, not raised.
 '
 ' DEPENDENCIES
-'   NumParam, LogMsg; CORE_Util for GetParam, ToSerial and UTxt.
+'   NumParam, ParamValue, LogMsg; CORE_Util for ToSerial and UTxt.
 '
 ' NOTES
 '   The holding periods are checked as whole numbers of business days.
 '
 ' UPDATED
-'   2026-10-30
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1431,8 +872,10 @@ Private Function LoadParams() As Boolean
 '------------------------------------------------------------------------------
 ' REPORTING DATE, CURRENCY AND REGIME
 '------------------------------------------------------------------------------
+    'Keep the values for NumParam
+        Set mParams = Values
     'Read the reporting date; refuse a missing date or one before FIRST_ASOF
-        pAsOf = ToSerial(GetParam(PRM_ASOF))
+        pAsOf = ToSerial(ParamValue(PRM_ASOF))
         If pAsOf <= 0# Then
             LogMsg SEV_ERROR, SH_PARAMS, PRM_ASOF, "Reporting date missing or not a date."
             Problems = Problems + 1
@@ -1442,13 +885,13 @@ Private Function LoadParams() As Boolean
             Problems = Problems + 1
         End If
     'Read the reporting currency; refuse a code that is not 3 letters
-        pRepCcy = UTxt(GetParam(PRM_REPCCY))
+        pRepCcy = UTxt(ParamValue(PRM_REPCCY))
         If VBA.Len(pRepCcy) <> 3 Then
             LogMsg SEV_ERROR, SH_PARAMS, PRM_REPCCY, "Reporting currency must be a 3-letter code."
             Problems = Problems + 1
         End If
     'Read the regime; refuse anything but CRR
-        pRegime = UTxt(GetParam(PRM_REGIME))
+        pRegime = UTxt(ParamValue(PRM_REGIME))
         If pRegime = RG_BCBS Then
             LogMsg SEV_ERROR, SH_PARAMS, PRM_REGIME, "Regime BCBS is not supported: CRR is the only regime."
             Problems = Problems + 1
@@ -1519,13 +962,13 @@ Private Function NumParam( _
 '   Problems are logged as ERROR messages, not raised.
 '
 ' DEPENDENCIES
-'   LogMsg; CORE_Util for GetParam and IsNum.
+'   ParamValue, LogMsg; CORE_Util for IsNum.
 '
 ' NOTES
 '   Result is set from the cell even when it is then rejected.
 '
 ' UPDATED
-'   2026-10-29
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1539,7 +982,7 @@ Private Function NumParam( _
 ' READ AND CHECK
 '------------------------------------------------------------------------------
     'Refuse a missing or non-numeric value
-        Content = GetParam(Code)
+        Content = ParamValue(Code)
         If Not IsNum(Content) Then
             LogMsg SEV_ERROR, SH_PARAMS, Code, "Parameter missing or not a number."
             NumParam = 1
@@ -1557,7 +1000,72 @@ Private Function NumParam( _
 
 End Function
 
-Private Function LoadFXTable() As Boolean
+Private Function ParamValue( _
+    ByVal Code As String) As Variant
+'
+'------------------------------------------------------------------------------
+'                           READ ONE PARAMETER VALUE
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return the value of a parameter from the values given to LoadParams;
+'   Empty when the code is not among them.
+'
+' ERROR POLICY
+'   Contains the expected error of a missing key and returns Empty.
+'
+' UPDATED
+'   2026-12-26
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Dim Stored      As Variant  'Value stored under the code
+
+'------------------------------------------------------------------------------
+' READ
+'------------------------------------------------------------------------------
+    'Read the value under the code, trapping a missing code, which leaves
+    'Empty
+        On Error Resume Next
+        Stored = mParams.Item(Code)
+        If Err.Number <> 0 Then
+            Err.Clear
+            Stored = Empty
+        End If
+    'Restore normal error handling and return the value
+        On Error GoTo 0
+        ParamValue = Stored
+
+End Function
+
+Private Function BlockRows( _
+    ByRef Block As Variant) As Long
+'
+'------------------------------------------------------------------------------
+'                           COUNT THE ROWS OF A BLOCK
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return the rows of a 2-D input block; 0 when there is no block (Empty).
+'
+' UPDATED
+'   2026-12-26
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' COUNT
+'------------------------------------------------------------------------------
+    'Count the rows of an array; nothing else has any
+        If IsArray(Block) Then
+            BlockRows = UBound(Block, 1) - LBound(Block, 1) + 1
+        End If
+
+End Function
+
+Public Function LoadFXTable( _
+    ByRef Values As Variant, _
+    ByRef Values2 As Variant, _
+    ByVal FirstRow As Long) As Boolean
 
 '
 '------------------------------------------------------------------------------
@@ -1574,7 +1082,15 @@ Private Function LoadFXTable() As Boolean
 '   market value is divided by the rate of its currency.
 '
 ' INPUTS
-'   None
+'   Values
+'     The rows of the FX table below its header, as Range.Value: a 2-D
+'     array, or Empty when the table has no row (M_Engine reads them).
+'
+'   Values2
+'     The same rows as Range.Value2, for the numbers.
+'
+'   FirstRow
+'     The sheet row of the first row, for the messages.
 '
 ' RETURNS
 '   True when every row is usable and the reporting currency is listed at
@@ -1592,14 +1108,14 @@ Private Function LoadFXTable() As Boolean
 '   Problems are logged as ERROR messages, not raised.
 '
 ' DEPENDENCIES
-'   LogMsg; CORE_Util for NamedCell, IsBlankCell, UTxt, IsNum, KeyIndex
+'   LogMsg; CORE_Util for IsBlankCell, UTxt, IsNum, KeyIndex
 '   and KeyAdd.
 '
 ' NOTES
 '   The rate is read from the third column of the table.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1607,7 +1123,7 @@ Private Function LoadFXTable() As Boolean
 '------------------------------------------------------------------------------
     Const PROC_NAME As String = "CORE_Engine.LoadFXTable"
 
-    Dim Header      As Range    'Header cell Currency Code
+    Dim RowCount    As Long     'Rows of the table
     Dim Ccy         As String   'Currency of the row
     Dim Rate        As Variant  'Rate of the row
     Dim Problems    As Long     'Rows rejected
@@ -1617,30 +1133,30 @@ Private Function LoadFXTable() As Boolean
 '------------------------------------------------------------------------------
 ' READ
 '------------------------------------------------------------------------------
-    'Locate the table and allocate the lists
-        Set Header = NamedCell(NM_FX_TABLE)
+    'Count the rows and allocate the lists
+        RowCount = BlockRows(Values)
         ReDim mFxCcy(1 To 16)
         ReDim mFxRate(1 To 16)
-    'Read each row until the currency cell is blank
+    'Read each row of the table
         RowOffset = 1
-        Do While Not IsBlankCell(Header.Offset(RowOffset, 0).Value) Or IsError(Header.Offset(RowOffset, 0).Value)
-            Ccy = UTxt(Header.Offset(RowOffset, 0).Value)
-            Rate = Header.Offset(RowOffset, 2).Value2
-            If IsError(Header.Offset(RowOffset, 0).Value) Then
+        Do While RowOffset <= RowCount
+            Ccy = UTxt(Values(RowOffset, 1))
+            Rate = Values2(RowOffset, 3)
+            If IsError(Values(RowOffset, 1)) Then
                 LogMsg SEV_ERROR, SH_PARAMS, vbNullString, "FX currency holds a worksheet error value.", _
-                    Header.Row + RowOffset
+                    FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf VBA.Len(Ccy) <> 3 Then
-                LogMsg SEV_ERROR, SH_PARAMS, Ccy, "FX currency must be a 3-letter code.", Header.Row + RowOffset
+                LogMsg SEV_ERROR, SH_PARAMS, Ccy, "FX currency must be a 3-letter code.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf KeyIndex(mFxIndex, Ccy) > 0 Then
-                LogMsg SEV_ERROR, SH_PARAMS, Ccy, "Currency listed twice in the FX table.", Header.Row + RowOffset
+                LogMsg SEV_ERROR, SH_PARAMS, Ccy, "Currency listed twice in the FX table.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf Not IsNum(Rate) Then
-                LogMsg SEV_ERROR, SH_PARAMS, Ccy, "FX rate missing or not a number.", Header.Row + RowOffset
+                LogMsg SEV_ERROR, SH_PARAMS, Ccy, "FX rate missing or not a number.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf VBA.CDbl(Rate) <= 0# Then
-                LogMsg SEV_ERROR, SH_PARAMS, Ccy, "FX rate must be above 0.", Header.Row + RowOffset
+                LogMsg SEV_ERROR, SH_PARAMS, Ccy, "FX rate must be above 0.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             Else
                 mFxCount = mFxCount + 1
@@ -1676,7 +1192,10 @@ Private Function LoadFXTable() As Boolean
 
 End Function
 
-Private Function LoadHaircutTable() As Boolean
+Public Function LoadHaircutTable( _
+    ByRef Values As Variant, _
+    ByRef Values2 As Variant, _
+    ByVal FirstRow As Long) As Boolean
 
 '
 '------------------------------------------------------------------------------
@@ -1692,7 +1211,15 @@ Private Function LoadHaircutTable() As Boolean
 '   The haircut of every leg is looked up by key in this table.
 '
 ' INPUTS
-'   None
+'   Values
+'     The rows of the haircut table below its header, as Range.Value: a 2-D
+'     array, or Empty when the table has no row (M_Engine reads them).
+'
+'   Values2
+'     The same rows as Range.Value2, for the numbers.
+'
+'   FirstRow
+'     The sheet row of the first row, for the messages.
 '
 ' RETURNS
 '   True when every row is usable; otherwise False and the run stops.
@@ -1708,7 +1235,7 @@ Private Function LoadHaircutTable() As Boolean
 '   Problems are logged as ERROR messages, not raised.
 '
 ' DEPENDENCIES
-'   LogMsg; CORE_Util for NamedCell, IsBlankCell, UTxt, IsNum, KeyIndex
+'   LogMsg; CORE_Util for IsBlankCell, UTxt, IsNum, KeyIndex
 '   and KeyAdd; CORE_Config for the column constants.
 '
 ' NOTES
@@ -1718,7 +1245,7 @@ Private Function LoadHaircutTable() As Boolean
 '   CRE22.49; CRR Art. 224 Tables 1 and 3.
 '
 ' UPDATED
-'   2026-10-30
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1726,7 +1253,7 @@ Private Function LoadHaircutTable() As Boolean
 '------------------------------------------------------------------------------
     Const PROC_NAME As String = "CORE_Engine.LoadHaircutTable"
 
-    Dim Header      As Range    'Header cell HC_Key
+    Dim RowCount    As Long     'Rows of the table
     Dim Key         As String   'Key of the row
     Dim Value       As Variant  'H10 of the row
     Dim Regimes     As String   'Regimes of the row
@@ -1736,34 +1263,33 @@ Private Function LoadHaircutTable() As Boolean
 '------------------------------------------------------------------------------
 ' READ
 '------------------------------------------------------------------------------
-    'Locate the table and allocate the lists
-        Set Header = NamedCell(NM_HC_TABLE)
+    'Count the rows and allocate the lists
+        RowCount = BlockRows(Values)
         ReDim mHcKeys(1 To 64)
         ReDim mHcValues(1 To 64)
         ReDim mHcRegimes(1 To 64)
-    'Read each row until the key cell is blank
+    'Read each row of the table
         RowOffset = 1
-        Do While Not IsBlankCell(Header.Offset(RowOffset, HC_KEY - 1).Value) Or _
-            IsError(Header.Offset(RowOffset, HC_KEY - 1).Value)
-            Key = UTxt(Header.Offset(RowOffset, HC_KEY - 1).Value)
-            Value = Header.Offset(RowOffset, HC_H10 - 1).Value2
-            Regimes = UTxt(Header.Offset(RowOffset, HC_REGIMES - 1).Value)
-            If IsError(Header.Offset(RowOffset, HC_KEY - 1).Value) Then
+        Do While RowOffset <= RowCount
+            Key = UTxt(Values(RowOffset, HC_KEY))
+            Value = Values2(RowOffset, HC_H10)
+            Regimes = UTxt(Values(RowOffset, HC_REGIMES))
+            If IsError(Values(RowOffset, HC_KEY)) Then
                 LogMsg SEV_ERROR, SH_PARAMS, vbNullString, "Haircut key holds a worksheet error value.", _
-                    Header.Row + RowOffset
+                    FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf KeyIndex(mHcIndex, Key) > 0 Then
-                LogMsg SEV_ERROR, SH_PARAMS, Key, "Haircut key listed twice.", Header.Row + RowOffset
+                LogMsg SEV_ERROR, SH_PARAMS, Key, "Haircut key listed twice.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf Not IsNum(Value) Then
-                LogMsg SEV_ERROR, SH_PARAMS, Key, "Haircut missing or not a number.", Header.Row + RowOffset
+                LogMsg SEV_ERROR, SH_PARAMS, Key, "Haircut missing or not a number.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf VBA.CDbl(Value) < 0# Or VBA.CDbl(Value) > 1# Then
-                LogMsg SEV_ERROR, SH_PARAMS, Key, "Haircut must be between 0 and 1.", Header.Row + RowOffset
+                LogMsg SEV_ERROR, SH_PARAMS, Key, "Haircut must be between 0 and 1.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf Regimes <> RG_BOTH And Regimes <> RG_CRR Then
                 LogMsg SEV_ERROR, SH_PARAMS, Key, "Regimes must be BOTH or CRR: CRR is the only regime.", _
-                    Header.Row + RowOffset
+                    FirstRow + RowOffset - 1
                 Problems = Problems + 1
             Else
                 mHcCount = mHcCount + 1
@@ -1789,7 +1315,10 @@ Private Function LoadHaircutTable() As Boolean
 
 End Function
 
-Private Function LoadRiskWeightTable() As Boolean
+Public Function LoadRiskWeightTable( _
+    ByRef Values As Variant, _
+    ByRef Values2 As Variant, _
+    ByVal FirstRow As Long) As Boolean
 
 '
 '------------------------------------------------------------------------------
@@ -1804,7 +1333,15 @@ Private Function LoadRiskWeightTable() As Boolean
 '   The risk weight of every netting set is looked up by key in this table.
 '
 ' INPUTS
-'   None
+'   Values
+'     The rows of the risk-weight table below its header, as Range.Value: a 2-D
+'     array, or Empty when the table has no row (M_Engine reads them).
+'
+'   Values2
+'     The same rows as Range.Value2, for the numbers.
+'
+'   FirstRow
+'     The sheet row of the first row, for the messages.
 '
 ' RETURNS
 '   True when every row is usable; otherwise False and the run stops.
@@ -1821,7 +1358,7 @@ Private Function LoadRiskWeightTable() As Boolean
 '   Problems are logged as ERROR messages, not raised.
 '
 ' DEPENDENCIES
-'   LogMsg; CORE_Util for NamedCell, IsBlankCell, UTxt, IsNum, KeyIndex
+'   LogMsg; CORE_Util for IsBlankCell, UTxt, IsNum, KeyIndex
 '   and KeyAdd; CORE_Config for the column constants.
 '
 ' NOTES
@@ -1832,7 +1369,7 @@ Private Function LoadRiskWeightTable() As Boolean
 '   illustrative (D7). The QCCP class is refused.
 '
 ' UPDATED
-'   2026-10-30
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1840,7 +1377,7 @@ Private Function LoadRiskWeightTable() As Boolean
 '------------------------------------------------------------------------------
     Const PROC_NAME As String = "CORE_Engine.LoadRiskWeightTable"
 
-    Dim Header      As Range    'Header cell RW_Key
+    Dim RowCount    As Long     'Rows of the table
     Dim Key         As String   'Key of the row
     Dim Value       As Variant  'Risk weight of the row
     Dim Regimes     As String   'Regimes of the row
@@ -1850,34 +1387,33 @@ Private Function LoadRiskWeightTable() As Boolean
 '------------------------------------------------------------------------------
 ' READ
 '------------------------------------------------------------------------------
-    'Locate the table and allocate the lists
-        Set Header = NamedCell(NM_RW_TABLE)
+    'Count the rows and allocate the lists
+        RowCount = BlockRows(Values)
         ReDim mRwKeys(1 To 64)
         ReDim mRwValues(1 To 64)
         ReDim mRwRegimes(1 To 64)
-    'Read each row until the key cell is blank
+    'Read each row of the table
         RowOffset = 1
-        Do While Not IsBlankCell(Header.Offset(RowOffset, RW_KEY - 1).Value) Or _
-            IsError(Header.Offset(RowOffset, RW_KEY - 1).Value)
-            Key = UTxt(Header.Offset(RowOffset, RW_KEY - 1).Value)
-            Value = Header.Offset(RowOffset, RW_WEIGHT - 1).Value2
-            Regimes = UTxt(Header.Offset(RowOffset, RW_REGIMES - 1).Value)
-            If IsError(Header.Offset(RowOffset, RW_KEY - 1).Value) Then
+        Do While RowOffset <= RowCount
+            Key = UTxt(Values(RowOffset, RW_KEY))
+            Value = Values2(RowOffset, RW_WEIGHT)
+            Regimes = UTxt(Values(RowOffset, RW_REGIMES))
+            If IsError(Values(RowOffset, RW_KEY)) Then
                 LogMsg SEV_ERROR, SH_PARAMS, vbNullString, "Risk-weight key holds a worksheet error value.", _
-                    Header.Row + RowOffset
+                    FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf KeyIndex(mRwIndex, Key) > 0 Then
-                LogMsg SEV_ERROR, SH_PARAMS, Key, "Risk-weight key listed twice.", Header.Row + RowOffset
+                LogMsg SEV_ERROR, SH_PARAMS, Key, "Risk-weight key listed twice.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf Not IsNum(Value) Then
-                LogMsg SEV_ERROR, SH_PARAMS, Key, "Risk weight missing or not a number.", Header.Row + RowOffset
+                LogMsg SEV_ERROR, SH_PARAMS, Key, "Risk weight missing or not a number.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf VBA.CDbl(Value) < 0# Or VBA.CDbl(Value) > 12.5 Then
-                LogMsg SEV_ERROR, SH_PARAMS, Key, "Risk weight must be between 0 and 12.5.", Header.Row + RowOffset
+                LogMsg SEV_ERROR, SH_PARAMS, Key, "Risk weight must be between 0 and 12.5.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf Regimes <> RG_BOTH And Regimes <> RG_CRR Then
                 LogMsg SEV_ERROR, SH_PARAMS, Key, "Regimes must be BOTH or CRR: CRR is the only regime.", _
-                    Header.Row + RowOffset
+                    FirstRow + RowOffset - 1
                 Problems = Problems + 1
             Else
                 mRwCount = mRwCount + 1
@@ -1987,7 +1523,7 @@ End Function
 '------------------------------------------------------------------------------
 '
 
-Private Sub ClassifyRun()
+Public Sub ClassifyRun()
 
 '
 '------------------------------------------------------------------------------
@@ -2231,7 +1767,9 @@ End Sub
 '------------------------------------------------------------------------------
 '
 
-Private Function LoadNettingSets() As Boolean
+Public Function LoadNettingSets( _
+    ByRef Block As Variant, _
+    ByVal FirstRow As Long) As Boolean
 
 '
 '------------------------------------------------------------------------------
@@ -2248,7 +1786,13 @@ Private Function LoadNettingSets() As Boolean
 '   are read and indexed before any leg.
 '
 ' INPUTS
-'   None
+'   Block
+'     The rows of NettingSets from its first data row to its last row with
+'     data, as Range.Value2: a 2-D array, or Empty when no row holds data
+'     (M_Engine reads it).
+'
+'   FirstRow
+'     The sheet row of the first row of Block.
 '
 ' RETURNS
 '   True when at least one netting set was read; otherwise False and the
@@ -2265,14 +1809,14 @@ Private Function LoadNettingSets() As Boolean
 '   Problems are logged as ERROR messages, not raised.
 '
 ' DEPENDENCIES
-'   ReadNettingSet, NsError, LogMsg; CORE_Util for the sheet, block and
-'   key helpers.
+'   ReadNettingSet, NsError, LogMsg, BlockRows; CORE_Util for the block
+'   and key helpers.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-10-30
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2280,10 +1824,6 @@ Private Function LoadNettingSets() As Boolean
 '------------------------------------------------------------------------------
     Const PROC_NAME As String = "CORE_Engine.LoadNettingSets"
 
-    Dim Sheet       As Worksheet    'NettingSets sheet
-    Dim FirstRow    As Long         'First data row
-    Dim LastRow     As Long         'Last row with data
-    Dim Block       As Variant      'Input block
     Dim ID          As String       'Netting-set ID of the row
     Dim Existing    As Long         'Index of an earlier row with the same ID
     Dim BlockRow    As Long         'Row in Block
@@ -2291,17 +1831,13 @@ Private Function LoadNettingSets() As Boolean
 '------------------------------------------------------------------------------
 ' READ THE BLOCK
 '------------------------------------------------------------------------------
-    'Find the rows with data; stop when there are none
-        Set Sheet = GetSheet(SH_NS)
-        FirstRow = TableFirstRow(SH_NS)
-        LastRow = LastDataRowAny(Sheet, FirstRow, NS_NCOLS, 0)
-        If LastRow < FirstRow Then
+    'Stop when no row holds data
+        If BlockRows(Block) = 0 Then
             LogMsg SEV_ERROR, SH_NS, vbNullString, "No netting sets entered."
             Exit Function
         End If
-    'Read the table in one block and allocate the netting sets
-        Block = TableRange(Sheet, FirstRow, 1, LastRow, NS_NCOLS).Value2
-        ReDim mNS(1 To LastRow - FirstRow + 1)
+    'Allocate the netting sets
+        ReDim mNS(1 To UBound(Block, 1))
 
 '------------------------------------------------------------------------------
 ' READ EACH ROW
@@ -2552,7 +2088,9 @@ End Sub
 '------------------------------------------------------------------------------
 '
 
-Private Sub LoadLegs()
+Public Sub LoadLegs( _
+    ByRef Block As Variant, _
+    ByVal FirstRow As Long)
 
 '
 '------------------------------------------------------------------------------
@@ -2567,7 +2105,13 @@ Private Sub LoadLegs()
 '   built from the legs afterwards.
 '
 ' INPUTS
-'   None
+'   Block
+'     The rows of Transactions from its first data row to its last row with
+'     data, as Range.Value2: a 2-D array, or Empty when no row holds data
+'     (M_Engine reads it).
+'
+'   FirstRow
+'     The sheet row of the first row of Block.
 '
 ' RETURNS
 '   Nothing
@@ -2581,13 +2125,13 @@ Private Sub LoadLegs()
 '   Problems are logged, not raised; an empty table is a WARNING.
 '
 ' DEPENDENCIES
-'   ReadLeg, LogMsg; CORE_Util for the sheet and block helpers.
+'   ReadLeg, LogMsg, BlockRows; CORE_Util for the block helper.
 '
 ' NOTES
 '   The comment column does not count as data.
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2595,26 +2139,18 @@ Private Sub LoadLegs()
 '------------------------------------------------------------------------------
     Const PROC_NAME As String = "CORE_Engine.LoadLegs"
 
-    Dim Sheet       As Worksheet    'Transactions sheet
-    Dim FirstRow    As Long         'First data row
-    Dim LastRow     As Long         'Last row with data
-    Dim Block       As Variant      'Input block
     Dim BlockRow    As Long         'Row in Block
 
 '------------------------------------------------------------------------------
 ' READ THE BLOCK
 '------------------------------------------------------------------------------
-    'Find the rows with data; warn and return when there are none
-        Set Sheet = GetSheet(SH_TX)
-        FirstRow = TableFirstRow(SH_TX)
-        LastRow = LastDataRowAny(Sheet, FirstRow, TX_NCOLS, TX_COMMENT)
-        If LastRow < FirstRow Then
+    'Stop when no row holds data
+        If BlockRows(Block) = 0 Then
             LogMsg SEV_WARN, SH_TX, vbNullString, "No transactions entered."
             Exit Sub
         End If
-    'Read the table in one block and allocate the legs
-        Block = TableRange(Sheet, FirstRow, 1, LastRow, TX_NCOLS).Value2
-        ReDim mLegs(1 To LastRow - FirstRow + 1)
+    'Allocate the legs
+        ReDim mLegs(1 To UBound(Block, 1))
 
 '------------------------------------------------------------------------------
 ' READ EACH ROW
@@ -3208,7 +2744,7 @@ End Function
 '------------------------------------------------------------------------------
 '
 
-Private Sub BuildTransactions()
+Public Sub BuildTransactions()
 
 '
 '------------------------------------------------------------------------------
@@ -3587,7 +3123,7 @@ End Sub
 '------------------------------------------------------------------------------
 '
 
-Private Sub CheckNettingSets()
+Public Sub CheckNettingSets()
 
 '
 '------------------------------------------------------------------------------
@@ -4097,7 +3633,7 @@ End Sub
 '------------------------------------------------------------------------------
 '
 
-Private Sub ComputeNettingSets()
+Public Sub ComputeNettingSets()
 
 '
 '------------------------------------------------------------------------------
@@ -5024,82 +4560,16 @@ End Function
 '------------------------------------------------------------------------------
 '
 
-Private Sub ClearOutputSheets()
+Public Function ResultsRows( _
+    ByRef Block() As Variant, _
+    ByRef TotalRows As Long) As Long
 
 '
 '------------------------------------------------------------------------------
-'                           CLEAR THE OUTPUT TABLES
+'                          BUILD THE ROWS OF RESULTS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Clear the Results, Positions and LegCalc tables before a run. Checks is
-'   cleared and rewritten by WriteChecks.
-'
-' WHY THIS EXISTS
-'   A failed or validation-only run must never leave earlier results
-'   looking current.
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   Nothing
-'
-' BEHAVIOR
-'   Clears the data rows of each output table whose sheet and header name
-'   can be located.
-'
-' ERROR POLICY
-'   A table whose sheet or header name is missing is skipped, so that
-'   ValidateSchema reports it on Checks and the run stops there.
-'
-' DEPENDENCIES
-'   SheetPresent; CORE_Util for TableFirstRow, GetSheet and
-'   ClearOutputBlock.
-'
-' NOTES
-'   None
-'
-' UPDATED
-'   2026-10-29
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "CORE_Engine.ClearOutputSheets"
-
-    Dim SheetNames      As Variant  'Output sheets cleared
-    Dim ColumnCounts    As Variant  'Their table widths
-    Dim FirstRow        As Long     'First data row; 0 when the table cannot be located
-    Dim ItemIndex       As Long     'Position in the lists
-
-'------------------------------------------------------------------------------
-' CLEAR
-'------------------------------------------------------------------------------
-    'List the output tables and their widths
-        SheetNames = Array(SH_RESULTS, SH_POSITIONS, SH_LEGCALC)
-        ColumnCounts = Array(RS_NCOLS, PS_NCOLS, LC_NCOLS)
-    'Clear each table that can be located
-        For ItemIndex = LBound(SheetNames) To UBound(SheetNames)
-            If SheetPresent(VBA.CStr(SheetNames(ItemIndex))) Then
-                FirstRow = TableFirstRow(VBA.CStr(SheetNames(ItemIndex)))
-                If FirstRow > 0 Then
-                    ClearOutputBlock GetSheet(VBA.CStr(SheetNames(ItemIndex))), FirstRow, _
-                        VBA.CLng(ColumnCounts(ItemIndex))
-                End If
-            End If
-        Next ItemIndex
-
-End Sub
-
-Private Sub WriteResults()
-
-'
-'------------------------------------------------------------------------------
-'                           WRITE THE RESULTS SHEET
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Write one Results row per netting set, then the TOTAL CRR row over
+'   Build one Results row per netting set, then the TOTAL CRR row over
 '   the VALID netting sets. A TOTAL BCBS row is written only when a
 '   netting set is in that regime, which the refusal of BCBS (#248) rules
 '   out. A netting set that is not VALID shows its identity and status
@@ -5110,23 +4580,26 @@ Private Sub WriteResults()
 '   from E* to the own funds requirement.
 '
 ' INPUTS
-'   None
+'   Block
+'     Receives the rows, one column per column of the table.
+'
+'   TotalRows
+'     Receives the number of TOTAL rows, the last rows of Block.
 '
 ' RETURNS
-'   Nothing
+'   The number of rows filled; 0 when there is none. M_Engine writes
+'   them on Results and formats them.
 '
 ' BEHAVIOR
 '   - Fills one row per netting set; the figures only when it is VALID, and
 '     the netting terms only with netting
 '   - Adds the TOTAL rows
-'   - Writes the block, formats its columns and sets the TOTAL rows in bold
 '
 ' ERROR POLICY
 '   Errors are not handled here; they reach the handler of Calculate.
 '
 ' DEPENDENCIES
-'   CORE_Util for GetSheet, OutputFirstRow, WriteBlock, FormatColumns and
-'   TableRange; CORE_Config for RS_NCOLS.
+'   CORE_Config for RS_NCOLS.
 '
 ' NOTES
 '   The column numbers are those of the Results table.
@@ -5138,22 +4611,16 @@ Private Sub WriteResults()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME As String = "CORE_Engine.WriteResults"
+    Const PROC_NAME As String = "CORE_Engine.ResultsRows"
 
-    Dim Sheet       As Worksheet    'Results sheet
-    Dim TopRow      As Long         'First data row
-    Dim Block()     As Variant      'Output rows
-    Dim RowCount    As Long         'Rows written
+    Dim RowCount    As Long         'Rows filled
     Dim Ns          As Long         'Netting set
     Dim RegimeSlot  As Long         'Regime index
-    Dim TotalRows   As Long         'TOTAL rows written
 
 '------------------------------------------------------------------------------
 ' NETTING SETS
 '------------------------------------------------------------------------------
-    'Locate the table and allocate a row per netting set and per total
-        Set Sheet = GetSheet(SH_RESULTS)
-        TopRow = OutputFirstRow(SH_RESULTS)
+    'Allocate a row per netting set and per total
         ReDim Block(1 To mNsCount + 2, 1 To RS_NCOLS)
     'Fill one row per netting set; the figures only when it is VALID
         For Ns = 1 To mNsCount
@@ -5209,27 +4676,22 @@ Private Sub WriteResults()
         Next RegimeSlot
 
 '------------------------------------------------------------------------------
-' WRITE AND FORMAT
+' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Format the columns first: a text-formatted cell keeps an ID such as
-    '00123 as text, which a General cell would turn into a number (#413)
-        FormatColumns Sheet, TopRow, RowCount, "@|@|@|@|0|0|0|0|0.0000|#,##0|#,##0|#,##0|#,##0|0|#,##0|#,##0|" & _
-            "#,##0|#,##0|@|@|0.00%|#,##0|#,##0|@"
-    'Write the rows
-        WriteBlock Sheet, TopRow, Block, RowCount, RS_NCOLS
-    'Set the TOTAL rows in bold
-        TableRange(Sheet, TopRow + RowCount - TotalRows, 1, TopRow + RowCount - 1, RS_NCOLS).Font.Bold = True
+    'Return the number of rows
+        ResultsRows = RowCount
 
-End Sub
+End Function
 
-Private Sub WritePositions()
+Public Function PositionsRows( _
+    ByRef Block() As Variant) As Long
 
 '
 '------------------------------------------------------------------------------
-'                          WRITE THE POSITIONS SHEET
+'                         BUILD THE ROWS OF POSITIONS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Write the Positions sheet for every VALID netting set: with netting, one
+'   Build the Positions sheet for every VALID netting set: with netting, one
 '   row per security issue and per currency; without netting, one row per
 '   transaction, filed under its first leg's netting set. A netting set
 '   that is not VALID has no rows, as on Results it has no figures.
@@ -5238,10 +4700,12 @@ Private Sub WritePositions()
 '   Positions shows the intermediate figures behind E* of each netting set.
 '
 ' INPUTS
-'   None
+'   Block
+'     Receives the rows, one column per column of the table.
 '
 ' RETURNS
-'   Nothing
+'   The number of rows filled; 0 when there is none. M_Engine writes
+'   them on Positions and formats them.
 '
 ' BEHAVIOR
 '   - With netting: one row per position, with the net position, haircut,
@@ -5249,13 +4713,11 @@ Private Sub WritePositions()
 '     the currency (SETTLEMENT or MISMATCH) and its FX term
 '   - Without netting: one row per transaction not rejected, with its sums
 '     and E*
-'   - Writes and formats the rows; returns when there are none
 '
 ' ERROR POLICY
 '   Errors are not handled here; they reach the handler of Calculate.
 '
 ' DEPENDENCIES
-'   CORE_Util for GetSheet, OutputFirstRow, WriteBlock and FormatColumns;
 '   CORE_Config for PS_NCOLS and the position kinds.
 '
 ' NOTES
@@ -5269,12 +4731,9 @@ Private Sub WritePositions()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME         As String = "CORE_Engine.WritePositions"
+    Const PROC_NAME         As String = "CORE_Engine.PositionsRows"
 
-    Dim Sheet               As Worksheet    'Positions sheet
-    Dim TopRow              As Long         'First data row
-    Dim Block()             As Variant      'Output rows
-    Dim RowCount            As Long         'Rows written
+    Dim RowCount            As Long         'Rows filled
     Dim Ns                  As Long         'Netting set
     Dim PositionIndex       As Long         'Position
     Dim TransactionIndex    As Long         'Transaction
@@ -5283,9 +4742,7 @@ Private Sub WritePositions()
 '------------------------------------------------------------------------------
 ' COLLECT
 '------------------------------------------------------------------------------
-    'Locate the table and allocate a row per position and per transaction
-        Set Sheet = GetSheet(SH_POSITIONS)
-        TopRow = OutputFirstRow(SH_POSITIONS)
+    'Allocate a row per position and per transaction
         ReDim Block(1 To mPosCount + mTxCount + 1, 1 To PS_NCOLS)
     'Fill the rows of each netting set: positions with netting, transactions without
         For Ns = 1 To mNsCount
@@ -5345,39 +4802,34 @@ Private Sub WritePositions()
         Next Ns
 
 '------------------------------------------------------------------------------
-' WRITE AND FORMAT
+' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Nothing to write without rows
-        If RowCount = 0 Then
-            Exit Sub
-        End If
-    'Format the columns first: a text-formatted cell keeps an ID such as
-    '00123 as text, which a General cell would turn into a number (#413)
-        FormatColumns Sheet, TopRow, RowCount, "@|@|@|@|@|0|0|#,##0|#,##0|#,##0|0.0000%|#,##0|#,##0|@|#,##0|" & _
-            "#,##0|#,##0|#,##0"
-    'Write the rows
-        WriteBlock Sheet, TopRow, Block, RowCount, PS_NCOLS
+    'Return the number of rows
+        PositionsRows = RowCount
 
-End Sub
+End Function
 
-Private Sub WriteLegCalc()
+Public Function LegCalcRows( _
+    ByRef Block() As Variant) As Long
 
 '
 '------------------------------------------------------------------------------
-'                           WRITE THE LEGCALC SHEET
+'                          BUILD THE ROWS OF LEGCALC
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Write one LegCalc row per leg, in input order, with every intermediate
+'   Build one LegCalc row per leg, in input order, with every intermediate
 '   figure of its haircut; an excluded leg shows why.
 '
 ' WHY THIS EXISTS
 '   LegCalc lets every haircut be traced back to its inputs.
 '
 ' INPUTS
-'   None
+'   Block
+'     Receives the rows, one column per column of the table.
 '
 ' RETURNS
-'   Nothing
+'   The number of rows filled; 0 when there is none. M_Engine writes
+'   them on LegCalc and formats them.
 '
 ' BEHAVIOR
 '   - Returns when there are no legs
@@ -5385,13 +4837,11 @@ Private Sub WriteLegCalc()
 '     invalid leg or one of a rejected transaction; otherwise its status,
 '     haircut key, eligibility, values and, for a recognised leg with a
 '     holding period, every figure of its haircut
-'   - Writes and formats the rows
 '
 ' ERROR POLICY
 '   Errors are not handled here; they reach the handler of Calculate.
 '
 ' DEPENDENCIES
-'   CORE_Util for GetSheet, OutputFirstRow, WriteBlock and FormatColumns;
 '   CORE_Config for LC_NCOLS and the leg statuses.
 '
 ' NOTES
@@ -5404,23 +4854,18 @@ Private Sub WriteLegCalc()
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME As String = "CORE_Engine.WriteLegCalc"
+    Const PROC_NAME As String = "CORE_Engine.LegCalcRows"
 
-    Dim Sheet       As Worksheet    'LegCalc sheet
-    Dim TopRow      As Long         'First data row
-    Dim Block()     As Variant      'Output rows
     Dim LegIndex    As Long         'Leg
 
 '------------------------------------------------------------------------------
 ' COLLECT
 '------------------------------------------------------------------------------
-    'Nothing to write without legs
+    'No row without legs
         If mLegCount = 0 Then
-            Exit Sub
+            Exit Function
         End If
-    'Locate the table and allocate a row per leg
-        Set Sheet = GetSheet(SH_LEGCALC)
-        TopRow = OutputFirstRow(SH_LEGCALC)
+    'Allocate a row per leg
         ReDim Block(1 To mLegCount, 1 To LC_NCOLS)
     'Fill one row per leg
         For LegIndex = 1 To mLegCount
@@ -5463,50 +4908,44 @@ Private Sub WriteLegCalc()
         Next LegIndex
 
 '------------------------------------------------------------------------------
-' WRITE AND FORMAT
+' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Format the columns first: a text-formatted cell keeps an ID such as
-    '00123 as text, which a General cell would turn into a number (#413)
-        FormatColumns Sheet, TopRow, mLegCount, "@|@|@|@|@|@|@|@|@|0.00|#,##0|#,##0|0.00%|0|0.0000|0.0000%|" & _
-            "0.0000%|#,##0|@|@"
-    'Write the rows
-        WriteBlock Sheet, TopRow, Block, mLegCount, LC_NCOLS
+    'Return the number of rows
+        LegCalcRows = mLegCount
 
-End Sub
+End Function
 
-Private Function WriteChecks( _
-    ByRef Failure As String) As Boolean
+Public Function ChecksRows( _
+    ByRef Block() As Variant) As Long
 '
 '------------------------------------------------------------------------------
-'                            WRITE THE CHECKS SHEET
+'                          BUILD THE ROWS OF CHECKS
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Write the logged messages to the Checks sheet, errors in bold, or a
+'   Build the rows of the Checks sheet from the logged messages, or a
 '   single "No issues found." line.
 '
 ' WHY THIS EXISTS
-'   Invalid inputs are reported on Checks rather than raised; Calculate
-'   must know whether that report could be written.
+'   Invalid inputs are reported on Checks rather than raised; the log is
+'   kept here and written by M_Engine.
 '
 ' INPUTS
-'   Failure
-'     Set to the reason when writing failed; "" otherwise.
+'   Block
+'     Receives the rows, one column per column of the Checks table.
 '
 ' RETURNS
-'   True when the sheet was written. False when writing failed, with the
-'   reason in Failure.
+'   The number of rows filled: 1 when nothing was logged, otherwise one per
+'   message.
 '
 ' BEHAVIOR
-'   - Clears the Checks table
-'   - Writes "No issues found." when nothing was logged
-'   - Otherwise writes every message and sets the ERROR lines in bold
+'   - Fills "No issues found." when nothing was logged
+'   - Otherwise transposes the log into one row per message
 '
 ' ERROR POLICY
-'   Contains any error and reports it through the result, never silently.
+'   Errors are not handled here; they reach the caller.
 '
 ' DEPENDENCIES
-'   CORE_Util for GetSheet, OutputFirstRow, ClearOutputBlock, WriteBlock
-'   and TableCell.
+'   CORE_Config for CK_NCOLS and the severities.
 '
 ' NOTES
 '   The log is stored (field, message) and transposed for the sheet.
@@ -5518,85 +4957,46 @@ Private Function WriteChecks( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME     As String = "CORE_Engine.WriteChecks"
-    Const CHECKS_FORMATS As String = "@|@||@|@"   'Severity, Sheet, Row, Reference, Message
+    Const PROC_NAME     As String = "CORE_Engine.ChecksRows"
 
-    Dim ChecksSheet     As Worksheet    'Checks sheet
-    Dim TopRow          As Long         'First Checks data row
-    Dim OutputBlock()   As Variant      'Output rows, (message, field)
     Dim MessageIndex    As Long         'Message
     Dim FieldIndex      As Long         'Field
 
 '------------------------------------------------------------------------------
-' INITIALIZE
+' BUILD
 '------------------------------------------------------------------------------
-    'Enable controlled error handling and start without a failure
-        On Error GoTo Failed
-        Failure = vbNullString
-
-'------------------------------------------------------------------------------
-' WRITE
-'------------------------------------------------------------------------------
-    'Locate and clear the Checks table
-        Set ChecksSheet = GetSheet(SH_CHECKS)
-        TopRow = OutputFirstRow(SH_CHECKS)
-        ClearOutputBlock ChecksSheet, TopRow, CK_NCOLS
-    'Write a single line when nothing was logged
+    'Fill a single line when nothing was logged
         If mLogCount = 0 Then
-            ReDim OutputBlock(1 To 1, 1 To CK_NCOLS)
-            OutputBlock(1, 1) = SEV_INFO
-            OutputBlock(1, 5) = "No issues found."
-            FormatColumns ChecksSheet, TopRow, 1, CHECKS_FORMATS
-            WriteBlock ChecksSheet, TopRow, OutputBlock, 1, CK_NCOLS
-            WriteChecks = True
+            ReDim Block(1 To 1, 1 To CK_NCOLS)
+            Block(1, 1) = SEV_INFO
+            Block(1, 5) = "No issues found."
+            ChecksRows = 1
             Exit Function
         End If
-    'Transpose the log into rows and write them
-        ReDim OutputBlock(1 To mLogCount, 1 To CK_NCOLS)
+    'Transpose the log into rows
+        ReDim Block(1 To mLogCount, 1 To CK_NCOLS)
         For MessageIndex = 1 To mLogCount
             For FieldIndex = 1 To CK_NCOLS
-                OutputBlock(MessageIndex, FieldIndex) = mLog(FieldIndex, MessageIndex)
+                Block(MessageIndex, FieldIndex) = mLog(FieldIndex, MessageIndex)
             Next FieldIndex
         Next MessageIndex
-    'Format the text columns before writing, so that a reference such as
-    '00123 stays text (#413); the Row column keeps its number
-        FormatColumns ChecksSheet, TopRow, mLogCount, CHECKS_FORMATS
-        WriteBlock ChecksSheet, TopRow, OutputBlock, mLogCount, CK_NCOLS
-    'Set the ERROR lines in bold
-        For MessageIndex = 1 To mLogCount
-            If OutputBlock(MessageIndex, 1) = SEV_ERROR Then
-                TableCell(ChecksSheet, TopRow + MessageIndex - 1, 1).Font.Bold = True
-            End If
-        Next MessageIndex
-    'Report success
-        WriteChecks = True
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-    'Exit before the error handler
-        Exit Function
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-Failed:
-    'Report the failure through the result
-        Failure = "error " & Err.Number & ": " & Err.Description
+    'Return the number of rows
+        ChecksRows = mLogCount
 
 End Function
 
-Private Sub WriteRunInfo( _
+Public Function RunSummary( _
     ByVal RunSeconds As Double, _
     ByVal Completed As Boolean, _
     ByVal WroteOutputs As Boolean, _
-    ByVal Failure As String)
+    ByVal Failure As String, _
+    ByVal FxText As String) As String
 '
 '------------------------------------------------------------------------------
-'                            WRITE THE RUN SUMMARY
+'                           COMPOSE THE RUN SUMMARY
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Write a one-line run summary to the Results cell named NM_RUNINFO: a
+'   Compose the one-line run summary of the Results cell NM_RUNINFO: a
 '   failure, a validation stopped by input errors, a validation that went
 '   through, a completed run with its counts, run class and duration, or a
 '   run stopped by input errors.
@@ -5618,25 +5018,27 @@ Private Sub WriteRunInfo( _
 '   Failure
 '     Why the run failed; "" when it did not.
 '
+'   FxText
+'     Where the FX rates come from (M_Engine.FxSourceText), shown for a
+'     completed run.
+'
 ' RETURNS
-'   Nothing
+'   The summary; M_Engine writes it.
 '
 ' BEHAVIOR
 '   Composes the first summary that applies (failure, stopped validation,
-'   validation, completed run, run stopped by input errors) and writes it to
-'   NM_RUNINFO. A stopped validation reads "Last validation <stamp> STOPPED
-'   - see Checks sheet (n errors)", which Home and the printed header read
-'   as STOPPED (#411).
+'   validation, completed run, run stopped by input errors). A stopped
+'   validation reads "Last validation <stamp> STOPPED - see Checks sheet
+'   (n errors)", which Home and the printed header read as STOPPED (#411).
 '
 ' ERROR POLICY
-'   Never raises: the summary is informative. A protected or missing
-'   Results sheet, or a missing name, keeps its earlier summary.
+'   None raised by the procedure itself.
 '
 ' DEPENDENCIES
-'   RunClassText; CORE_Util for NamedCell.
+'   RunClassText.
 '
 ' NOTES
-'   The write is the only statement under On Error Resume Next.
+'   The stamp is the time the summary is composed.
 '
 ' UPDATED
 '   2026-12-26
@@ -5645,7 +5047,7 @@ Private Sub WriteRunInfo( _
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
-    Const PROC_NAME As String = "CORE_Engine.WriteRunInfo"
+    Const PROC_NAME As String = "CORE_Engine.RunSummary"
 
     Dim Summary     As String   'Summary line
     Dim Stamp       As String   'Date and time of the run
@@ -5665,7 +5067,7 @@ Private Sub WriteRunInfo( _
                 RunClassText() & " | outputs cleared: press Run SFT to calculate"
         ElseIf Completed Then
             Summary = "Last run " & Stamp & " | reporting date " & Format$(VBA.CDate(pAsOf), "yyyy-mm-dd") & _
-                " | ccy " & pRepCcy & " | FX " & FxSourceText() & " | transactions used " & mTxUsed & " of " & mTxCount & _
+                " | ccy " & pRepCcy & " | FX " & FxText & " | transactions used " & mTxUsed & " of " & mTxCount & _
                 ", legs " & mLegsUsed & " of " & mLegCount & " | errors " & mErrCount & _
                 ", warnings " & mWarnCount & RunClassText() & " | " & Format$(RunSeconds, "0.00") & " s"
             If mWithheld > 0 Then
@@ -5676,14 +5078,12 @@ Private Sub WriteRunInfo( _
         End If
 
 '------------------------------------------------------------------------------
-' WRITE
+' RETURN VALUE
 '------------------------------------------------------------------------------
-    'Write the summary, best effort
-        On Error Resume Next
-        NamedCell(NM_RUNINFO).Value = Summary
-        On Error GoTo 0
+    'Return the summary
+        RunSummary = Summary
 
-End Sub
+End Function
 
 Private Function RunClassText() As String
 
@@ -5708,254 +5108,5 @@ Private Function RunClassText() As String
         ElseIf mRunClass = RUN_WHATIF Then
             RunClassText = " | WHAT-IF: " & mDeviations & " difference(s) from " & REF_SET_ID
         End If
-
-End Function
-
-'
-'------------------------------------------------------------------------------
-'
-'                                  FX SOURCE
-'
-'------------------------------------------------------------------------------
-'
-
-Public Function FxTableFingerprint() As String
-
-'
-'------------------------------------------------------------------------------
-'                      FINGERPRINT THE FX TABLE AS IT IS
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Return the fingerprint of the FX table of Params: its codes,
-'   descriptions and rates down to the first blank code.
-'
-' WHY THIS EXISTS
-'   Download prices keeps it in FX_PriceFingerprint once the rates are
-'   written, and FxSourceText compares it with the table, so that a run
-'   tells rates as downloaded from rates edited afterwards (#397).
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   TextHash of FX_FP_FORMAT and the text of the table; "" when the table
-'   cannot be read.
-'
-' BEHAVIOR
-'   FxBlockText writes each row as its three cells, with numbers in a form
-'   that no locale changes.
-'
-' ERROR POLICY
-'   Never raises: an unreadable table has no fingerprint.
-'
-' DEPENDENCIES
-'   FxBlockText; CORE_Util.TextHash.
-'
-' NOTES
-'   FX_FP_FORMAT names the layout of the text, so that a later change of it
-'   makes every stored fingerprint differ instead of matching by chance.
-'
-' UPDATED
-'   2026-12-12
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "CORE_Engine.FxTableFingerprint"
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'An unreadable table has no fingerprint
-        On Error GoTo ErrorHandler
-
-'------------------------------------------------------------------------------
-' RETURN VALUE
-'------------------------------------------------------------------------------
-    'Hash the layout name and the text of the table
-        FxTableFingerprint = TextHash(FX_FP_FORMAT & VBA.Chr$(29) & FxBlockText())
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-    'Return the fingerprint
-        Exit Function
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-ErrorHandler:
-    'Report the error once, then return no fingerprint
-        Debug.Print PROC_NAME & ": error " & Err.Number & " - " & Err.Description
-        FxTableFingerprint = vbNullString
-
-End Function
-
-Public Function FxSourceText() As String
-
-'
-'------------------------------------------------------------------------------
-'                      STATE WHERE THE FX RATES CAME FROM
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Return the source of the rates of the FX table for the run summary and
-'   the result line: Manual, the source and the date of a download, or
-'   Manual edited after a download.
-'
-' WHY THIS EXISTS
-'   The FX rates are an input of every exposure; a run records whether they
-'   are as downloaded, and from where and of which day, or typed by hand
-'   (#397).
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   - "Manual" when nothing was downloaded, or a hidden cell is missing
-'   - "<source> of yyyy-mm-dd" when the table is as Download prices wrote
-'     it, for example "ECB reference rate of 2026-09-30"
-'   - "Manual (edited after <source> download)" when it changed since
-'
-' BEHAVIOR
-'   Compares the fingerprint kept in FX_PriceFingerprint with that of the
-'   table now.
-'
-' ERROR POLICY
-'   Never raises: an unreadable cell gives "Manual".
-'
-' DEPENDENCIES
-'   FxTableFingerprint; CORE_Util for NamedCell and SafeStr.
-'
-' NOTES
-'   None
-'
-' UPDATED
-'   2026-12-12
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "CORE_Engine.FxSourceText"
-
-    Dim Source                  As String       'The source of the download
-    Dim Stored                  As String       'The fingerprint of the table it wrote
-    Dim DateValue               As Variant      'The date of its rates
-    Dim Current                 As String       'The fingerprint of the table now
-
-'------------------------------------------------------------------------------
-' INITIALIZE
-'------------------------------------------------------------------------------
-    'Manual unless a download is found
-        FxSourceText = FX_SOURCE_MANUAL
-        On Error GoTo ErrorHandler
-
-'------------------------------------------------------------------------------
-' READ THE DOWNLOAD
-'------------------------------------------------------------------------------
-    'The three hidden cells must be there
-        If NamedCell(NM_FX_PRICE_SRC) Is Nothing Or NamedCell(NM_FX_PRICE_FP) Is Nothing Or _
-            NamedCell(NM_FX_PRICE_DATE) Is Nothing Then Exit Function
-        Source = VBA.Trim$(SafeStr(NamedCell(NM_FX_PRICE_SRC).Value2))
-        Stored = VBA.Trim$(SafeStr(NamedCell(NM_FX_PRICE_FP).Value2))
-        DateValue = NamedCell(NM_FX_PRICE_DATE).Value2
-        If VBA.Len(Source) = 0 Or VBA.Len(Stored) = 0 Then Exit Function
-
-'------------------------------------------------------------------------------
-' RETURN VALUE
-'------------------------------------------------------------------------------
-    'As downloaded, or edited since
-        Current = FxTableFingerprint()
-        If VBA.Len(Current) > 0 And Current = Stored And VBA.VarType(DateValue) = vbDouble Then
-            FxSourceText = Source & " of " & VBA.Format$(VBA.CDate(DateValue), "yyyy-mm-dd")
-        Else
-            FxSourceText = FX_SOURCE_MANUAL & " (edited after " & Source & " download)"
-        End If
-
-'------------------------------------------------------------------------------
-' EXIT PROCEDURE
-'------------------------------------------------------------------------------
-    'Return the source
-        Exit Function
-
-'------------------------------------------------------------------------------
-' ERROR HANDLER
-'------------------------------------------------------------------------------
-ErrorHandler:
-    'Report the error once; an unreadable cell is no download
-        Debug.Print PROC_NAME & ": error " & Err.Number & " - " & Err.Description
-        FxSourceText = FX_SOURCE_MANUAL
-
-End Function
-
-Private Function FxBlockText() As String
-
-'
-'------------------------------------------------------------------------------
-'                          WRITE THE FX TABLE AS TEXT
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Write the FX table of Params as one text, for its fingerprint.
-'
-' WHY THIS EXISTS
-'   The fingerprint must change with any code, description or rate, and
-'   not with the locale of the Excel that computes it.
-'
-' INPUTS
-'   None
-'
-' RETURNS
-'   Each row down to the first blank code, past a code that is a worksheet
-'   error as the run reads them: code, description and rate,
-'   Chr$(31) between cells and Chr$(30) after each row; a number written
-'   with Str$.
-'
-' BEHAVIOR
-'   Reads the three cells of each row from the header of the table.
-'
-' ERROR POLICY
-'   Raises when the name of the table is missing; FxTableFingerprint
-'   catches it.
-'
-' DEPENDENCIES
-'   CORE_Util for NamedCell, IsBlankCell and SafeStr.
-'
-' NOTES
-'   None
-'
-' UPDATED
-'   2026-12-12
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "CORE_Engine.FxBlockText"
-
-    Dim Header                  As Range        'Header cell of the FX table
-    Dim RowIndex                As Long         'Row below it
-    Dim ColIndex                As Long         'Cell of the row
-    Dim Value                   As Variant      'Its value
-
-'------------------------------------------------------------------------------
-' RETURN VALUE
-'------------------------------------------------------------------------------
-    'Each row down to the first blank code, past an error as the run does, each cell as text
-        Set Header = NamedCell(NM_FX_TABLE)
-        RowIndex = 1
-        Do While Not IsBlankCell(Header.Offset(RowIndex, 0).Value) Or IsError(Header.Offset(RowIndex, 0).Value)
-            For ColIndex = 0 To FX_COL_RATE
-                Value = Header.Offset(RowIndex, ColIndex).Value2
-                If VBA.VarType(Value) = vbDouble Then
-                    FxBlockText = FxBlockText & VBA.Trim$(VBA.Str$(Value))
-                Else
-                    FxBlockText = FxBlockText & SafeStr(Value)
-                End If
-                FxBlockText = FxBlockText & VBA.IIf(ColIndex < FX_COL_RATE, VBA.Chr$(31), VBA.Chr$(30))
-            Next ColIndex
-            RowIndex = RowIndex + 1
-        Loop
-        Set Header = Nothing
 
 End Function

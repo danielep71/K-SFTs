@@ -270,6 +270,16 @@ without a release, and of *v1.0.0 - First supported release*, in progress.
   `#NUM!`, `#VALUE!` and `#REF!`) and no range. No result changes: the
   LibreOffice regression (118 figures), the function cases and the workbook
   scenarios are unchanged. Not yet run in Excel.
+- The engine's reading and writing of the sheets moves out of the core,
+  second step of #249. The new module `src/workbook/M_Engine.bas` runs the
+  engine on the workbook (`Calculate`, which the Run SFT and Validate inputs
+  buttons call): it checks the layout, reads the parameters, the Params
+  tables and the input sheets in one block each, and writes the rows that
+  `CORE_Engine` builds. The sheet helpers move from `CORE_Util` to the new
+  module `src/workbook/M_Sheets.bas`. `CORE_Engine` and `CORE_Util` no longer
+  touch a worksheet. No message or result changes: the LibreOffice
+  regression (118 figures) and the workbook scenarios are unchanged. Not
+  yet run in Excel.
 
 - Quote the FX rates of Params as the market does (#397, behavior change).
   The rate column of the FX table is now **units of the currency per 1 unit
