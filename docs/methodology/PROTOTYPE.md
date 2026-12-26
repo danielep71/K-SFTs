@@ -106,8 +106,9 @@ every value on Run.
 - Business-day inputs are whole numbers, in the rules and in the engine
   ([#138](https://github.com/danielep71/K-SFTs/issues/138)): `HaircutBaseBD`,
   the three holding periods on Params, and the remargining frequency and
-  holding-period override on NettingSets. `DaysPerYear` takes decimals, for
-  example 365.25.
+  holding-period override on NettingSets. `DaysPerYear` is one of the day
+  counts 366, 365, 364 or 360, chosen from a list on Params; the engine
+  refuses any other value ([#420](https://github.com/danielep71/K-SFTs/issues/420)).
 - The demo's rejection case, Transactions row 48 (asset type `BOND`), fails
   its rule on purpose: it shows the rejection path.
 

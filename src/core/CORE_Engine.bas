@@ -847,16 +847,18 @@ Public Function LoadParams( _
 '     FIRST_ASOF
 '   - Reads the reporting currency and refuses a code that is not 3 letters
 '   - Reads the regime and refuses anything but CRR
-'   - Reads every numeric parameter within its range through NumParam
+'   - Reads DaysPerYear and refuses any value but 366, 365, 364 or 360
+'   - Reads every other numeric parameter within its range through NumParam
 '
 ' ERROR POLICY
 '   Problems are logged as ERROR messages, not raised.
 '
 ' DEPENDENCIES
-'   NumParam, ParamValue, LogMsg; CORE_Util for ToSerial and UTxt.
+'   NumParam, ParamValue, LogMsg; CORE_Util for ToSerial, UTxt and IsNum.
 '
 ' NOTES
-'   The holding periods are checked as whole numbers of business days.
+'   The holding periods are checked as whole numbers of business days. The
+'   list of DaysPerYear is the one of its validation on Params (#420).
 '
 ' UPDATED
 '   2026-12-26
@@ -903,8 +905,21 @@ Public Function LoadParams( _
 '------------------------------------------------------------------------------
 ' NUMBERS
 '------------------------------------------------------------------------------
-    'Read every numeric parameter within its range
-        Problems = Problems + NumParam(PRM_DAYSYEAR, 360#, 366#, pDaysYear)
+    'Read the days per year: one of the conventions 366, 365, 364 or 360
+        If Not IsNum(ParamValue(PRM_DAYSYEAR)) Then
+            LogMsg SEV_ERROR, SH_PARAMS, PRM_DAYSYEAR, "Parameter missing or not a number."
+            Problems = Problems + 1
+        Else
+            pDaysYear = VBA.CDbl(ParamValue(PRM_DAYSYEAR))
+            Select Case pDaysYear
+                Case 366#, 365#, 364#, 360#
+                Case Else
+                    LogMsg SEV_ERROR, SH_PARAMS, PRM_DAYSYEAR, _
+                        "Parameter " & pDaysYear & " is not one of 366, 365, 364 or 360."
+                    Problems = Problems + 1
+            End Select
+        End If
+    'Read every other numeric parameter within its range
         Problems = Problems + NumParam(PRM_HCBASE, 1#, 250#, pHcBase, True)
         Problems = Problems + NumParam(PRM_HOLD_REPO, 1#, 250#, pHoldRepo, True)
         Problems = Problems + NumParam(PRM_HOLD_CMT, 1#, 250#, pHoldCMT, True)
