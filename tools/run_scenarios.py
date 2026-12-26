@@ -257,6 +257,11 @@ def expect_problems(sid: str, expect: Mapping[str, Any]) -> list[str]:
             re.compile(str(expect["print_header"]))
         except re.error:
             problems.append(f"{sid}: print_header must be a regular expression")
+    for sheet, columns in expect.get("text_ids", {}).items():
+        if sheet not in TEXT_ID_SHEETS or not isinstance(columns, dict) \
+                or not all(isinstance(ids, list) and ids for ids in columns.values()):
+            problems.append(f"{sid}: text_ids names an output sheet of {', '.join(TEXT_ID_SHEETS)} and, for each "
+                            f"column, a list of IDs")
     return problems
 
 
@@ -568,6 +573,32 @@ def summary_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
     return found
 
 
+TEXT_ID_SHEETS = ("Results", "Positions", "LegCalc", "Checks")  # the output sheets text_ids may name
+
+
+def text_id_rows(run: ScenarioRun, sheet: str) -> list[dict[str, Any]] | None:
+    """The rows of an output sheet as read after the run; None when it could not be read."""
+    if sheet == "Results":
+        return None if run.results is None else list(run.results.values())
+    return {"Positions": run.positions, "LegCalc": run.legcalc, "Checks": run.checks}[sheet]
+
+
+def text_id_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
+    """Each ID text_ids names must stand, as the same text, in its column of the output sheet (#413): a
+    cell that turned 00123 into the number 123 is read back as a number and does not count."""
+    found: list[str] = []
+    for sheet, columns in expect.get("text_ids", {}).items():
+        rows = text_id_rows(run, sheet)
+        if rows is None:
+            found.append(f"{sheet} could not be read; its IDs cannot be checked")
+            continue
+        for column, ids in columns.items():
+            texts = {row.get(column) for row in rows if isinstance(row.get(column), str)}
+            found += [f"{sheet}: {ident!r} is not text in the column {column!r}" for ident in ids
+                      if ident not in texts]
+    return found
+
+
 def header_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
     """The header a printed page would carry after the run (M_Main.PrintHeaderText, #402): the whole text
     must match the case's regular expression."""
@@ -620,7 +651,8 @@ def evaluate_scenario(scenario: Scenario, run: ScenarioRun) -> Outcome:
     if first_word(run.line) != expect["line"]:
         outcome.failures.append(f"the run ended {first_word(run.line)!r}, expected {expect['line']!r}")
     for part in (results_failures, checks_failures, positions_failures, recon_row_failures,
-                 summary_failures, load_failures, bank_failures, header_failures, shading_failures):
+                 summary_failures, load_failures, bank_failures, header_failures, shading_failures,
+                 text_id_failures):
         outcome.failures += part(expect, run)
     if expect.get("dashboard"):
         outcome.failures += dashboard_findings(run)

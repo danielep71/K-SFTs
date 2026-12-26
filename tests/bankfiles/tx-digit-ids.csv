@@ -1,0 +1,2 @@
+TransactionID,NettingSetID,Lent / posted (E),Received / held (C),Comment
+1234567890123456789012345,00123,100000000,101000000,25-digit transaction ID

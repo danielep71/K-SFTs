@@ -5130,7 +5130,7 @@ Private Sub WriteResults()
 '   The column numbers are those of the Results table.
 '
 ' UPDATED
-'   2026-10-30
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -5209,10 +5209,12 @@ Private Sub WriteResults()
 '------------------------------------------------------------------------------
 ' WRITE AND FORMAT
 '------------------------------------------------------------------------------
-    'Write the rows and format the columns
-        WriteBlock Sheet, TopRow, Block, RowCount, RS_NCOLS
+    'Format the columns first: a text-formatted cell keeps an ID such as
+    '00123 as text, which a General cell would turn into a number (#413)
         FormatColumns Sheet, TopRow, RowCount, "@|@|@|@|0|0|0|0|0.0000|#,##0|#,##0|#,##0|#,##0|0|#,##0|#,##0|" & _
             "#,##0|#,##0|@|@|0.00%|#,##0|#,##0|@"
+    'Write the rows
+        WriteBlock Sheet, TopRow, Block, RowCount, RS_NCOLS
     'Set the TOTAL rows in bold
         TableRange(Sheet, TopRow + RowCount - TotalRows, 1, TopRow + RowCount - 1, RS_NCOLS).Font.Bold = True
 
@@ -5259,7 +5261,7 @@ Private Sub WritePositions()
 '   needs no status test.
 '
 ' UPDATED
-'   2026-10-29
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -5347,10 +5349,12 @@ Private Sub WritePositions()
         If RowCount = 0 Then
             Exit Sub
         End If
-    'Write the rows and format the columns
-        WriteBlock Sheet, TopRow, Block, RowCount, PS_NCOLS
+    'Format the columns first: a text-formatted cell keeps an ID such as
+    '00123 as text, which a General cell would turn into a number (#413)
         FormatColumns Sheet, TopRow, RowCount, "@|@|@|@|@|0|0|#,##0|#,##0|#,##0|0.0000%|#,##0|#,##0|@|#,##0|" & _
             "#,##0|#,##0|#,##0"
+    'Write the rows
+        WriteBlock Sheet, TopRow, Block, RowCount, PS_NCOLS
 
 End Sub
 
@@ -5392,7 +5396,7 @@ Private Sub WriteLegCalc()
 '   None
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -5459,10 +5463,12 @@ Private Sub WriteLegCalc()
 '------------------------------------------------------------------------------
 ' WRITE AND FORMAT
 '------------------------------------------------------------------------------
-    'Write the rows and format the columns
-        WriteBlock Sheet, TopRow, Block, mLegCount, LC_NCOLS
+    'Format the columns first: a text-formatted cell keeps an ID such as
+    '00123 as text, which a General cell would turn into a number (#413)
         FormatColumns Sheet, TopRow, mLegCount, "@|@|@|@|@|@|@|@|@|0.00|#,##0|#,##0|0.00%|0|0.0000|0.0000%|" & _
             "0.0000%|#,##0|@|@"
+    'Write the rows
+        WriteBlock Sheet, TopRow, Block, mLegCount, LC_NCOLS
 
 End Sub
 
@@ -5504,13 +5510,14 @@ Private Function WriteChecks( _
 '   The log is stored (field, message) and transposed for the sheet.
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME     As String = "CORE_Engine.WriteChecks"
+    Const CHECKS_FORMATS As String = "@|@||@|@"   'Severity, Sheet, Row, Reference, Message
 
     Dim ChecksSheet     As Worksheet    'Checks sheet
     Dim TopRow          As Long         'First Checks data row
@@ -5537,6 +5544,7 @@ Private Function WriteChecks( _
             ReDim OutputBlock(1 To 1, 1 To CK_NCOLS)
             OutputBlock(1, 1) = SEV_INFO
             OutputBlock(1, 5) = "No issues found."
+            FormatColumns ChecksSheet, TopRow, 1, CHECKS_FORMATS
             WriteBlock ChecksSheet, TopRow, OutputBlock, 1, CK_NCOLS
             WriteChecks = True
             Exit Function
@@ -5548,6 +5556,9 @@ Private Function WriteChecks( _
                 OutputBlock(MessageIndex, FieldIndex) = mLog(FieldIndex, MessageIndex)
             Next FieldIndex
         Next MessageIndex
+    'Format the text columns before writing, so that a reference such as
+    '00123 stays text (#413); the Row column keeps its number
+        FormatColumns ChecksSheet, TopRow, mLogCount, CHECKS_FORMATS
         WriteBlock ChecksSheet, TopRow, OutputBlock, mLogCount, CK_NCOLS
     'Set the ERROR lines in bold
         For MessageIndex = 1 To mLogCount

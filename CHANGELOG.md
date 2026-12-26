@@ -678,6 +678,16 @@ without a release, and of *v1.0.0 - First supported release*, in progress.
 
 ### Fixed
 
+- An ID made only of digits, such as the netting set `00123`, a leg `0001`
+  or a 25-digit transaction ID, now stays text on Results, Positions,
+  LegCalc, Checks and the two reconciliation sheets (#413). The columns were
+  given the text format after the values were written, so a cell still in
+  the General format turned `00123` into the number 123 and a long ID into
+  a rounded number, and the reconciliation no longer found the row. The
+  text format is now set before the values. The scenario
+  `output-digit-only-ids` covers it, with two bank files and the new
+  `text_ids` expectation; the workbook scenarios are 123.
+
 - Validate inputs stopped by a blocking error, such as a missing reporting
   date, now shows `STOPPED` instead of `VALIDATED` (#411). Its summary on
   Results reads `Last validation <time> STOPPED - see Checks sheet (n
