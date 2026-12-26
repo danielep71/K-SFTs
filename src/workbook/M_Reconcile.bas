@@ -1160,7 +1160,7 @@ Private Sub WriteRows( _
 '   Write the comparison rows below the header and format their columns.
 '
 ' UPDATED
-'   2026-12-07
+'   2026-12-26
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1173,12 +1173,13 @@ Private Sub WriteRows( _
 '------------------------------------------------------------------------------
 ' WRITE
 '------------------------------------------------------------------------------
-    'Write the rows in one call and format their columns
+    'Format the columns first, so that an ID such as 00123 stays text (#413),
+    'then write the rows in one call
         SheetName = IIf(Kind = KIND_NS, SH_RECON, SH_TXRECON)
         Set Sheet = GetSheet(SheetName)
         TopRow = OutputFirstRow(SheetName)
-        TableRange(Sheet, TopRow, 1, TopRow + RowsToWrite - 1, RC_NCOLS).Value = Compared
         FormatColumns Sheet, TopRow, RowsToWrite, RC_FORMATS
+        TableRange(Sheet, TopRow, 1, TopRow + RowsToWrite - 1, RC_NCOLS).Value = Compared
 
 End Sub
 

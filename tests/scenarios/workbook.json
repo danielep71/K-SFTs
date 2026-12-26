@@ -2893,6 +2893,149 @@
    }
   },
   {
+   "id": "output-digit-only-ids",
+   "description": "A netting set 00123, a transaction whose ID has 25 digits and legs 0001 and 0002 keep their IDs as text on Results, Positions, LegCalc and Checks (the SCRA warning of 00123), and the reconciliation matches the same IDs loaded as bank figures (#413)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "C",
+     "row": 1,
+     "value": "00123"
+    },
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "I",
+     "row": 1,
+     "value": "A"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "C",
+     "row": 1,
+     "value": "0001"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "C",
+     "row": 2,
+     "value": "0002"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "D",
+     "row": 1,
+     "value": "1234567890123456789012345"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "D",
+     "row": 2,
+     "value": "1234567890123456789012345"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "E",
+     "row": 1,
+     "value": "00123"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "E",
+     "row": 2,
+     "value": "00123"
+    },
+    {
+     "op": "load_bank",
+     "sheet": "BankNettingSets",
+     "file": "ns-digit-ids.csv"
+    },
+    {
+     "op": "load_bank",
+     "sheet": "BankTransactions",
+     "file": "tx-digit-ids.csv"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "00123": "VALID"
+    },
+    "loads": [
+     {
+      "line": "LOADED | 1 read | 1 loaded | 0 rejected"
+     },
+     {
+      "line": "LOADED | 1 read | 1 loaded | 0 rejected"
+     }
+    ],
+    "text_ids": {
+     "Results": {
+      "NettingSetID": [
+       "00123"
+      ]
+     },
+     "Positions": {
+      "NettingSetID": [
+       "00123"
+      ]
+     },
+     "LegCalc": {
+      "LegID": [
+       "0001",
+       "0002"
+      ],
+      "TransactionID": [
+       "1234567890123456789012345",
+       "1234567890123456789012345"
+      ],
+      "NettingSetID": [
+       "00123"
+      ]
+     },
+     "Checks": {
+      "Reference": [
+       "00123"
+      ]
+     }
+    },
+    "recon": [
+     {
+      "sheet": "netting",
+      "id": "00123",
+      "result": "MATCH",
+      "measure": "Sum E (lent)"
+     },
+     {
+      "sheet": "netting",
+      "id": "00123",
+      "result": "MATCH",
+      "measure": "Sum C (received)"
+     },
+     {
+      "sheet": "transaction",
+      "id": "1234567890123456789012345",
+      "result": "MATCH",
+      "measure": "Lent / posted (E)"
+     },
+     {
+      "sheet": "transaction",
+      "id": "1234567890123456789012345",
+      "result": "MATCH",
+      "measure": "Received / held (C)"
+     }
+    ]
+   }
+  },
+  {
    "id": "bank-file-replaces-figures",
    "description": "A second load replaces every row of the first, not only the rows it holds (#366)",
    "base": "illustrative-single-reverse-repo-bund",

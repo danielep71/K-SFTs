@@ -133,6 +133,11 @@ class LoadProblemTests(unittest.TestCase):
         self.assertEqual([s.operation for s in scenarios], ["validate"] + [s.operation for s in committed[1:]])
         self.assertEqual(committed[0].operation, "run")  # the default, without the key
 
+    def test_text_ids_must_name_an_output_sheet_and_lists(self) -> None:
+        def bad(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["expect"]["text_ids"] = {"Params": {"Code": ["x"]}, "Results": {"NettingSetID": []}}
+        self.assertEqual(len([p for p in self.scenario_problems(bad) if "text_ids names" in p]), 2)
+
     def test_run_item_passes_the_operation_to_the_engine(self) -> None:
         seen: list[str] = []
 
@@ -415,6 +420,16 @@ class EvaluateScenarioTests(unittest.TestCase):
             shutil.rmtree(folder)
         self.assertEqual(len([p for p in problems if "a shaded cell needs a rule" in p]), 2)
         self.assertEqual(len([p for p in problems if "exempt from the shading check needs" in p]), 1)
+
+    def test_an_id_read_back_as_a_number_fails_text_ids(self) -> None:
+        want = scenario(text_ids={"Results": {"NettingSetID": ["00123"]}, "Positions": {"Position": ["123456"]}})
+        good = rs.ScenarioRun("OK", [], {"00123": {"NettingSetID": "00123"}}, [], [{"Position": "123456"}])
+        self.assertTrue(rs.evaluate_scenario(want, good).passed)
+        number = rs.ScenarioRun("OK", [], {"123.0": {"NettingSetID": 123.0}}, [], [{"Position": 123456.0}])
+        failures = rs.evaluate_scenario(want, number).failures
+        self.assertEqual(len([f for f in failures if "is not text" in f]), 2)
+        self.assertIn("LegCalc could not be read; its IDs cannot be checked",
+                      rs.evaluate_scenario(scenario(text_ids={"LegCalc": {"LegID": ["1"]}}), good).failures)
 
     def test_the_fx_source_is_read_from_the_result_line(self) -> None:
         line = "OK | REGULATORY | errors 0 | warnings 0 | FX ECB reference rate of 2026-09-30 | CRR: E* 1"
@@ -824,10 +839,26 @@ class FakeEngine:
         if run.checks is not None:  # the ERROR the engine writes on the row of each shaded cell
             run.checks += [{"Severity": "ERROR", "Sheet": rs.SHADING[rule].sheet, "Row": row,
                             "Message": rs.SHADING[rule].message} for rule, row in run.shaded]
+        FakeEngine.text_ids(expect, run)
         if "print_header" in expect:  # the header the pattern describes, with a time stamp in its place
             run.print_header = re.sub(r"\\d\{4\}-\\d\{2\}-\\d\{2\} \\d\{2\}:\\d\{2\}:\\d\{2\}",
                                       "2026-12-17 10:30:00", expect["print_header"]).replace("\\|", "|")
         return run
+
+    @staticmethod
+    def text_ids(expect: Mapping[str, Any], run: rs.ScenarioRun) -> None:
+        """A row holding, as text, each ID the text_ids expectation names (#413)."""
+        for sheet, columns in expect.get("text_ids", {}).items():
+            for column, ids in columns.items():
+                for ident in ids:
+                    if sheet == "Results" and run.results is not None:
+                        run.results.setdefault(ident, {})[column] = ident
+                    elif sheet == "Checks" and run.checks is not None:
+                        run.checks.append({"Severity": "INFO", "Sheet": "", "Message": "", column: ident})
+                    elif sheet in ("Positions", "LegCalc"):
+                        rows = run.positions if sheet == "Positions" else run.legcalc
+                        if rows is not None:
+                            rows.append({column: ident})
 
     @staticmethod
     def bank_rows(rows: Any) -> list[dict[str, Any]]:

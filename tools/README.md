@@ -216,6 +216,10 @@ match whole after the run (`M_Main.PrintHeaderText`, #402), for example
 steps: `validate` calls the engine's validation, `CORE_Engine.Calculate(False)`
 as Validate inputs does, without its message box, and the line starts `OK` or
 `STOPPED` (#411).
+`text_ids` names, for an output sheet (`Results`, `Positions`, `LegCalc`,
+`Checks`), the IDs each column must hold as text, as
+`{"LegCalc": {"LegID": ["0001"]}}`: an ID such as `00123` read back as the
+number 123 fails (#413).
 `shaded` lists the input cells that must be shaded after the run, as
 `{"rule": "tx-side", "row": 6}` (a rule of `tools/input_rules.py` and a sheet
 row), and no other (#372). `shading_exempt` leaves a cell out of the
