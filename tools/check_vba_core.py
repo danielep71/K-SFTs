@@ -43,7 +43,7 @@ IDENTIFIER = re.compile(r"(?<![\w.])([A-Za-z_]\w*)")
 QUALIFIER = re.compile(r"(?<![\w.])([A-Za-z_]\w*)\s*\.")
 DECLARED = re.compile(r"\b(?:Dim|Static|ReDim(?:\s+Preserve)?|Const)\s+([A-Za-z_]\w*)|"
                       r"\b([A-Za-z_]\w*)(?=(?:\s*\([^()]*\))?\s+As\b)", re.IGNORECASE)
-SHADOWABLE = frozenset(("rows", "columns"))  # Excel globals a core module may declare as its own
+SHADOWABLE = frozenset(("rows", "columns", "evaluate"))  # Excel globals a core module may declare as its own
 TYPE_START = re.compile(r"^\s*(?:(?:Public|Private)\s+)?Type\s+[A-Za-z_]", re.IGNORECASE)
 TYPE_END = re.compile(r"^\s*End\s+Type\b", re.IGNORECASE)
 PROCEDURE_END = re.compile(r"^\s*End\s+(?:Sub|Function|Property)\b", re.IGNORECASE)
@@ -72,13 +72,10 @@ def host_names(root: Path, components: list[str]) -> tuple[dict[str, str], dict[
     return modules, procedures
 
 
-def analyze(path: str, text: str, modules: dict[str, str], procedures: dict[str, str]) -> list[Finding]:
-    """Findings for one component of src/core."""
-    units = [unit for unit in logical_units(text.split("\n"), blank_strings=True)
-             if not unit[3].lstrip().startswith("Attribute ")]
-    # The component's own procedures and module-level declarations, and the parameters and
-    # locals of the procedure being read, are not calls into src/workbook or src/modules, even
-    # when they share a name with one there.
+def declarations(text: str, units: list[tuple[int, int, str, str]]) -> tuple[set[str], list[set[str]]]:
+    """The component's own procedures and module-level declarations, and for each procedure in
+    order its parameters and locals. These are not calls into src/workbook or src/modules, even
+    when they share a name with one there."""
     module_names = {name.casefold() for name in PROCEDURE.findall(text)}
     scopes: list[set[str]] = []
     inside = False
@@ -100,10 +97,24 @@ def analyze(path: str, text: str, modules: dict[str, str], procedures: dict[str,
             module_names |= declared
         if PROCEDURE_END.match(code):
             inside = False
+    return module_names, scopes
+
+
+def analyze(path: str, text: str, modules: dict[str, str], procedures: dict[str, str]) -> list[Finding]:
+    """Findings for one component of src/core."""
+    units = [unit for unit in logical_units(text.split("\n"), blank_strings=True)
+             if not unit[3].lstrip().startswith("Attribute ")]
+    module_names, scopes = declarations(text, units)
     findings: list[Finding] = []
     procedure = -1
     inside = False
+    in_type = False
     for line, _, _, code in units:
+        # A field of a user-defined type is a declaration, not a call; its type is still read
+        in_type = in_type or bool(TYPE_START.match(code))
+        field = in_type and not TYPE_START.match(code) and not TYPE_END.match(code)
+        if TYPE_END.match(code):
+            in_type = False
         if PROCEDURE.match(code):
             procedure += 1
             inside = True
@@ -119,7 +130,7 @@ def analyze(path: str, text: str, modules: dict[str, str], procedures: dict[str,
                 problems.append(f"names the Excel object {match.group(1)!r}")
             elif word in SHADOWABLE and word not in own:
                 problems.append(f"names the Excel object {match.group(1)!r}")
-            elif word in procedures and word not in own:
+            elif word in procedures and word not in own and not field:
                 problems.append(f"calls {procedures[word]}.{match.group(1)}, outside src/core")
         problems.extend(f"names the Excel constant {match.group(0)!r}" for match in EXCEL_CONSTANT.finditer(code))
         problems.extend(f"reads the Range member {match.group(0)!r}" for match in RANGE_MEMBERS.finditer(code))

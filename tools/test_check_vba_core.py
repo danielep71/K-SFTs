@@ -47,6 +47,7 @@ VALID = {
     "local-named-like-a-host-procedure": "Private Sub Use()\n    Dim Total As Double, SheetValue As Double\n"
                                          "    Total = SheetValue\nEnd Sub\n",
     "brackets-only-in-strings": "Private Sub Use()\n    Debug.Print \"outside [0, 1]\"\nEnd Sub\n",
+    "type-field-named-like-a-host-procedure": "Private Type Record\n    SheetValue As Double\nEnd Type\n",
     "identifier-containing-a-name": "Private Sub Use()\n    Dim RangeCount As Long\n    Dim Rows As Long\nEnd Sub\n",
 }
 
@@ -87,6 +88,10 @@ INVALID = {
     "global-rows": ("Private Sub Use()\n    Rows(1).Hidden = True\nEnd Sub\n", "names the Excel object 'Rows'"),
     "global-columns": ("Private Sub Use()\n    Columns(1).ColumnWidth = 10\nEnd Sub\n",
                        "names the Excel object 'Columns'"),
+    "global-evaluate": ("Private Sub Use()\n    Debug.Print Evaluate(\"A1\")\nEnd Sub\n",
+                        "names the Excel object 'Evaluate'"),
+    "type-field-of-an-excel-type": ("Private Type Record\n    Cell As Range\nEnd Type\n",
+                                    "names the Excel object 'Range'"),
     "qualified-host-call": ("Private Sub Use()\n    Debug.Print M_Host.SheetValue(\"A\")\nEnd Sub\n",
                             "calls into M_Host, outside src/core"),
     "unqualified-host-call": ("Private Sub Use()\n    Debug.Print SheetValue(\"A\")\nEnd Sub\n",
