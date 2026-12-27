@@ -258,6 +258,19 @@ without a release, and of *v1.0.0 - First supported release*, in progress.
   describes the wiki, its rules and how to publish a change, and
   [RELEASING.md](RELEASING.md#wiki) has a step that brings the wiki to each
   published version.
+- Results says whether it is out of date (#373). A status line below the run
+  summary reads *Results current* after a completed run and *OUT OF DATE*,
+  shaded, after an edit of a netting set, a transaction (its comment aside) or
+  anything on Params, until the next run. Hidden cells to the right of the
+  table fingerprint the inputs by formula, one per input column; the run
+  copies them into `Inputs_AtRun` (`M_Sheets.InputsFingerprint` and
+  `StoreRunInputs`), and the line compares the two by formula, so it holds
+  with macros disabled. Validate inputs, a stopped run and Clear outputs leave
+  it blank. The formulas read the rows down to the last one in use, so their
+  cost follows the portfolio. The note on withheld netting sets moves up two
+  rows. Thirteen scenarios edit an input after a run and read the line; the scenario runner
+  gains the `press` step, the operations `clear` and `none` and the
+  expectation `results_status`. No figure and no message changes.
 
 ### Changed
 

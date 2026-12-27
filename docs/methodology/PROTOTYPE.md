@@ -219,6 +219,21 @@ Results and no rows on Positions. Home and the Dashboard count the INVALID and
 INCOMPLETE netting sets as withheld beside each total, never in it, and show
 no figure when the last run did not complete (#367).
 
+Below the run summary, Results says whether its figures still follow from the
+inputs (#373): *Results current* when the netting sets, the transactions and
+the Params sheet (parameters and tables) are as the last completed run read
+them, and *OUT OF DATE*, shaded, after an edit of any of them; the next run
+makes it current again. The comparison is made by formulas, so it holds with
+macros disabled: hidden cells to the right of the Results table fingerprint
+each input column (the comments excepted), down to the last row in use, and
+the Params sheet, and the run keeps a copy of the fingerprint it read. The line is blank when no run
+completed since the outputs were last cleared (Validate inputs, a stopped run,
+Clear outputs). It detects an edit, not a manipulation: it is no security
+feature, rows typed below the formatted ones (200 netting sets, 5,000 legs)
+are not covered, a block holding an error value reads the same until the
+error is gone, and with manual calculation an edit shows on the line only
+after a recalculation (F9); the buttons bring it up to date themselves.
+
 <a id="regulatory-parameter-set"></a>
 
 ## 📌 Regulatory parameter set

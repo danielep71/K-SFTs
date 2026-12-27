@@ -109,6 +109,13 @@ def formula_tests(root: Path = ROOT) -> tuple[str, int]:
               # Validate inputs without its message box: the engine's own validation, as the button calls it
               "Public Function ValidateEngine() As String",
               '    ValidateEngine = IIf(M_Engine.Calculate(False), "OK", "STOPPED") & " | validation"',
+              "End Function",
+              # Clear outputs without its message box, as the button calls it (#373)
+              "Public Function ClearEngine() As String",
+              "    M_Main.gSilent = True",
+              "    M_Main.ClearOutputs",
+              "    M_Main.gSilent = False",
+              '    ClearEngine = "OK | cleared"',
               "End Function"]
     return "\n".join(lines) + "\n", len(tests)
 

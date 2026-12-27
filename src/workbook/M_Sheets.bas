@@ -26,8 +26,8 @@ Option Private Module
 ' BEHAVIOR
 '   Provides GetSheet, TableCell, NamedCell, TableHeaderName,
 '   TableHeaderRow, TableFirstRow, OutputFirstRow, TableRange, UsedLastRow,
-'   LastDataRowAny, GetParam, ClearOutputBlock, WriteBlock and
-'   FormatColumns.
+'   LastDataRowAny, GetParam, ClearOutputBlock, WriteBlock,
+'   FormatColumns, InputsFingerprint and StoreRunInputs.
 '
 ' ERROR POLICY
 '   NamedCell contains the expected lookup error and reports "not found"
@@ -58,7 +58,7 @@ Option Private Module
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 
@@ -963,5 +963,155 @@ Public Sub FormatColumns( _
                     FirstRow + RowsToFormat - 1, Col + 1).NumberFormat = Parts(Col)
             End If
         Next Col
+
+End Sub
+
+'
+'------------------------------------------------------------------------------
+'
+'                              INPUT FINGERPRINT
+'
+'------------------------------------------------------------------------------
+'
+
+Public Function InputsFingerprint() As Variant
+
+'
+'------------------------------------------------------------------------------
+'                    READ THE FINGERPRINT OF THE INPUTS NOW
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Return the values of the cells named NM_INPUTS_LIVE, recalculated: the
+'   fingerprint of the inputs as they are now.
+'
+' WHY THIS EXISTS
+'   A completed run keeps the fingerprint of the inputs it read, so that
+'   the status line of Results says OUT OF DATE after an edit (#373).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   The two rows of the fingerprint, as an array of Value2; Empty when the
+'   name is missing or the cells cannot be read.
+'
+' BEHAVIOR
+'   Recalculates the sheet of the cells, so that a workbook in manual
+'   calculation gives the inputs of now, and reads them.
+'
+' ERROR POLICY
+'   Never raises: a workbook without the cells has no fingerprint, and its
+'   run goes on without one.
+'
+' DEPENDENCIES
+'   ThisWorkbook.Names; CORE_Config for NM_INPUTS_LIVE.
+'
+' NOTES
+'   Read at the start of a run, before any output is written. The sheet is
+'   recalculated rather than the range: a range is recalculated without
+'   its precedents, and the fingerprint reads the count of rows in use from
+'   cells of the same sheet.
+'
+' UPDATED
+'   2026-12-27
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Sheets.InputsFingerprint"
+
+    Dim Target                  As Range        'The fingerprint cells
+
+'------------------------------------------------------------------------------
+' READ
+'------------------------------------------------------------------------------
+    'Locate the cells; stop with Empty when the name is missing
+        On Error Resume Next
+        Set Target = ThisWorkbook.Names(NM_INPUTS_LIVE).RefersToRange
+        Err.Clear
+        If Target Is Nothing Then
+            On Error GoTo 0
+            Exit Function
+        End If
+    'Recalculate their sheet and read their values, best effort
+        Target.Worksheet.Calculate
+        Err.Clear
+        InputsFingerprint = Target.Value2
+        If Err.Number <> 0 Then
+            InputsFingerprint = Empty
+        End If
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Function
+
+Public Sub StoreRunInputs( _
+    ByVal Fingerprint As Variant)
+'
+'------------------------------------------------------------------------------
+'                   KEEP THE FINGERPRINT OF THE INPUTS READ
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Write a fingerprint read by InputsFingerprint into the cells named
+'   NM_INPUTS_ATRUN, or clear them when it is Empty.
+'
+' WHY THIS EXISTS
+'   The status line of Results compares these cells with the fingerprint
+'   of now: equal, the results are current; different, OUT OF DATE (#373).
+'
+' INPUTS
+'   Fingerprint
+'     The fingerprint of the inputs the run read; Empty to clear the cells.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Writes the array as it was read, or clears the cells, so that the
+'   status line shows nothing.
+'
+' ERROR POLICY
+'   Never raises: the status line is informative. A missing name leaves
+'   nothing to write.
+'
+' DEPENDENCIES
+'   ThisWorkbook.Names; CORE_Config for NM_INPUTS_ATRUN.
+'
+' NOTES
+'   Cleared with the outputs, and written only by a run that completed and
+'   wrote its results.
+'
+' UPDATED
+'   2026-12-27
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Sheets.StoreRunInputs"
+
+    Dim Target                  As Range        'The cells of the last run
+
+'------------------------------------------------------------------------------
+' WRITE
+'------------------------------------------------------------------------------
+    'Locate the cells; stop when the name is missing
+        On Error Resume Next
+        Set Target = ThisWorkbook.Names(NM_INPUTS_ATRUN).RefersToRange
+        Err.Clear
+        If Target Is Nothing Then
+            On Error GoTo 0
+            Exit Sub
+        End If
+    'Write the fingerprint, or clear the cells, best effort
+        If VBA.IsEmpty(Fingerprint) Then
+            Target.ClearContents
+        Else
+            Target.Value2 = Fingerprint
+        End If
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
 
 End Sub

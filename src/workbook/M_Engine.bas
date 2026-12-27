@@ -59,7 +59,7 @@ Option Private Module
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 
@@ -110,6 +110,8 @@ Public Function Calculate( _
 '     transactions, checks and computes the netting sets
 '   - Writes Results, Positions and LegCalc when WriteOutputs is True
 '   - Writes the Checks sheet and the run summary in every case
+'   - Keeps the fingerprint of the inputs it read when it completed and
+'     wrote its results, for the status line of Results (#373)
 '
 ' ERROR POLICY
 '   Raises ERR_CHECKS_WRITE when the Checks sheet cannot be written, after
@@ -130,7 +132,7 @@ Public Function Calculate( _
 '   run.
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -147,6 +149,7 @@ Public Function Calculate( _
     Dim ErrNumber       As Long     'Unexpected error: number
     Dim ErrSource       As String   'Unexpected error: source
     Dim ErrDescription  As String   'Unexpected error: description
+    Dim Fingerprint     As Variant  'Fingerprint of the inputs read (#373)
 
 '------------------------------------------------------------------------------
 ' INITIALIZE
@@ -163,6 +166,8 @@ Public Function Calculate( _
     'Clear old outputs first, for validation too, so that a failed or
     'validation-only run can never leave earlier results looking current
         ClearOutputSheets
+    'Note the fingerprint of the inputs this run reads
+        Fingerprint = InputsFingerprint()
     'Check the layout; stop when it is not as expected
         If Not ValidateSchema() Then GoTo Finish
     'Read and load the parameters and the Params tables; stop at the first
@@ -212,6 +217,11 @@ Finish:
             Err.Raise ERR_CHECKS_WRITE, "M_Engine.Calculate", _
                 "The Checks sheet could not be written (" & ChecksFailure & _
                 "); results withdrawn. Unprotect or repair the Checks sheet and run again."
+        End If
+    'Keep the fingerprint of the inputs when the run wrote its results, so
+    'that Results says OUT OF DATE after an edit (#373)
+        If Calculate And WriteOutputs Then
+            StoreRunInputs Fingerprint
         End If
     'Write the run summary
         WriteRunInfo Timer - StartTime, Calculate, WriteOutputs, vbNullString
@@ -882,8 +892,9 @@ Private Sub ClearOutputSheets()
 '                           CLEAR THE OUTPUT TABLES
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Clear the Results, Positions and LegCalc tables before a run. Checks is
-'   cleared and rewritten by WriteChecks.
+'   Clear the Results, Positions and LegCalc tables before a run, and the
+'   fingerprint of the inputs of the last run. Checks is cleared and
+'   rewritten by WriteChecks.
 '
 ' WHY THIS EXISTS
 '   A failed or validation-only run must never leave earlier results
@@ -897,21 +908,22 @@ Private Sub ClearOutputSheets()
 '
 ' BEHAVIOR
 '   Clears the data rows of each output table whose sheet and header name
-'   can be located.
+'   can be located, then the fingerprint of the last run, so that the
+'   status line of Results shows nothing until a run completes (#373).
 '
 ' ERROR POLICY
 '   A table whose sheet or header name is missing is skipped, so that
 '   ValidateSchema reports it on Checks and the run stops there.
 '
 ' DEPENDENCIES
-'   SheetPresent; M_Sheets for TableFirstRow, GetSheet and
-'   ClearOutputBlock.
+'   SheetPresent; M_Sheets for TableFirstRow, GetSheet, ClearOutputBlock
+'   and StoreRunInputs.
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -940,6 +952,8 @@ Private Sub ClearOutputSheets()
                 End If
             End If
         Next ItemIndex
+    'Forget the inputs of the last run
+        StoreRunInputs Empty
 
 End Sub
 

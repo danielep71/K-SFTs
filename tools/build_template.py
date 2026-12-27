@@ -931,8 +931,80 @@ HDR_RS = 5
 res = output_sheet("Results", "Results", HDR_RS, RS_COLS, None, "Results_Header")
 res.write(3, 2, "No results yet: press Run SFT.", F["runinfo"])
 name("Results_RunInfo", "Results", 3, 2)
-res.write(4, 2, "Withheld netting sets (INVALID, INCOMPLETE) are shaded; totals add VALID netting sets. "
-          "The risk weight, RWA and own funds are illustrative: only E* is supported.", F["runinfo"])
+res.write(2, 2, "Withheld netting sets (INVALID, INCOMPLETE) are shaded; totals add VALID netting sets. "
+          "The risk weight, RWA and own funds are illustrative: only E* is supported.", F["note"])
+
+# Out of date (#373). Hidden cells beyond the table fingerprint, by formula, every input the run reads: one
+# column of cells for each input column of NettingSets and Transactions (the comment excepted), and one for the
+# Params sheet as a whole. Row 1 sums the text of the cells (length and characters, weighted by position),
+# row 2 their numbers (weighted by row); neither reads a number as text, so the decimal separator of the
+# machine changes nothing. A run copies rows 1-2 into rows 3-4 (M_Engine.Calculate); the status line compares
+# them, by formula, so that it holds with macros disabled. A column of its own for each input column means an
+# edit recalculates one cell, not the whole fingerprint. A block holding an error value (a formula typed into an
+# input) reads -1 until the error is gone.
+FP_FIRST_COL = 2 + len(RS_COLS) + 2  # two blank columns after the table
+FP_TEXT_FIRST, FP_TEXT_LAST = 16, 4  # characters read from the start and from the end of a text
+
+
+def fp_text(block: str, two_d: bool = False) -> str:
+    """Sum over the text cells of a block: length and characters, weighted by position, row and column. The
+    text is padded, so that no character read is past its end (CODE of an empty text is an error in Excel)."""
+    terms = [f"LEN({block})"]
+    weight = 2
+    for k in range(1, FP_TEXT_FIRST + 1):
+        terms.append(f'{weight}*CODE(MID({block}&"{" " * FP_TEXT_FIRST}",{k},1))')
+        weight += 1
+    for k in range(1, FP_TEXT_LAST + 1):
+        terms.append(f'{weight}*CODE(LEFT(RIGHT("{" " * FP_TEXT_LAST}"&{block},{k}),1))')
+        weight += 1
+    place = f"(MOD(ROW({block}),13)+1)" + (f"*(MOD(COLUMN({block}),11)+1)" if two_d else "")
+    return f"=IFERROR(SUMPRODUCT(ISTEXT({block})*{place}*(" + "+".join(terms) + ")),-1)"
+
+
+def fp_number(block: str, two_d: bool = False) -> str:
+    """Sum over the number cells of a block, weighted by row (and column): a text counts as zero."""
+    place = f"(MOD(ROW({block}),7)+1)" + (f"*(MOD(COLUMN({block}),5)+1)" if two_d else f"+0*COLUMN({block})")
+    return f"=IFERROR(SUMPRODUCT({block},{place}),-1)"
+
+
+# Only the rows up to the last one in use are read, so that the cost follows the portfolio, not the 5,000
+# formatted rows: one cell per sheet, in row 5, counts them (all formatted rows when it cannot, an error value
+# in an input).
+FP_USED = {}
+for sheet, header, rows, width in (("NettingSets", HDR_NS, NS_ROWS, len(NS_COLS)),
+                                   ("Transactions", HDR_TX, TX_ROWS, len(TX_COLS) - 1)):
+    whole = f"{sheet}!$C${header + 2}:${xl_col_to_name(1 + width)}${header + 1 + rows}"
+    FP_USED[sheet] = xl_rowcol_to_cell(4, FP_FIRST_COL + len(FP_USED), row_abs=True, col_abs=True)
+    res.write_formula(4, FP_FIRST_COL + len(FP_USED) - 1,
+                      f"=IFERROR(MAX(1,SUMPRODUCT(MAX((LEN({whole})>0)*(ROW({whole})-{header + 1})))),{rows})",
+                      None, rows)
+
+
+def fp_column(sheet: str, header: int, rows: int, col: int) -> str:
+    """One input column, from its first data row down to the last row in use on the sheet."""
+    letter = xl_col_to_name(2 + col)
+    first = f"{sheet}!${letter}${header + 2}"
+    return f"{first}:INDEX({first}:${letter}${header + 1 + rows},{FP_USED[sheet]})"
+
+
+FP_BLOCKS = [fp_column("NettingSets", HDR_NS, NS_ROWS, c) for c in range(len(NS_COLS))]
+FP_BLOCKS += [fp_column("Transactions", HDR_TX, TX_ROWS, c) for c, col in enumerate(TX_COLS) if col[3] != "comment"]
+FP_PARAMS = f"Params!$C$1:${xl_col_to_name(FX_HIDDEN_COL)}${FX_ROWS.last + 1}"
+for i, block in enumerate(FP_BLOCKS + [FP_PARAMS]):
+    two_d = block == FP_PARAMS
+    res.write_formula(0, FP_FIRST_COL + i, fp_text(block, two_d), None, 0)
+    res.write_formula(1, FP_FIRST_COL + i, fp_number(block, two_d), None, 0)
+FP_LAST_COL = FP_FIRST_COL + len(FP_BLOCKS)
+res.set_column(FP_FIRST_COL, FP_LAST_COL, 4, None, {"hidden": True})
+wb.define_name("Inputs_Live", f"=Results!${xl_col_to_name(FP_FIRST_COL)}$1:${xl_col_to_name(FP_LAST_COL)}$2")
+wb.define_name("Inputs_AtRun", f"=Results!${xl_col_to_name(FP_FIRST_COL)}$3:${xl_col_to_name(FP_LAST_COL)}$4")
+res.write_formula(4, 2, '=IF(COUNT(Inputs_AtRun)=0,"",IF(SUMPRODUCT(--(Inputs_Live<>Inputs_AtRun))=0,'
+                  '"Results current: the inputs, tables and parameters are as the last run read them.",'
+                  '"OUT OF DATE: an input, a table or a parameter changed after the last run; press Run SFT."))',
+                  F["runinfo"], "")
+name("Results_Status", "Results", 4, 2)
+res.conditional_format(4, 2, 4, 2 + len(RS_COLS) - 1, {"type": "formula", "criteria": '=LEFT($C$5,11)="OUT OF DATE"',
+                                                      "format": F["cf_bad"]})
 
 
 def table_rows(header_row: int, columns: Sequence[tuple[str, float]]) -> str:

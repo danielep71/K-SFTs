@@ -56,7 +56,7 @@ Option Private Module
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -93,6 +93,14 @@ Option Private Module
     'The run summary is written to the cell of the workbook name NM_RUNINFO
     'on Results; the other names are the first header cell of each table
     Public Const NM_RUNINFO     As String = "Results_RunInfo"       'Results cell receiving the run summary line
+
+    'The fingerprint of the inputs (#373): hidden cells of Results compute
+    'it by formula (NM_INPUTS_LIVE); a completed run copies it into
+    'NM_INPUTS_ATRUN, and the status line NM_RESULTS_STATUS compares the two
+    Public Const NM_INPUTS_LIVE     As String = "Inputs_Live"       'Fingerprint of the inputs now, by formula
+    Public Const NM_INPUTS_ATRUN    As String = "Inputs_AtRun"      'Fingerprint of the inputs the last run read
+    Public Const NM_RESULTS_STATUS  As String = "Results_Status"    'Status line of Results: current or OUT OF DATE
+
     Public Const NM_NS_HEADER   As String = "NettingSets_Header"    'NettingSets header cell "NettingSetID"
     Public Const NM_TX_HEADER   As String = "Transactions_Header"   'Transactions header cell "LegID"
     Public Const NM_RS_HEADER   As String = "Results_Header"        'Results header cell "NettingSetID"

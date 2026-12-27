@@ -125,13 +125,25 @@ class LoadProblemTests(unittest.TestCase):
     def test_an_unknown_operation_is_a_problem_and_validate_is_kept(self) -> None:
         def unknown(data: dict[str, Any]) -> None:
             data["scenarios"][0]["operation"] = "explode"
-        self.assertTrue(any("operation must be one of run, validate" in p for p in self.scenario_problems(unknown)))
+        self.assertTrue(any("operation must be one of run, validate, clear, none" in p
+                            for p in self.scenario_problems(unknown)))
         self.ws.edit(rs.WORKBOOK, lambda data: data["scenarios"][0].update(operation="validate"))
         scenarios, problems = rs.load_scenarios(self.ws.root)
         self.assertEqual(problems, [])
         committed = rs.load_scenarios(ROOT)[0]
         self.assertEqual([s.operation for s in scenarios], ["validate"] + [s.operation for s in committed[1:]])
         self.assertEqual(committed[0].operation, "run")  # the default, without the key
+
+    def test_a_results_status_or_a_press_step_outside_their_lists_is_a_problem(self) -> None:
+        def status(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["expect"]["results_status"] = "STALE"
+
+        def press(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["steps"] = [{"op": "press", "button": "explode"}, {"op": "press"}]
+        self.assertTrue(any("results_status must be one of" in p for p in self.scenario_problems(status)))
+        found = self.scenario_problems(press)
+        self.assertTrue(any("step press names 'explode'" in p for p in found))
+        self.assertTrue(any("step press lacks 'button'" in p for p in found))
 
     def test_text_ids_must_name_an_output_sheet_and_lists(self) -> None:
         def bad(data: dict[str, Any]) -> None:
@@ -481,6 +493,19 @@ class EvaluateScenarioTests(unittest.TestCase):
         bad = {"severity": "ERROR", "contains": "must be a number"}
         self.assertFalse(rs.evaluate_scenario(scenario(checks_absent=[bad]), run(checks=[self.ERROR_ROW])).passed)
         self.assertTrue(rs.evaluate_scenario(scenario(checks_absent=[bad]), run()).passed)
+
+    def test_the_results_status_is_read_by_its_first_words_and_an_unread_line_fails(self) -> None:
+        current = rs.ScenarioRun("OK", results_status="Results current: the inputs are as the run read them.")
+        stale = rs.ScenarioRun("OK", results_status="OUT OF DATE: an input changed; press Run SFT.")
+        blank = rs.ScenarioRun("OK", results_status="")
+        for state, shown in (("CURRENT", current), ("OUT OF DATE", stale), ("NONE", blank)):
+            self.assertTrue(rs.evaluate_scenario(scenario(results_status=state), shown).passed, state)
+            for other in [run for run in (current, stale, blank) if run is not shown]:
+                self.assertFalse(rs.evaluate_scenario(scenario(results_status=state), other).passed, state)
+            self.assertFalse(rs.evaluate_scenario(scenario(results_status=state), rs.ScenarioRun("OK")).passed)
+        odd = rs.ScenarioRun("OK", results_status="Err:539")
+        self.assertFalse(rs.evaluate_scenario(scenario(results_status="NONE"), odd).passed)
+        self.assertTrue(rs.evaluate_scenario(scenario(), rs.ScenarioRun("OK")).passed)  # not asked, not read
 
     def test_results_empty_and_checks_unreadable(self) -> None:
         self.assertTrue(rs.evaluate_scenario(scenario(results_empty=True), run()).passed)
@@ -843,6 +868,9 @@ class FakeEngine:
         if "print_header" in expect:  # the header the pattern describes, with a time stamp in its place
             run.print_header = re.sub(r"\\d\{4\}-\\d\{2\}-\\d\{2\} \\d\{2\}:\\d\{2\}:\\d\{2\}",
                                       "2026-12-17 10:30:00", expect["print_header"]).replace("\\|", "|")
+        if "results_status" in expect:  # the status line the state names, its first words then the rest (#373)
+            words = rs.RESULTS_STATUS[expect["results_status"]]
+            run.results_status = f"{words}: the rest of the line" if words else ""
         return run
 
     @staticmethod
