@@ -270,7 +270,7 @@ without a release, and of *v1.0.0 - First supported release*, in progress.
   disabled and rows inserted into a table are compared too. Validate inputs, a
   stopped run and Clear outputs empty the copy (`ClearRunInputs`) and leave
   the line blank. The note on withheld netting sets moves up two rows.
-  Twenty-one scenarios edit an input after a run and read the line, and two
+  Twenty-two scenarios edit an input after a run and read the line, and two
   more read it current with IDs made of digits and with an error value; the
   scenario runner gains the `press` and `insert_rows` steps, the operations
   `clear` and `none` and the expectation `results_status`. No figure and no

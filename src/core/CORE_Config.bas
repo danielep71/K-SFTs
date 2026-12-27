@@ -103,7 +103,7 @@ Option Private Module
     Public Const NM_ATRUN_NS        As String = "Inputs_AtRun_NettingSets"  'Copy of the NettingSets block
     Public Const NM_ATRUN_TX        As String = "Inputs_AtRun_Transactions" 'Copy of the Transactions block
     Public Const NM_ATRUN_PARAMS    As String = "Inputs_AtRun_Params"       'Copy of the Params block
-    Public Const NM_INPUTS_PARAMS   As String = "Inputs_Params"             'First row of the Params block copied
+    Public Const NM_INPUTS_PARAMS   As String = "Inputs_Params"             'Columns of the Params block copied, from row 1
     Public Const NM_RESULTS_STATUS  As String = "Results_Status"            'Status line: current or OUT OF DATE
 
     Public Const NM_NS_HEADER   As String = "NettingSets_Header"    'NettingSets header cell "NettingSetID"

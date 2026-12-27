@@ -999,7 +999,8 @@ Public Sub StoreRunInputs()
 '
 ' BEHAVIOR
 '   - Reads each input block from its first data cell (the row after the
-'     header of NettingSets and Transactions, C1 of Params) down to the
+'     header of NettingSets and Transactions, row 1 of Params in the first
+'     column of NM_INPUTS_PARAMS), as the formulas of Results do, down to the
 '     last row its sheet uses, so that rows inserted into a table are
 '     copied too, as many columns as its copy
 '   - Writes a text as "T:" and the text, so that an ID made only of digits
@@ -1030,6 +1031,7 @@ Public Sub StoreRunInputs()
     Const PROC_NAME             As String = "M_Sheets.StoreRunInputs"
 
     Dim Counts                  As Range        'The cells that keep the rows copied
+    Dim ParamsFirst             As Range        'The first row of the Params block
 
 '------------------------------------------------------------------------------
 ' COPY
@@ -1049,12 +1051,13 @@ Public Sub StoreRunInputs()
         CopyInputBlock NM_ATRUN_TX, GetSheet(SH_TX).Cells(TableFirstRow(SH_TX), COL_OFFSET + 1), _
             Counts.Cells(1, 2)
         Err.Clear
-        CopyInputBlock NM_ATRUN_PARAMS, ThisWorkbook.Names(NM_INPUTS_PARAMS).RefersToRange.Cells(1, 1), _
-            Counts.Cells(1, 3)
+        Set ParamsFirst = ThisWorkbook.Names(NM_INPUTS_PARAMS).RefersToRange
+        CopyInputBlock NM_ATRUN_PARAMS, ParamsFirst.Worksheet.Cells(1, ParamsFirst.Column), Counts.Cells(1, 3)
         Err.Clear
     'Restore normal error handling
         On Error GoTo 0
-    'Release the reference
+    'Release the references
+        Set ParamsFirst = Nothing
         Set Counts = Nothing
 
 End Sub

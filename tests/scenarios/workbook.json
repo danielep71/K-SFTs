@@ -4935,6 +4935,126 @@
    }
   },
   {
+   "id": "results-status-first-row-inserted",
+   "description": "A row inserted as the first data row of Transactions after the run, and a valid leg typed in it, turn the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "insert_rows",
+     "table": "Transactions_Header",
+     "row": 1,
+     "count": 1
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "C",
+     "row": 1,
+     "value": "RS1-L3"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "D",
+     "row": 1,
+     "value": "RS1"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "E",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "F",
+     "row": 1,
+     "value": "REVREPO"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "G",
+     "row": 1,
+     "value": 46293
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "H",
+     "row": 1,
+     "value": 46323
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "I",
+     "row": 1,
+     "value": "RECEIVED"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "J",
+     "row": 1,
+     "value": "DEBT"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "K",
+     "row": 1,
+     "value": "DE-BUND-2030"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "L",
+     "row": 1,
+     "value": "SOV"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "M",
+     "row": 1,
+     "value": 1
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "N",
+     "row": 1,
+     "value": 47710
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 1,
+     "value": 1000000
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "R",
+     "row": 1,
+     "value": "EUR"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
    "id": "results-status-restored",
    "description": "Inputs changed after the run and then restored read as current again (#373)",
    "base": "illustrative-single-reverse-repo-bund",

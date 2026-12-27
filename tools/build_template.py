@@ -941,8 +941,9 @@ res.write(2, 2, "Withheld netting sets (INVALID, INCOMPLETE) are shaded; totals 
 # copied. One array formula per input column counts, by formula, the cells of that window that differ from the
 # copy, a number by value, a text exactly (EXACT tells the case), a Boolean, a number and a text always apart,
 # and the cells filled below it; the status line adds them, so it holds with macros disabled, and shows nothing
-# until a copy is kept. The window is anchored on the first data row and sized by the run, so that rows inserted
-# into a table, as the sheets allow, are compared too.
+# until a copy is kept. The window starts on the row below the header, which a row inserted as the first data row
+# does not move (row 1 on Params), and is sized by the run, so that rows inserted into a table, as the sheets
+# allow, are compared too.
 FP_FIRST_COL = 2 + len(RS_COLS) + 2  # two blank columns after the table
 FP_SNAP_COL = FP_FIRST_COL + len(NS_COLS) + len(TX_COLS) + 2  # the copy, after the counts
 
@@ -952,11 +953,11 @@ def fp_rows(index: int) -> str:
     return f"MAX(1,Results!${xl_col_to_name(FP_FIRST_COL + index)}$2)"
 
 
-def fp_window(sheet: str, first_col: int, last_col: int, first_row: int, rows: str) -> tuple[str, str]:
-    """A block of an input sheet as large as its copy, from its first data cell, which moves with the rows
-    inserted above; and the rest of its columns below it."""
+def fp_window(sheet: str, first_col: int, last_col: int, header_row: int | None, rows: str) -> tuple[str, str]:
+    """A block of an input sheet as large as its copy, from the row below its header (row 1 without a header),
+    as the run reads it; and the rest of its columns below it."""
     cols = f"${xl_col_to_name(first_col)}:${xl_col_to_name(last_col)}"
-    anchor = f"ROW({sheet}!${xl_col_to_name(first_col)}${first_row})"
+    anchor = "1" if header_row is None else f"ROW({sheet}!${xl_col_to_name(first_col)}${header_row})+1"
     width = last_col - first_col + 1
     window = (f"INDEX({sheet}!{cols},{anchor},1):"
               f"INDEX({sheet}!{cols},{anchor}+{rows}-1,{width})")
@@ -979,26 +980,27 @@ def fp_changes(live: str, copy: str, below: str) -> str:
     return f"{{=SUM(IFERROR({same},1))+IFERROR(COUNTA({below}),0)}}"
 
 
-FP_BLOCKS = [("NettingSets", HDR_NS + 2, len(NS_COLS)),
-             ("Transactions", HDR_TX + 2, len(TX_COLS) - 1),  # the comment is the last column
-             ("Params", 1, FX_HIDDEN_COL - 1)]
+FP_BLOCKS: list[tuple[str, int | None, int]] = [
+    ("NettingSets", HDR_NS + 1, len(NS_COLS)),  # the header row, counted from 1
+    ("Transactions", HDR_TX + 1, len(TX_COLS) - 1),  # the comment is the last column
+    ("Params", None, FX_HIDDEN_COL - 1)]  # from row 1
 
 
 def fp_blocks() -> int:
     """Write the counts and name the copies; return the column after the last count."""
     count, snap = FP_FIRST_COL, FP_SNAP_COL
-    for index, (sheet, first_row, cols) in enumerate(FP_BLOCKS):
+    for index, (sheet, header_row, cols) in enumerate(FP_BLOCKS):
         rows = fp_rows(index)
         wb.define_name(f"Inputs_AtRun_{sheet}",
                        f"=Results!${xl_col_to_name(snap)}:${xl_col_to_name(snap + cols - 1)}")
         if sheet == "Params":  # one count for the whole sheet
-            live, below = fp_window(sheet, 2, 1 + cols, first_row, rows)
+            live, below = fp_window(sheet, 2, 1 + cols, header_row, rows)
             res.write_array_formula(0, count, 0, count, fp_changes(live, fp_copy(snap, cols, rows), below), None, 0)
             wb.define_name("Inputs_Params", f"=Params!$C$1:${xl_col_to_name(1 + cols)}$1")
             count += 1
         else:
             for c in range(cols):
-                live, below = fp_window(sheet, 2 + c, 2 + c, first_row, rows)
+                live, below = fp_window(sheet, 2 + c, 2 + c, header_row, rows)
                 res.write_array_formula(0, count, 0, count, fp_changes(live, fp_copy(snap + c, 1, rows), below),
                                         None, 0)
                 count += 1
