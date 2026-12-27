@@ -69,7 +69,7 @@ their Git blob ids are those of `f07605f` (`TEST_Lifecycle.bas` is
 **Since 2026-12-04.** The tables above record the v0.3.0 head and are not
 rewritten. On `release/1.0.0` the counts have grown with the work of
 v1.0.0 (#409): `tools/check.py` has 23 gates; `tests/scenarios/workbook.json`
-has 127 workbook scenarios (reconciliation, bank files, FX, input shading
+has 149 workbook scenarios (reconciliation, bank files, FX, input shading
 and the new sheets); [PARAMETER_CHECK.md](PARAMETER_CHECK.md) compares 144
 rows (63 match, 4 differ, 27 not registered, 50 user inputs) after #371 and
 the FX table of #397; and the template's TestCatalogue has 87 tests, whose

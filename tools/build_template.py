@@ -931,8 +931,95 @@ HDR_RS = 5
 res = output_sheet("Results", "Results", HDR_RS, RS_COLS, None, "Results_Header")
 res.write(3, 2, "No results yet: press Run SFT.", F["runinfo"])
 name("Results_RunInfo", "Results", 3, 2)
-res.write(4, 2, "Withheld netting sets (INVALID, INCOMPLETE) are shaded; totals add VALID netting sets. "
-          "The risk weight, RWA and own funds are illustrative: only E* is supported.", F["runinfo"])
+res.write(2, 2, "Withheld netting sets (INVALID, INCOMPLETE) are shaded; totals add VALID netting sets. "
+          "The risk weight, RWA and own funds are illustrative: only E* is supported.", F["note"])
+
+# Out of date (#373). A completed run copies the inputs it read into hidden columns of Results, to the right of
+# the table (M_Sheets.StoreRunInputs): the netting sets, the transactions (the comment aside) and the Params sheet,
+# each from its first data row down to the last row the sheet uses, a text as "T:" and the text, so that no ID
+# made of digits becomes a number, an error value as "E:". It writes in Inputs_AtRun how many rows of each it
+# copied. One array formula per input column counts, by formula, the cells of that window that differ from the
+# copy, a number by value, a text exactly (EXACT tells the case), a Boolean, a number and a text always apart,
+# and the cells filled below it; the status line adds them, so it holds with macros disabled, and shows nothing
+# until a copy is kept. The window starts on the row below the header, which a row inserted as the first data row
+# does not move (row 1 on Params), and is sized by the run, so that rows inserted into a table, as the sheets
+# allow, are compared too.
+FP_FIRST_COL = 2 + len(RS_COLS) + 2  # two blank columns after the table
+FP_SNAP_COL = FP_FIRST_COL + len(NS_COLS) + len(TX_COLS) + 2  # the copy, after the counts
+
+
+def fp_rows(index: int) -> str:
+    """The rows of a block the last run copied, at least 1."""
+    return f"MAX(1,Results!${xl_col_to_name(FP_FIRST_COL + index)}$2)"
+
+
+def fp_window(sheet: str, first_col: int, last_col: int, header_row: int | None, rows: str) -> tuple[str, str]:
+    """A block of an input sheet as large as its copy, from the row below its header (row 1 without a header),
+    as the run reads it; and the rest of its columns below it."""
+    cols = f"${xl_col_to_name(first_col)}:${xl_col_to_name(last_col)}"
+    anchor = "1" if header_row is None else f"ROW({sheet}!${xl_col_to_name(first_col)}${header_row})+1"
+    width = last_col - first_col + 1
+    window = (f"INDEX({sheet}!{cols},{anchor},1):"
+              f"INDEX({sheet}!{cols},{anchor}+{rows}-1,{width})")
+    below = (f"INDEX({sheet}!{cols},{anchor}+{rows},1):"
+             f"INDEX({sheet}!{cols},ROWS({sheet}!{cols}),{width})")
+    return window, below
+
+
+def fp_copy(first_col: int, cols: int, rows: str) -> str:
+    """The copy of a block: as many rows as the run copied."""
+    whole = f"Results!${xl_col_to_name(first_col)}:${xl_col_to_name(first_col + cols - 1)}"
+    return f"INDEX({whole},1,1):INDEX({whole},{rows},{cols})"
+
+
+def fp_changes(live: str, copy: str, below: str) -> str:
+    """The cells of a block that differ from their copy, and those filled below it (an array formula)."""
+    a, b = live, copy
+    same = (f'IF(ISERROR({a}),--({b}<>"E:"),IF(ISLOGICAL({a})<>ISLOGICAL({b}),1,IF(ISNUMBER({a})<>ISNUMBER({b}),1,'
+            f'IF(ISNUMBER({a})+ISLOGICAL({a}),--({a}<>{b}),--NOT(EXACT(IF(ISTEXT({a}),"T:"&{a},""),{b}&""))))))')
+    return f"{{=SUM(IFERROR({same},1))+IFERROR(COUNTA({below}),0)}}"
+
+
+FP_BLOCKS: list[tuple[str, int | None, int]] = [
+    ("NettingSets", HDR_NS + 1, len(NS_COLS)),  # the header row, counted from 1
+    ("Transactions", HDR_TX + 1, len(TX_COLS) - 1),  # the comment is the last column
+    ("Params", None, FX_HIDDEN_COL - 1)]  # from row 1
+
+
+def fp_blocks() -> int:
+    """Write the counts and name the copies; return the column after the last count."""
+    count, snap = FP_FIRST_COL, FP_SNAP_COL
+    for index, (sheet, header_row, cols) in enumerate(FP_BLOCKS):
+        rows = fp_rows(index)
+        wb.define_name(f"Inputs_AtRun_{sheet}",
+                       f"=Results!${xl_col_to_name(snap)}:${xl_col_to_name(snap + cols - 1)}")
+        if sheet == "Params":  # one count for the whole sheet
+            live, below = fp_window(sheet, 2, 1 + cols, header_row, rows)
+            res.write_array_formula(0, count, 0, count, fp_changes(live, fp_copy(snap, cols, rows), below), None, 0)
+            wb.define_name("Inputs_Params", f"=Params!$C$1:${xl_col_to_name(1 + cols)}$1")
+            count += 1
+        else:
+            for c in range(cols):
+                live, below = fp_window(sheet, 2 + c, 2 + c, header_row, rows)
+                res.write_array_formula(0, count, 0, count, fp_changes(live, fp_copy(snap + c, 1, rows), below),
+                                        None, 0)
+                count += 1
+        snap += cols
+    res.set_column(FP_FIRST_COL, snap - 1, 4, None, {"hidden": True})
+    return count
+
+
+fp_count = fp_blocks()
+wb.define_name("Inputs_Changes", f"=Results!${xl_col_to_name(FP_FIRST_COL)}$1:${xl_col_to_name(fp_count - 1)}$1")
+wb.define_name("Inputs_AtRun", f"=Results!${xl_col_to_name(FP_FIRST_COL)}$2:"
+                               f"${xl_col_to_name(FP_FIRST_COL + len(FP_BLOCKS) - 1)}$2")
+res.write_formula(4, 2, '=IF(COUNT(Inputs_AtRun)=0,"",IF(SUM(Inputs_Changes)=0,'
+                  '"Results current: the inputs, tables and parameters are as the last run read them.",'
+                  '"OUT OF DATE: an input, a table or a parameter changed after the last run; press Run SFT."))',
+                  F["runinfo"], "")
+name("Results_Status", "Results", 4, 2)
+res.conditional_format(4, 2, 4, 2 + len(RS_COLS) - 1, {"type": "formula", "criteria": '=LEFT($C$5,11)="OUT OF DATE"',
+                                                      "format": F["cf_bad"]})
 
 
 def table_rows(header_row: int, columns: Sequence[tuple[str, float]]) -> str:

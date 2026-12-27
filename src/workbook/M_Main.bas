@@ -135,7 +135,7 @@ Option Explicit
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -5862,11 +5862,11 @@ Private Sub ClearAllOutputs()
 '   located. Without the run-summary name the summary is not written.
 '
 ' DEPENDENCIES
-'   M_Sheets: ClearOutputBlock, GetSheet, OutputFirstRow, NamedCell;
-'   M_Reconcile.ClearReconciliations
+'   M_Sheets: ClearOutputBlock, GetSheet, OutputFirstRow, NamedCell,
+'   ClearRunInputs; M_Reconcile.ClearReconciliations
 '
 ' UPDATED
-'   2026-12-07
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -5884,6 +5884,9 @@ Private Sub ClearAllOutputs()
         ClearOutputBlock GetSheet(SH_CHECKS), OutputFirstRow(SH_CHECKS), CK_NCOLS
     'Empty the two reconciliation sheets
         M_Reconcile.ClearReconciliations "Outputs cleared " & Format$(Now, "yyyy-mm-dd hh:mm:ss") & "."
+    'Forget the inputs of the last run, so that the status line of Results
+    'shows nothing (#373)
+        ClearRunInputs
 
 '------------------------------------------------------------------------------
 ' WRITE RUN SUMMARY
@@ -5910,19 +5913,23 @@ Private Sub RefreshSummaries()
 '                    RECALCULATE THE FORMULA-ONLY SUMMARIES
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Recalculate ReconSummary, the Dashboard and Home, in that order.
+'   Recalculate the status line of Results, then ReconSummary, the
+'   Dashboard and Home, in that order.
 '
 ' WHY THIS EXISTS
 '   In manual calculation mode Excel does not recalculate them when an
 '   operation rewrites the outputs they read, and restoring the mode does
 '   not either; they would show the state and figures of the run before.
+'   The status line compares the inputs with the copy a run keeps (#373);
+'   its sheet is recalculated, so that the counts of changed cells it adds
+'   are brought up to date before it.
 '
 ' ERROR POLICY
-'   Best effort: a missing sheet or a failed recalculation is skipped, so
-'   that it never hides the outcome of the operation.
+'   Best effort: a missing sheet or name or a failed recalculation is
+'   skipped, so that it never hides the outcome of the operation.
 '
 ' UPDATED
-'   2026-12-07
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -5935,6 +5942,9 @@ Private Sub RefreshSummaries()
 '------------------------------------------------------------------------------
     'Skip what cannot be recalculated
         On Error Resume Next
+    'The status line of Results and the counts it adds
+        ThisWorkbook.Names(NM_RESULTS_STATUS).RefersToRange.Worksheet.Calculate
+        Err.Clear
     'Each sheet after the sheets it reads
         For Each SheetName In VBA.Split(SH_SUMMARIES, ",")
             ThisWorkbook.Worksheets(VBA.CStr(SheetName)).Calculate

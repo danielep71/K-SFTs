@@ -216,7 +216,16 @@ match whole after the run (`M_Main.PrintHeaderText`, #402), for example
 `operation` (`run` by default, or `validate`) is the button pressed after the
 steps: `validate` calls the engine's validation, `M_Engine.Calculate(False)`
 as Validate inputs does, without its message box, and the line starts `OK` or
-`STOPPED` (#411).
+`STOPPED` (#411). `clear` presses Clear outputs, without its message box, and
+`none` presses nothing: the line is then that of the last `press` step, a step
+that presses a button (`run`, `validate` or `clear`) among the others, so that
+an edit after a run can be read without a new run (#373). `insert_rows`
+inserts `count` empty rows into a sheet at `row` of a table (0 is its header
+row), as a user extends a table (#373).
+`results_status` is what the status line of Results must say after the
+scenario, by its first words: `CURRENT` (*Results current*), `OUT OF DATE`, or
+`NONE` for a blank line (no completed run since the outputs were last
+cleared); a line that cannot be read, or reads anything else, fails (#373).
 `text_ids` names, for an output sheet (`Results`, `Positions`, `LegCalc`,
 `Checks`), the IDs each column must hold as text, as
 `{"LegCalc": {"LegID": ["0001"]}}`: an ID such as `00123` read back as the

@@ -61,7 +61,9 @@ DEFAULT_REPORT = Path("test-results/scenario-run.json")
 ERROR_CODES = {"#NUM!": 2036, "#VALUE!": 2015, "#REF!": 2023, "#DIV/0!": 2007, "#N/A": 2042}
 TOLERANCE = {"absolute": 1e-9, "relative": 1e-9}
 OPERATIONS = {"set", "set_name", "clear", "delete_sheet", "delete_name", "restore_names", "reload", "copy_to_bank",
-              "hide_rows", "load_bank", "clear_bank", "rebase_fx", "download_prices"}
+              "hide_rows", "insert_rows", "load_bank", "clear_bank", "rebase_fx", "download_prices", "press"}
+# What the status line of Results says (#373), by its first words; NONE when it is blank
+RESULTS_STATUS = {"CURRENT": "Results current", "OUT OF DATE": "OUT OF DATE", "NONE": ""}
 # The test seams of Download prices (#397): an answer of the ECB that stands in for the network, or a fault
 PRICE_FAULTS = {"ecb-answer", "ecb-write", "ecb-edit", "ecb-edit-rate", "ecb-offline", "ecb-http", "ecb-timeout", "prices-unavailable"}
 FX_RATE_HEADER = "Units of ccy per 1 unit of reporting ccy"
@@ -102,7 +104,10 @@ class Scenario:
     operation: str = "run"  # the button pressed after the steps: run (Run SFT) or validate (Validate inputs)
 
 
-BUTTONS = {"run": "RunEngine", "validate": "ValidateEngine"}  # the TEST_LO function each operation calls
+BUTTONS = {"run": "RunEngine", "validate": "ValidateEngine", "clear": "ClearEngine"}  # the TEST_LO function of each
+# button. A scenario's operation is one of them, or none: then nothing is pressed after the steps, and the line is
+# that of the last press step, so that what an edit after a run leaves on the sheets can be read (#373).
+FINAL_OPERATIONS = (*BUTTONS, "none")
 
 
 @dataclass(frozen=True)
@@ -143,6 +148,7 @@ class ScenarioRun:
     print_header: str | None = None  # the header of a printed page after the run (#402); None when unread
     # (rule, sheet row) of each input cell shaded (#372); None when the shading could not be evaluated
     shaded: list[tuple[str, int]] | None = field(default_factory=list)
+    results_status: str | None = None  # the status line of Results after the run (#373); None when unread
 
 
 @dataclass
@@ -226,14 +232,17 @@ def check_step(scenario_id: str, step: Mapping[str, Any], root: Path = ROOT) -> 
     needs = {"set": ("table", "column", "row", "value"), "set_name": ("name", "value"), "reload": (), "restore_names": (),
              "clear": ("table", "first_column", "last_column", "first_row", "last_row"),
              "delete_sheet": ("sheet",), "delete_name": ("name",), "copy_to_bank": (),
-             "hide_rows": ("table", "first_row", "last_row"), "load_bank": ("sheet", "file"),
-             "clear_bank": ("sheet",), "rebase_fx": (), "download_prices": ()}[op]
+             "hide_rows": ("table", "first_row", "last_row"), "insert_rows": ("table", "row", "count"),
+             "load_bank": ("sheet", "file"),
+             "clear_bank": ("sheet",), "rebase_fx": (), "download_prices": (), "press": ("button",)}[op]
     found = [f"{scenario_id}: step {op} lacks {key!r}" for key in needs if key not in step]
     if op in ("load_bank", "clear_bank") and step.get("sheet") not in BANK_SHEETS.values():
         found.append(f"{scenario_id}: step {op} names {step.get('sheet')!r}, not a bank sheet")
     if op == "download_prices" and step.get("fault", "ecb-answer" if "ecb_answer" in step else None) not in \
             PRICE_FAULTS | {None}:
         found.append(f"{scenario_id}: step download_prices names the fault {step.get('fault')!r}")
+    if op == "press" and step.get("button") not in BUTTONS:
+        found.append(f"{scenario_id}: step press names {step.get('button')!r}, not one of {', '.join(BUTTONS)}")
     if op == "load_bank" and not (root / BANK_FILES / str(step.get("file", ""))).is_file():
         found.append(f"{scenario_id}: bank file {step.get('file')!r} is not in {BANK_FILES}")
     return found
@@ -252,6 +261,8 @@ def expect_problems(sid: str, expect: Mapping[str, Any]) -> list[str]:
         if not isinstance(item, dict) or item.get("rule") not in SHADING or not isinstance(item.get("row"), int) \
                 or not item.get("reason"):
             problems.append(f"{sid}: a cell exempt from the shading check needs a rule, a sheet row and a reason")
+    if "results_status" in expect and expect["results_status"] not in RESULTS_STATUS:
+        problems.append(f"{sid}: results_status must be one of {', '.join(RESULTS_STATUS)}")
     if "print_header" in expect:
         try:
             re.compile(str(expect["print_header"]))
@@ -287,8 +298,8 @@ def load_scenarios(root: Path) -> tuple[list[Scenario], list[str]]:
             continue
         problems += expect_problems(sid, expect)
         operation = str(raw.get("operation", "run"))
-        if operation not in BUTTONS:
-            problems.append(f"{sid}: operation must be one of {', '.join(BUTTONS)}")
+        if operation not in FINAL_OPERATIONS:
+            problems.append(f"{sid}: operation must be one of {', '.join(FINAL_OPERATIONS)}")
             continue
         scenarios.append(Scenario(sid, str(raw.get("description", "")), base, steps, expect, operation))
     if not scenarios:
@@ -645,6 +656,18 @@ def shading_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
     return found
 
 
+def status_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
+    """The status line of Results against the state expected: CURRENT, OUT OF DATE or NONE (#373)."""
+    if "results_status" not in expect:
+        return []
+    shown = run.results_status
+    state = None if shown is None else next(
+        (key for key, words in RESULTS_STATUS.items() if words and shown.startswith(words)), "NONE" if not shown else None)
+    if state != expect["results_status"]:
+        return [f"Results says {shown!r}, expected {expect['results_status']}"]
+    return []
+
+
 def evaluate_scenario(scenario: Scenario, run: ScenarioRun) -> Outcome:
     outcome = Outcome(scenario.id, "scenario", detail=scenario.description)
     expect = scenario.expect
@@ -654,6 +677,7 @@ def evaluate_scenario(scenario: Scenario, run: ScenarioRun) -> Outcome:
                  summary_failures, load_failures, bank_failures, header_failures, shading_failures,
                  text_id_failures):
         outcome.failures += part(expect, run)
+    outcome.failures += status_failures(expect, run)
     if expect.get("dashboard"):
         outcome.failures += dashboard_findings(run)
         if expect["dashboard"] is not True and (run.dashboard or {}).get("state") != expect["dashboard"]:
@@ -1074,6 +1098,7 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
         super().__init__(*args, **kwargs)
         self.deleted: dict[str, tuple[str, Any, int]] = {}  # names a step deleted, for restore_names
         self.loads: list[dict[str, Any]] = []  # what the bank file and rebase steps returned since the last run
+        self.pressed = ""  # the line of the last press step, for a scenario whose operation is none (#373)
 
     def run_functions(self, cases: Sequence[FunctionCase]) -> str:
         doc = self._lo.open_engine_document(self._desktop, self._root)
@@ -1103,7 +1128,8 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
             doc.close(True)
 
     def run_and_read(self, doc: Any, operation: str = "run") -> ScenarioRun:
-        line = self._lo.run_macro(doc, BUTTONS[operation])
+        line = self.pressed if operation == "none" else self._lo.run_macro(doc, BUTTONS[operation])
+        self.pressed = ""
         positions = self.try_read(doc, "Positions_Header")
         run = ScenarioRun(line, self.try_read(doc, "Checks_Header"), self.try_results(doc),
                           None if positions is None else [r for r in positions if r.get("Kind") == "TRANSACTION"],
@@ -1133,6 +1159,11 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
         except Exception:  # a missing function leaves the header unread, which header_failures reports
             run.print_header = None
         run.shaded = self.read_shading(doc)
+        try:
+            found, column, row = self.origin(doc, "Results_Status")
+            run.results_status = found.getCellByPosition(column, row).String
+        except Exception:  # a missing name leaves the line unread, which the expectation shows
+            run.results_status = None
         return run
 
     def run_template(self) -> ScenarioRun:
@@ -1318,6 +1349,8 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
                 self.bank_step(doc, step)
             elif step["op"] == "download_prices":
                 self.download_step(doc, step)
+            elif step["op"] == "press":
+                self.pressed = self._lo.run_macro(doc, BUTTONS[step["button"]])
             else:
                 self.apply(doc, step)
 
@@ -1456,6 +1489,9 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
             sheet, _, top = self.origin(doc, step["table"])
             for row in range(top + int(step["first_row"]), top + int(step["last_row"]) + 1):
                 sheet.Rows.getByIndex(row).IsVisible = False
+        elif op == "insert_rows":  # as a user extends a table, the sheet unprotected
+            sheet, _, top = self.origin(doc, step["table"])
+            self.unlocked(sheet).Rows.insertByIndex(top + int(step["row"]), int(step["count"]))
         elif op == "set":
             sheet, _, top = self.origin(doc, step["table"])
             cell = self.unlocked(sheet).getCellByPosition(

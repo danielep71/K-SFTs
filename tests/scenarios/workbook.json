@@ -144,7 +144,8 @@
       "contains": "Market value must be a number above 0",
       "sheet": "Transactions"
      }
-    ]
+    ],
+    "results_status": "CURRENT"
    }
   },
   {
@@ -3100,7 +3101,8 @@
       "result": "MATCH",
       "measure": "Received / held (C)"
      }
-    ]
+    ],
+    "results_status": "CURRENT"
    }
   },
   {
@@ -4458,6 +4460,701 @@
       "sheet": "Params"
      }
     ]
+   }
+  },
+  {
+   "id": "results-status-current",
+   "description": "After a completed run the status line of Results says the results are current (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [],
+   "expect": {
+    "line": "OK",
+    "results_status": "CURRENT"
+   }
+  },
+  {
+   "id": "results-status-edit-amount",
+   "description": "A market value changed by one cent after the run turns the status line to OUT OF DATE, without a macro (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 1,
+     "value": 100000000.01
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-edit-text",
+   "description": "One character of an issue ID changed after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "K",
+     "row": 2,
+     "value": "DE-BUND-2031"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-edit-netting-set",
+   "description": "A master netting agreement flag changed after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "E",
+     "row": 1,
+     "value": "N"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-edit-parameter",
+   "description": "A parameter changed after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set_name",
+     "name": "CapitalRatio",
+     "value": 0.1
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-edit-long-id",
+   "description": "One character in the middle of a 25-character issue ID changed after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "K",
+     "row": 2,
+     "value": "INTERNAL-ISSUE-000001-USD"
+    },
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "K",
+     "row": 2,
+     "value": "INTERNAL-ISSUE-000002-USD"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-edit-zero",
+   "description": "A risk weight override of 0 entered in a blank cell after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "O",
+     "row": 1,
+     "value": 0
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-edit-boolean",
+   "description": "A master netting agreement flag given as TRUE and changed to FALSE after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "E",
+     "row": 1,
+     "value": true
+    },
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "E",
+     "row": 1,
+     "value": false
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-swap",
+   "description": "The market values of the two legs swapped after the run turn the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 1,
+     "value": 101000000
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 2,
+     "value": 100000000
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-edit-type",
+   "description": "A market value replaced by the same digits as text after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 1,
+     "value": "100000000"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-edit-case",
+   "description": "An issue ID changed only in case after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "K",
+     "row": 2,
+     "value": "de-bund-2030"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-edit-comment",
+   "description": "A comment, which the run does not read, changed after the run leaves the results current (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "S",
+     "row": 1,
+     "value": "edited after the run"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "CURRENT"
+   }
+  },
+  {
+   "id": "results-status-row-added",
+   "description": "A second collateral leg typed below the last one after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "C",
+     "row": 3,
+     "value": "RS1-L3"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "D",
+     "row": 3,
+     "value": "RS1"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "E",
+     "row": 3,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "F",
+     "row": 3,
+     "value": "REVREPO"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "G",
+     "row": 3,
+     "value": 46293
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "H",
+     "row": 3,
+     "value": 46323
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "I",
+     "row": 3,
+     "value": "RECEIVED"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "J",
+     "row": 3,
+     "value": "DEBT"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "K",
+     "row": 3,
+     "value": "DE-BUND-2030"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "L",
+     "row": 3,
+     "value": "SOV"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "M",
+     "row": 3,
+     "value": 1
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "N",
+     "row": 3,
+     "value": 47710
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 3,
+     "value": 1000000
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "R",
+     "row": 3,
+     "value": "EUR"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-row-emptied",
+   "description": "The last leg emptied after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "clear",
+     "table": "Transactions_Header",
+     "first_column": "C",
+     "last_column": "R",
+     "first_row": 2,
+     "last_row": 2
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-params-rows-inserted",
+   "description": "Thirteen rows inserted above the haircut table move the FX table below row 140; after a new run, an edit of the USD rate turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "insert_rows",
+     "table": "HC_Table",
+     "row": 0,
+     "count": 13
+    },
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "E",
+     "row": 29,
+     "value": 1.2
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-row-below",
+   "description": "An ID typed below the 5,000 formatted rows of Transactions after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "C",
+     "row": 5100,
+     "value": "STRAY"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-first-row-inserted",
+   "description": "A row inserted as the first data row of Transactions after the run, and a valid leg typed in it, turn the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "insert_rows",
+     "table": "Transactions_Header",
+     "row": 1,
+     "count": 1
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "C",
+     "row": 1,
+     "value": "RS1-L3"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "D",
+     "row": 1,
+     "value": "RS1"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "E",
+     "row": 1,
+     "value": "CRR-RR-SINGLE"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "F",
+     "row": 1,
+     "value": "REVREPO"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "G",
+     "row": 1,
+     "value": 46293
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "H",
+     "row": 1,
+     "value": 46323
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "I",
+     "row": 1,
+     "value": "RECEIVED"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "J",
+     "row": 1,
+     "value": "DEBT"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "K",
+     "row": 1,
+     "value": "DE-BUND-2030"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "L",
+     "row": 1,
+     "value": "SOV"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "M",
+     "row": 1,
+     "value": 1
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "N",
+     "row": 1,
+     "value": 47710
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 1,
+     "value": 1000000
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "R",
+     "row": 1,
+     "value": "EUR"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-restored",
+   "description": "Inputs changed after the run and then restored read as current again (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 1,
+     "value": "abc"
+    },
+    {
+     "op": "reload"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "CURRENT"
+   }
+  },
+  {
+   "id": "results-status-rerun",
+   "description": "An edit followed by a new run reads as current (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 1,
+     "value": 100000000.01
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "CURRENT"
+   }
+  },
+  {
+   "id": "results-status-validate",
+   "description": "Validate inputs after a run clears the results, and the status line shows nothing (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "validate",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_empty": true,
+    "results_status": "NONE"
+   }
+  },
+  {
+   "id": "results-status-stopped",
+   "description": "A run stopped by a parameter leaves no results, and the status line shows nothing (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set_name",
+     "name": "DaysPerYear",
+     "value": 0
+    }
+   ],
+   "expect": {
+    "line": "STOPPED",
+    "results_empty": true,
+    "results_status": "NONE"
+   }
+  },
+  {
+   "id": "results-status-cleared",
+   "description": "Clear outputs after a run empties Results, and the status line shows nothing (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "clear",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_empty": true,
+    "results_status": "NONE"
    }
   }
  ]

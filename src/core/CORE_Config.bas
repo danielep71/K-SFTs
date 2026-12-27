@@ -56,7 +56,7 @@ Option Private Module
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -93,6 +93,19 @@ Option Private Module
     'The run summary is written to the cell of the workbook name NM_RUNINFO
     'on Results; the other names are the first header cell of each table
     Public Const NM_RUNINFO     As String = "Results_RunInfo"       'Results cell receiving the run summary line
+
+    'The inputs of the last run (#373): a completed run copies the netting
+    'sets, the transactions and the Params block (NM_INPUTS_PARAMS) into
+    'hidden columns of Results and writes in NM_INPUTS_ATRUN how many rows
+    'of each it copied; the status line NM_RESULTS_STATUS compares every
+    'input cell with its copy
+    Public Const NM_INPUTS_ATRUN    As String = "Inputs_AtRun"              'Rows copied per block, blank when none
+    Public Const NM_ATRUN_NS        As String = "Inputs_AtRun_NettingSets"  'Copy of the NettingSets block
+    Public Const NM_ATRUN_TX        As String = "Inputs_AtRun_Transactions" 'Copy of the Transactions block
+    Public Const NM_ATRUN_PARAMS    As String = "Inputs_AtRun_Params"       'Copy of the Params block
+    Public Const NM_INPUTS_PARAMS   As String = "Inputs_Params"             'Columns of the Params block copied, from row 1
+    Public Const NM_RESULTS_STATUS  As String = "Results_Status"            'Status line: current or OUT OF DATE
+
     Public Const NM_NS_HEADER   As String = "NettingSets_Header"    'NettingSets header cell "NettingSetID"
     Public Const NM_TX_HEADER   As String = "Transactions_Header"   'Transactions header cell "LegID"
     Public Const NM_RS_HEADER   As String = "Results_Header"        'Results header cell "NettingSetID"
