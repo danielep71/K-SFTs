@@ -63,6 +63,8 @@ Option Private Module
 ' SHEET NAMES
 '------------------------------------------------------------------------------
     'Worksheet tab names, as the engine looks them up in ThisWorkbook
+    Public Const SH_COVER       As String = "Cover"         'Front page, formulas only (#423)
+    Public Const SH_HOME        As String = "Home"          'Start page, formulas only
     Public Const SH_README      As String = "README"        'Read-me; not used by the engine
     Public Const SH_PARAMS      As String = "Params"        'Parameters, haircut, risk-weight and FX tables
     Public Const SH_NS          As String = "NettingSets"   'Netting-set inputs
@@ -75,7 +77,7 @@ Option Private Module
     Public Const SH_RECON       As String = "Reconciliation"            'Bank netting sets against Results
     Public Const SH_BANKTX      As String = "BankTransactions"          'Bank figures per transaction
     Public Const SH_TXRECON     As String = "TransactionReconciliation" 'Bank transactions against the calculator
-    Public Const SH_SUMMARIES   As String = "ReconSummary,Dashboard,Home"   'Formula-only summaries, in order
+    Public Const SH_SUMMARIES   As String = "ReconSummary,Dashboard,Home,Cover" 'Formula-only summaries, in order
 
 '------------------------------------------------------------------------------
 ' COMMON LAYOUT
@@ -93,6 +95,9 @@ Option Private Module
     'The run summary is written to the cell of the workbook name NM_RUNINFO
     'on Results; the other names are the first header cell of each table
     Public Const NM_RUNINFO     As String = "Results_RunInfo"       'Results cell receiving the run summary line
+
+    'The macro notice of the Cover, whose row the macros hide (#423)
+    Public Const NM_COVER_NOTICE As String = "Cover_Notice"         'Cover cell of the notice
 
     'The inputs of the last run (#373): a completed run copies the netting
     'sets, the transactions and the Params block (NM_INPUTS_PARAMS) into

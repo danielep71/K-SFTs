@@ -19,7 +19,7 @@ import navigation_bar as bar
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / bar.TEMPLATE
-TAB_ORDER = ["Home", "Params", "NettingSets", "Transactions", "Dashboard", "Results", "Positions", "LegCalc",
+TAB_ORDER = ["Cover", "Home", "Params", "NettingSets", "Transactions", "Dashboard", "Results", "Positions", "LegCalc",
              "Checks", "BankNettingSets", "Reconciliation", "BankTransactions", "TransactionReconciliation",
              "ReconSummary", "TestCatalogue", "FormulaTest", "Basel_vs_CRR", "README"]
 
@@ -31,7 +31,7 @@ class NavigationBarTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.package = bar.Package(TEMPLATE)
-        cls.sheets = bar.sheets_of(cls.package)
+        cls.sheets = [(name, part) for name, part in bar.sheets_of(cls.package) if name not in bar.NO_BAR]
 
     def drawing(self, part: str) -> str:
         found = bar.drawing_of(self.package, part)
@@ -40,7 +40,14 @@ class NavigationBarTests(unittest.TestCase):
 
     def test_the_sections_are_the_tab_order(self) -> None:
         self.assertEqual([sheet for _, items in bar.SECTIONS for sheet in items], TAB_ORDER)
-        self.assertEqual([name for name, _ in self.sheets], TAB_ORDER)
+        self.assertEqual([name for name, _ in bar.sheets_of(self.package)], TAB_ORDER)
+        self.assertEqual([name for name, _ in self.sheets], [name for name in TAB_ORDER if name != "Cover"])
+
+    def test_the_cover_carries_no_bar_and_is_listed_first(self) -> None:
+        self.assertEqual(bar.NO_BAR, {"Cover"})
+        self.assertEqual(bar.SECTIONS[0], ("Start", ["Cover", "Home"]))
+        cover = dict(bar.sheets_of(self.package))["Cover"]
+        self.assertIsNone(bar.drawing_of(self.package, cover))
 
     def test_the_committed_template_has_no_problem(self) -> None:
         self.assertEqual(bar.problems(ROOT), [])
@@ -149,6 +156,18 @@ class DrawingTests(unittest.TestCase):
         self.addCleanup(setattr, bar, "SECTIONS", original)
         with self.assertRaises(ValueError):
             bar.draw(self.path, {})
+
+    def test_a_bar_drawn_on_the_cover_is_reported(self) -> None:
+        package = bar.Package(self.path)
+        cover, home = bar.sheets_of(package)[0][1], bar.sheets_of(package)[1][1]
+        home_rels = bar.rels_path(home)
+        package.put(bar.rels_path(cover), package.text(home_rels))
+        package.put(cover, package.text(cover).replace("</worksheet>", '<drawing r:id="rId900"/></worksheet>'))
+        broken = Path(self.directory) / "root"
+        (broken / "src/workbook").mkdir(parents=True)
+        package.write(broken / bar.TEMPLATE)
+        shutil.copy(ROOT / bar.MAIN_MODULE, broken / bar.MAIN_MODULE)
+        self.assertIn("Cover: carries a drawing, but has no navigation bar", bar.problems(broken))
 
     def test_a_template_without_the_frozen_margin_is_refused(self) -> None:
         sheet = '<sheetViews><sheetView><pane ySplit="3" state="frozen"/></sheetView></sheetViews>'

@@ -61,10 +61,11 @@ Every control that runs an `M_Main` macro, in the order of `RibbonMacro`.
 
 ## Navigation
 
-Every control that opens a sheet, in the order of `RibbonSheet`. A sheet is named by its code name; the sheets are the 18 of the navigation bar.
+Every control that opens a sheet, in the order of `RibbonSheet`. A sheet is named by its code name; the sheets are the 19 of the navigation bar, the Cover among them (#423).
 
 | Control | Label | Sheet |
 | --- | --- | --- |
+| `sfGoCover` | Cover | `shCover` |
 | `sfGo` | Go to | `shHome` |
 | `sfGoHome` | Home | `shHome` |
 | `sfDashboard` | Dashboard | `shDashboard` |

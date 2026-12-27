@@ -22,7 +22,12 @@ src/workbook/SFT_Template.xlsx as XML and checks every sheet:
   and it is protected;
 - every font of a cell format is the standard's font;
 - every data validation has an input message, and one with a rule an error
-  message too.
+  message too;
+- the Cover, of the role "cover" (#423), is checked by its own rules instead
+  of those of the banner, the bar, the header rows and the print area above:
+  tab color, gridlines and headings off, zoom 100%, no frozen panes, columns
+  A and B as margins, one landscape page from A1 without header or footer,
+  protected; and its content against tools/cover_sheet.py (cover_sheet.problems).
 
 Static: Excel is not run. Whether a sheet looks right in Excel is checked by
 hand in the Excel run.
@@ -41,6 +46,7 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
+import cover_sheet
 import navigation_bar
 from vba_lexer import Finding, report
 
@@ -274,9 +280,46 @@ def check_filter(name: str, sheet: ElementTree.Element, findings: list[Finding])
                                                 "filtering"))
 
 
+def check_cover(name: str, sheet: ElementTree.Element, spec: dict[str, Any], standard: dict[str, Any],
+                names: dict[str, str], findings: list[Finding]) -> None:
+    """The page rules of the Cover, which has no banner, bar, header row or frozen pane (#423)."""
+    role = standard["roles"][spec["role"]]
+    if rgb(sheet.find(f"{MAIN}sheetPr/{MAIN}tabColor")) != role["tab_color"]:
+        findings.append(Finding(TEMPLATE, None, f"{name}: the tab color of a cover is {role['tab_color']}"))
+    view = sheet.find(f"{MAIN}sheetViews/{MAIN}sheetView")
+    if view is None or view.attrib.get("showGridLines") != "0" or view.attrib.get("showRowColHeaders") != "0":
+        findings.append(Finding(TEMPLATE, None, f"{name}: gridlines and headings must be off"))
+    if view is not None and int(view.attrib.get("zoomScale", "100")) != standard["zoom"]:
+        findings.append(Finding(TEMPLATE, None, f"{name}: zoom must be {standard['zoom']}%"))
+    if view is not None and view.find(MAIN + "pane") is not None:
+        findings.append(Finding(TEMPLATE, None, f"{name}: a cover has no frozen panes"))
+    for number, width, label in ((1, cover_sheet.MARGIN_PX, "column A"), (2, cover_sheet.MARGIN_PX, "column B"),
+                                 (cover_sheet.FIRST, cover_sheet.GRID_PX, "the grid")):
+        actual = column_width(sheet, number)
+        if actual is None or cover_sheet.pixels(actual) != width:
+            findings.append(Finding(TEMPLATE, None, f"{name}: {label} must be {width} px wide"))
+    setup = sheet.find(MAIN + "pageSetup")
+    fit = sheet.find(f"{MAIN}sheetPr/{MAIN}pageSetUpPr")
+    if (setup is None or setup.attrib.get("orientation") != "landscape" or fit is None
+            or fit.attrib.get("fitToPage") != "1" or setup.attrib.get("fitToWidth", "1") != "1"
+            or setup.attrib.get("fitToHeight", "1") != "1"):
+        findings.append(Finding(TEMPLATE, None, f"{name}: must print landscape on one page"))
+    if re.fullmatch(r"'?[^!]+'?!\$A\$1:\$[A-Z]+\$\d+", names.get("_xlnm.Print_Area", "")) is None:
+        findings.append(Finding(TEMPLATE, None, f"{name}: the print area must start in A1"))
+    if any("".join(item.itertext()) for item in sheet.iter(MAIN + "headerFooter")):
+        findings.append(Finding(TEMPLATE, None, f"{name}: a cover prints without header or footer"))
+    protection = sheet.find(MAIN + "sheetProtection")
+    if protection is None or protection.attrib.get("sheet") != "1":
+        findings.append(Finding(TEMPLATE, None, f"{name}: must be protected"))
+    check_validations(name, sheet, findings)
+
+
 def check_sheet(name: str, sheet: ElementTree.Element, spec: dict[str, Any], standard: dict[str, Any],
                 formats: list[Style], names: dict[str, str], findings: list[Finding]) -> None:
     role = standard["roles"][spec["role"]]
+    if spec["role"] == "cover":
+        check_cover(name, sheet, spec, standard, names, findings)
+        return
     if rgb(sheet.find(f"{MAIN}sheetPr/{MAIN}tabColor")) != role["tab_color"]:
         findings.append(Finding(TEMPLATE, None, f"{name}: the tab color of a {spec['role']} sheet is "
                                 f"{role['tab_color']}"))
@@ -315,6 +358,8 @@ def check(root: Path) -> tuple[list[Finding], int]:
             if name in specs:
                 check_sheet(name, ElementTree.fromstring(package.read(part)), specs[name], standard, formats,
                             names[name], findings)
+    if any(spec["role"] == "cover" for spec in specs.values()):
+        findings.extend(Finding(TEMPLATE, None, problem) for problem in cover_sheet.problems(root))
     return findings, len(parts)
 
 

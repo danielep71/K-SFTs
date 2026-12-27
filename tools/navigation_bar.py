@@ -1,7 +1,8 @@
 """Draw the sheet navigation bar into the workbook template, or check it (#341).
 
-Every sheet of src/workbook/SFT_Template.xlsx carries a vertical bar of linked
-shapes in column A, listing every sheet in the sections of SECTIONS:
+Every sheet of src/workbook/SFT_Template.xlsx but the Cover (NO_BAR) carries a
+vertical bar of linked shapes in column A, listing every sheet in the sections
+of SECTIONS:
 
 * column A is 18 wide and filled with the colour of the brand band, column B is
   a 2-wide gutter, so no table, header or input cell moves (build_template.py
@@ -44,7 +45,7 @@ MAIN_MODULE = "src/workbook/M_Main.bas"  # names the groups and the triangles fo
 
 # The sections of the bar, in tab order. The sheets of the template, in order, must be exactly these.
 SECTIONS: list[tuple[str, list[str]]] = [
-    ("Start", ["Home"]),
+    ("Start", ["Cover", "Home"]),
     ("Inputs", ["Params", "NettingSets", "Transactions"]),
     ("Outputs", ["Dashboard", "Results", "Positions", "LegCalc", "Checks"]),
     ("Reconciliation", ["BankNettingSets", "Reconciliation", "BankTransactions", "TransactionReconciliation",
@@ -52,6 +53,8 @@ SECTIONS: list[tuple[str, list[str]]] = [
     ("Tests", ["TestCatalogue", "FormulaTest"]),
     ("Reference", ["Basel_vs_CRR", "README"]),
 ]
+# The sheets listed in the bar that carry none: the Cover, a front page (tools/cover_sheet.py, #423).
+NO_BAR = {"Cover"}
 # A sheet name too long for its button is shown shortened; the tooltip keeps the sheet's title.
 LABELS = {"TransactionReconciliation": "TransactionRecon"}
 
@@ -405,7 +408,8 @@ def draw(path: Path, tips: dict[str, str] | None = None) -> list[str]:
     for name, part in sheets:
         found = re.search(r'<tabColor rgb="FF([0-9A-F]{6})"', package.text(part))
         colours[name] = found.group(1) if found else "1F3864"
-    report = [draw_sheet(package, name, part, menu, colours, top_points) for name, part in sheets]
+    report = [draw_sheet(package, name, part, menu, colours, top_points) for name, part in sheets
+              if name not in NO_BAR]
     package.write(path)
     return report
 
@@ -476,7 +480,8 @@ def module_problems(root: Path) -> list[str]:
 
 
 def problems(root: Path) -> list[str]:
-    """Every sheet of the committed template holds both blocks and both triangles, linking every other sheet."""
+    """Every sheet of the committed template but those of NO_BAR holds both blocks and both triangles, linking
+    every other sheet."""
     package = Package(root / TEMPLATE)
     found = module_problems(root)
     sheets = sheets_of(package)
@@ -485,6 +490,10 @@ def problems(root: Path) -> list[str]:
         found.append(f"{TEMPLATE}: the sheets are {[name for name, _ in sheets]}, SECTIONS lists {listed}")
         return found
     for name, part in sheets:
+        if name in NO_BAR:
+            if drawing_of(package, part) is not None:
+                found.append(f"{name}: carries a drawing, but has no navigation bar")
+            continue
         found += sheet_problems(package, name, part)
     return found
 
@@ -497,7 +506,7 @@ def main() -> int:
     for problem in found:
         print(problem, file=sys.stderr)
     if not found:
-        print(f"{TEMPLATE}: every sheet carries the navigation bar")
+        print(f"{TEMPLATE}: every sheet but the Cover carries the navigation bar")
     return 1 if found else 0
 
 

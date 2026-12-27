@@ -126,6 +126,9 @@ class ButtonSuiteTest(unittest.TestCase):
 
     def test_the_sheets_are_the_template_sheets_in_tab_order(self) -> None:
         self.assertEqual(string_constant(self.text, "ALL_SHEETS").split(","), list(TAB_ORDER))
+        self.assertEqual(string_constant(self.text, "BAR_SHEETS").split(","),
+                         [sheet for sheet in TAB_ORDER if sheet not in navigation_bar.NO_BAR])
+        self.assertEqual({string_constant(self.text, "COVER_SHEET")}, navigation_bar.NO_BAR)
         self.assertEqual(
             string_constant(self.text, "COMMAND_SHEETS").split(","), list(RUN_SHEETS)
         )

@@ -142,7 +142,7 @@ fixes of its audit:
 | Workbook build | A macro-free template and an optional script that imports the repository's VBA into a workbook built from it ([synchronizing VBA](INSTALLATION.md#synchronizing-vba)) |
 | Repository checks | `python tools/check.py` with 24 gates, run by CI on every pull request and on pushes to `main` and `release/**` ([tools/README.md](tools/README.md)) |
 | Governance | Branch model, integration and sync, rulesets on `main`, `release/**` and `v*` tags, review records, issue rules and a 20-label catalogue ([GOVERNANCE.md](docs/GOVERNANCE.md)) |
-| Prototype | E\* under the FCCM with supervisory haircuts (CRR Articles 220, 223, 224, 226, 227), risk weight, RWA and own funds per netting set; eight `SFT_*` worksheet functions; an 11-sheet template with a demo portfolio, a test catalogue and formula tests (18 sheets on `release/1.0.0`, with Home, the Dashboard and the reconciliation with a bank's figures); an independent Python reference and a LibreOffice regression ([PROTOTYPE.md](docs/methodology/PROTOTYPE.md)) |
+| Prototype | E\* under the FCCM with supervisory haircuts (CRR Articles 220, 223, 224, 226, 227), risk weight, RWA and own funds per netting set; eight `SFT_*` worksheet functions; an 11-sheet template with a demo portfolio, a test catalogue and formula tests (19 sheets on `release/1.0.0`, with the Cover, Home, the Dashboard and the reconciliation with a bank's figures); an independent Python reference and a LibreOffice regression ([PROTOTYPE.md](docs/methodology/PROTOTYPE.md)) |
 | Releases | SemVer, a changelog with its own gate, and a release procedure that separates preparation from publication ([RELEASING.md](RELEASING.md)) |
 
 Not available yet: the methodology of record and a validated calculation,
@@ -384,7 +384,7 @@ Collateral Simple Method, and other prudential measures
 | [`docs/methodology/TEST_CASES.md`](docs/methodology/TEST_CASES.md) | Test-case files, tolerances, reference classes, completeness |
 | [`docs/REPOSITORY_STRUCTURE.md`](docs/REPOSITORY_STRUCTURE.md) | Scope, profile, layout, dependency direction, public API boundary, open decisions |
 | [`docs/CHECK_CODES.md`](docs/CHECK_CODES.md) | The codes of the lines of Checks: severity, meaning and what to do for each, and the gate that checks them |
-| [`docs/LAYOUT.md`](docs/LAYOUT.md) | The layout standard of the sheets of the template, the inventory of the 18 sheets against it and the gate that checks it |
+| [`docs/LAYOUT.md`](docs/LAYOUT.md) | The layout standard of the sheets of the template, the inventory of the 19 sheets against it and the gate that checks it |
 | [`docs/RIBBON.md`](docs/RIBBON.md) | The K-SFTs Ribbon tab: groups, commands, navigation, packaging and the checks that keep the source and the callbacks in step |
 | [`docs/VBA_HOUSE_STYLE.md`](docs/VBA_HOUSE_STYLE.md) | VBA naming, contracts, errors, cleanup, encoding |
 | [`INSTALLATION.md`](INSTALLATION.md) | Supported hosts, developer setup, building a workbook, the harness, recording an Excel run |
