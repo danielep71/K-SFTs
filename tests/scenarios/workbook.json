@@ -4561,6 +4561,59 @@
    }
   },
   {
+   "id": "results-status-edit-long-id",
+   "description": "One character in the middle of a 25-character issue ID changed after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "K",
+     "row": 2,
+     "value": "INTERNAL-ISSUE-000001-USD"
+    },
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "K",
+     "row": 2,
+     "value": "INTERNAL-ISSUE-000002-USD"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-edit-zero",
+   "description": "A risk weight override of 0 entered in a blank cell after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "O",
+     "row": 1,
+     "value": 0
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
    "id": "results-status-edit-comment",
    "description": "A comment, which the run does not read, changed after the run leaves the results current (#373)",
    "base": "illustrative-single-reverse-repo-bund",

@@ -936,14 +936,23 @@ res.write(2, 2, "Withheld netting sets (INVALID, INCOMPLETE) are shaded; totals 
 
 # Out of date (#373). Hidden cells beyond the table fingerprint, by formula, every input the run reads: one
 # column of cells for each input column of NettingSets and Transactions (the comment excepted), and one for the
-# Params sheet as a whole. Row 1 sums the text of the cells (length and characters, weighted by position),
-# row 2 their numbers (weighted by row); neither reads a number as text, so the decimal separator of the
-# machine changes nothing. A run copies rows 1-2 into rows 3-4 (M_Engine.Calculate); the status line compares
+# Params sheet as a whole. Row 1 sums the text of the cells (length and characters, weighted by position) and
+# marks the cells holding a number, so that 0 and an empty cell differ; row 2 sums their numbers (weighted by
+# row). Neither reads a number as text, so the decimal separator of the machine changes nothing. A run copies rows 1-2 into rows 3-4 (M_Engine.Calculate); the status line compares
 # them, by formula, so that it holds with macros disabled. A column of its own for each input column means an
 # edit recalculates one cell, not the whole fingerprint. A block holding an error value (a formula typed into an
 # input) reads -1 until the error is gone.
 FP_FIRST_COL = 2 + len(RS_COLS) + 2  # two blank columns after the table
-FP_TEXT_FIRST, FP_TEXT_LAST = 16, 4  # characters read from the start and from the end of a text
+FP_TEXT_FIRST, FP_TEXT_LAST = 16, 4  # characters read from the start and from the end of a text on Params
+# Characters read from the start and from the end of each cell of an input column: every character of an ID or
+# a name up to 144, of a code up to 40 (#373)
+FP_CHARS = {"in_txt": (128, 16)}
+FP_CHARS_CODE = (32, 8)
+
+
+def fp_presence(block: str) -> str:
+    """The cells of a block that hold a number or a Boolean, weighted by row: zero and an empty cell differ."""
+    return f"SUMPRODUCT((ISNUMBER({block})+2*ISLOGICAL({block}))*(MOD(ROW({block}),17)+1))"
 
 
 def fp_text(block: str, two_d: bool = False) -> str:
@@ -958,7 +967,20 @@ def fp_text(block: str, two_d: bool = False) -> str:
         terms.append(f'{weight}*CODE(LEFT(RIGHT("{" " * FP_TEXT_LAST}"&{block},{k}),1))')
         weight += 1
     place = f"(MOD(ROW({block}),13)+1)" + (f"*(MOD(COLUMN({block}),11)+1)" if two_d else "")
-    return f"=IFERROR(SUMPRODUCT(ISTEXT({block})*{place}*(" + "+".join(terms) + ")),-1)"
+    return (f"=IFERROR(SUMPRODUCT(ISTEXT({block})*{place}*(" + "+".join(terms) + f"))+{fp_presence(block)},-1)")
+
+
+def fp_column_text(block: str, first: int, last: int) -> str:
+    """Sum over the text cells of an input column: its length, its first characters and its last ones, each
+    weighted by its position, against an array of positions, so that a cell is read in one expression."""
+    head = "{" + ",".join(str(k) for k in range(1, first + 1)) + "}"
+    tail = "{" + ",".join(str(k) for k in range(1, last + 1)) + "}"
+    chars = (f'SUMPRODUCT(ISTEXT({block})*(MOD(ROW({block}),13)+1)*CODE(MID({block}&REPT(" ",{first}),{head},1))'
+             f'*({head}+1))')
+    ends = (f'SUMPRODUCT(ISTEXT({block})*(MOD(ROW({block}),11)+1)*CODE(MID(REPT(" ",{last})&{block},'
+            f'LEN({block})+{tail},1))*({tail}+{first + 1}))')
+    size = f"SUMPRODUCT(ISTEXT({block})*(MOD(ROW({block}),13)+1)*LEN({block}))"
+    return f"=IFERROR({size}+{chars}+{ends}+{fp_presence(block)},-1)"
 
 
 def fp_number(block: str, two_d: bool = False) -> str:
@@ -967,39 +989,27 @@ def fp_number(block: str, two_d: bool = False) -> str:
     return f"=IFERROR(SUMPRODUCT({block},{place}),-1)"
 
 
-# Only the rows up to the last one in use are read, so that the cost follows the portfolio, not the 5,000
-# formatted rows: one cell per sheet, in row 5, counts them (all formatted rows when it cannot, an error value
-# in an input).
-FP_USED: dict[str, str] = {}
-
-
-def fp_used(sheet: str, header: int, rows: int, width: int) -> None:
-    """The cell counting the rows in use on an input sheet, down to its last formatted row."""
-    whole = f"{sheet}!$C${header + 2}:${xl_col_to_name(1 + width)}${header + 1 + rows}"
-    col = FP_FIRST_COL + len(FP_USED)
-    FP_USED[sheet] = xl_rowcol_to_cell(4, col, row_abs=True, col_abs=True)
-    res.write_formula(4, col, f"=IFERROR(MAX(1,SUMPRODUCT(MAX((LEN({whole})>0)*(ROW({whole})-{header + 1})))),{rows})",
-                      None, rows)
-
-
-fp_used("NettingSets", HDR_NS, NS_ROWS, len(NS_COLS))
-fp_used("Transactions", HDR_TX, TX_ROWS, len(TX_COLS) - 1)
+# Only the rows down to the last one in use in a column are read, so that the cost follows the portfolio, not the
+# 5,000 formatted rows. Each column finds its own last row, so that an edit recalculates its column alone.
 
 
 def fp_column(sheet: str, header: int, rows: int, col: int) -> str:
-    """One input column, from its first data row down to the last row in use on the sheet."""
+    """One input column, from its first data row down to its last row in use."""
     letter = xl_col_to_name(2 + col)
     first = f"{sheet}!${letter}${header + 2}"
-    return f"{first}:INDEX({first}:${letter}${header + 1 + rows},{FP_USED[sheet]})"
+    whole = f"{first}:${letter}${header + 1 + rows}"
+    return f"{first}:INDEX({whole},MAX(1,SUMPRODUCT(MAX((LEN({whole})>0)*(ROW({whole})-{header + 1})))))"
 
 
-FP_BLOCKS = [fp_column("NettingSets", HDR_NS, NS_ROWS, c) for c in range(len(NS_COLS))]
-FP_BLOCKS += [fp_column("Transactions", HDR_TX, TX_ROWS, c) for c, col in enumerate(TX_COLS) if col[3] != "comment"]
+FP_BLOCKS = [(fp_column("NettingSets", HDR_NS, NS_ROWS, c), col[2]) for c, col in enumerate(NS_COLS)]
+FP_BLOCKS += [(fp_column("Transactions", HDR_TX, TX_ROWS, c), col[2]) for c, col in enumerate(TX_COLS)
+              if col[3] != "comment"]
 FP_PARAMS = f"Params!$C$1:${xl_col_to_name(FX_HIDDEN_COL)}${FX_ROWS.last + 1}"
-for i, block in enumerate(FP_BLOCKS + [FP_PARAMS]):
-    two_d = block == FP_PARAMS
-    res.write_formula(0, FP_FIRST_COL + i, fp_text(block, two_d), None, 0)
-    res.write_formula(1, FP_FIRST_COL + i, fp_number(block, two_d), None, 0)
+for i, (block, kind) in enumerate(FP_BLOCKS):
+    res.write_formula(0, FP_FIRST_COL + i, fp_column_text(block, *FP_CHARS.get(kind, FP_CHARS_CODE)), None, 0)
+    res.write_formula(1, FP_FIRST_COL + i, fp_number(block), None, 0)
+res.write_formula(0, FP_FIRST_COL + len(FP_BLOCKS), fp_text(FP_PARAMS, True), None, 0)
+res.write_formula(1, FP_FIRST_COL + len(FP_BLOCKS), fp_number(FP_PARAMS, True), None, 0)
 FP_LAST_COL = FP_FIRST_COL + len(FP_BLOCKS)
 res.set_column(FP_FIRST_COL, FP_LAST_COL, 4, None, {"hidden": True})
 wb.define_name("Inputs_Live", f"=Results!${xl_col_to_name(FP_FIRST_COL)}$1:${xl_col_to_name(FP_LAST_COL)}$2")

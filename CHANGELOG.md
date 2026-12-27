@@ -268,7 +268,7 @@ without a release, and of *v1.0.0 - First supported release*, in progress.
   with macros disabled. Validate inputs, a stopped run and Clear outputs leave
   it blank. The formulas read the rows down to the last one in use, so their
   cost follows the portfolio. The note on withheld netting sets moves up two
-  rows. Thirteen scenarios edit an input after a run and read the line; the scenario runner
+  rows. Fifteen scenarios edit an input after a run and read the line; the scenario runner
   gains the `press` step, the operations `clear` and `none` and the
   expectation `results_status`. No figure and no message changes.
 
