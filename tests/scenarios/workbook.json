@@ -4883,6 +4883,58 @@
    }
   },
   {
+   "id": "results-status-params-rows-inserted",
+   "description": "Thirteen rows inserted above the haircut table move the FX table below row 140; after a new run, an edit of the USD rate turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "insert_rows",
+     "table": "HC_Table",
+     "row": 0,
+     "count": 13
+    },
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "FX_Table",
+     "column": "E",
+     "row": 29,
+     "value": 1.2
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-row-below",
+   "description": "An ID typed below the 5,000 formatted rows of Transactions after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "C",
+     "row": 5100,
+     "value": "STRAY"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
    "id": "results-status-restored",
    "description": "Inputs changed after the run and then restored read as current again (#373)",
    "base": "illustrative-single-reverse-repo-bund",

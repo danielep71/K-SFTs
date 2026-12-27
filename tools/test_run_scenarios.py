@@ -134,6 +134,11 @@ class LoadProblemTests(unittest.TestCase):
         self.assertEqual([s.operation for s in scenarios], ["validate"] + [s.operation for s in committed[1:]])
         self.assertEqual(committed[0].operation, "run")  # the default, without the key
 
+    def test_an_insert_rows_step_needs_its_table_row_and_count(self) -> None:
+        def insert(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["steps"] = [{"op": "insert_rows", "table": "HC_Table", "row": 0}]
+        self.assertTrue(any("step insert_rows lacks 'count'" in p for p in self.scenario_problems(insert)))
+
     def test_a_results_status_or_a_press_step_outside_their_lists_is_a_problem(self) -> None:
         def status(data: dict[str, Any]) -> None:
             data["scenarios"][0]["expect"]["results_status"] = "STALE"

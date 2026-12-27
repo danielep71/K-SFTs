@@ -61,7 +61,7 @@ DEFAULT_REPORT = Path("test-results/scenario-run.json")
 ERROR_CODES = {"#NUM!": 2036, "#VALUE!": 2015, "#REF!": 2023, "#DIV/0!": 2007, "#N/A": 2042}
 TOLERANCE = {"absolute": 1e-9, "relative": 1e-9}
 OPERATIONS = {"set", "set_name", "clear", "delete_sheet", "delete_name", "restore_names", "reload", "copy_to_bank",
-              "hide_rows", "load_bank", "clear_bank", "rebase_fx", "download_prices", "press"}
+              "hide_rows", "insert_rows", "load_bank", "clear_bank", "rebase_fx", "download_prices", "press"}
 # What the status line of Results says (#373), by its first words; NONE when it is blank
 RESULTS_STATUS = {"CURRENT": "Results current", "OUT OF DATE": "OUT OF DATE", "NONE": ""}
 # The test seams of Download prices (#397): an answer of the ECB that stands in for the network, or a fault
@@ -232,7 +232,8 @@ def check_step(scenario_id: str, step: Mapping[str, Any], root: Path = ROOT) -> 
     needs = {"set": ("table", "column", "row", "value"), "set_name": ("name", "value"), "reload": (), "restore_names": (),
              "clear": ("table", "first_column", "last_column", "first_row", "last_row"),
              "delete_sheet": ("sheet",), "delete_name": ("name",), "copy_to_bank": (),
-             "hide_rows": ("table", "first_row", "last_row"), "load_bank": ("sheet", "file"),
+             "hide_rows": ("table", "first_row", "last_row"), "insert_rows": ("table", "row", "count"),
+             "load_bank": ("sheet", "file"),
              "clear_bank": ("sheet",), "rebase_fx": (), "download_prices": (), "press": ("button",)}[op]
     found = [f"{scenario_id}: step {op} lacks {key!r}" for key in needs if key not in step]
     if op in ("load_bank", "clear_bank") and step.get("sheet") not in BANK_SHEETS.values():
@@ -1488,6 +1489,9 @@ class ScenarioEngine(run_fixtures.LibreOfficeEngine):
             sheet, _, top = self.origin(doc, step["table"])
             for row in range(top + int(step["first_row"]), top + int(step["last_row"]) + 1):
                 sheet.Rows.getByIndex(row).IsVisible = False
+        elif op == "insert_rows":  # as a user extends a table, the sheet unprotected
+            sheet, _, top = self.origin(doc, step["table"])
+            self.unlocked(sheet).Rows.insertByIndex(top + int(step["row"]), int(step["count"]))
         elif op == "set":
             sheet, _, top = self.origin(doc, step["table"])
             cell = self.unlocked(sheet).getCellByPosition(

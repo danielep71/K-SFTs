@@ -219,7 +219,9 @@ as Validate inputs does, without its message box, and the line starts `OK` or
 `STOPPED` (#411). `clear` presses Clear outputs, without its message box, and
 `none` presses nothing: the line is then that of the last `press` step, a step
 that presses a button (`run`, `validate` or `clear`) among the others, so that
-an edit after a run can be read without a new run (#373).
+an edit after a run can be read without a new run (#373). `insert_rows`
+inserts `count` empty rows into a sheet at `row` of a table (0 is its header
+row), as a user extends a table (#373).
 `results_status` is what the status line of Results must say after the
 scenario, by its first words: `CURRENT` (*Results current*), `OUT OF DATE`, or
 `NONE` for a blank line (no completed run since the outputs were last

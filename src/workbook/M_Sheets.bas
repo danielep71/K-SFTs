@@ -982,8 +982,9 @@ Public Sub StoreRunInputs()
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Copy the netting sets, the transactions and the Params sheet into the
-'   hidden cells of Results named NM_ATRUN_NS, NM_ATRUN_TX and
-'   NM_ATRUN_PARAMS, and mark the copy as kept in NM_INPUTS_ATRUN.
+'   hidden columns of Results named NM_ATRUN_NS, NM_ATRUN_TX and
+'   NM_ATRUN_PARAMS, and write in the three cells of NM_INPUTS_ATRUN how
+'   many rows of each were copied.
 '
 ' WHY THIS EXISTS
 '   The status line of Results compares, by formula, every input cell with
@@ -998,15 +999,17 @@ Public Sub StoreRunInputs()
 '
 ' BEHAVIOR
 '   - Reads each input block from its first data cell (the row after the
-'     header of NettingSets and Transactions, C1 of Params), as many rows
-'     and columns as its copy
+'     header of NettingSets and Transactions, C1 of Params) down to the
+'     last row its sheet uses, so that rows inserted into a table are
+'     copied too, as many columns as its copy
 '   - Writes a text as "T:" and the text, so that an ID made only of digits
 '     stays a text, an error value as "E:", a number or a Boolean as it is
-'   - Writes 1 in NM_INPUTS_ATRUN
+'   - Writes the rows copied in NM_INPUTS_ATRUN: netting sets,
+'     transactions, Params
 '
 ' ERROR POLICY
 '   Best effort, never raises: the status line is informative. A missing
-'   name or table skips its block; the copy is then incomplete and the line
+'   name or table skips its block; its copy is then empty and the line
 '   says OUT OF DATE, never current by mistake.
 '
 ' DEPENDENCIES
@@ -1026,27 +1029,33 @@ Public Sub StoreRunInputs()
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Sheets.StoreRunInputs"
 
-    Dim Flag                    As Range        'The cell that says a copy was kept
+    Dim Counts                  As Range        'The cells that keep the rows copied
 
 '------------------------------------------------------------------------------
 ' COPY
 '------------------------------------------------------------------------------
-    'Copy each block, best effort
+    'Find the cells that keep the rows copied; without them nothing is kept
         On Error Resume Next
-        CopyInputBlock NM_ATRUN_NS, GetSheet(SH_NS).Cells(TableFirstRow(SH_NS), COL_OFFSET + 1)
+        Set Counts = ThisWorkbook.Names(NM_INPUTS_ATRUN).RefersToRange
         Err.Clear
-        CopyInputBlock NM_ATRUN_TX, GetSheet(SH_TX).Cells(TableFirstRow(SH_TX), COL_OFFSET + 1)
-        Err.Clear
-        CopyInputBlock NM_ATRUN_PARAMS, ThisWorkbook.Names(NM_INPUTS_PARAMS).RefersToRange.Cells(1, 1)
-        Err.Clear
-    'Say that a copy was kept
-        Set Flag = NamedCell(NM_INPUTS_ATRUN)
-        If Not Flag Is Nothing Then
-            Flag.Value2 = 1
+        If Counts Is Nothing Then
+            On Error GoTo 0
+            Exit Sub
         End If
+    'Copy each block, best effort
+        CopyInputBlock NM_ATRUN_NS, GetSheet(SH_NS).Cells(TableFirstRow(SH_NS), COL_OFFSET + 1), _
+            Counts.Cells(1, 1)
+        Err.Clear
+        CopyInputBlock NM_ATRUN_TX, GetSheet(SH_TX).Cells(TableFirstRow(SH_TX), COL_OFFSET + 1), _
+            Counts.Cells(1, 2)
+        Err.Clear
+        CopyInputBlock NM_ATRUN_PARAMS, ThisWorkbook.Names(NM_INPUTS_PARAMS).RefersToRange.Cells(1, 1), _
+            Counts.Cells(1, 3)
         Err.Clear
     'Restore normal error handling
         On Error GoTo 0
+    'Release the reference
+        Set Counts = Nothing
 
 End Sub
 
@@ -1057,8 +1066,8 @@ Public Sub ClearRunInputs()
 '                      FORGET THE INPUTS OF THE LAST RUN
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Empty the copy of the inputs kept by StoreRunInputs and the cell that
-'   says it was kept.
+'   Empty the copy of the inputs kept by StoreRunInputs and the cells that
+'   keep the rows copied.
 '
 ' WHY THIS EXISTS
 '   Without a completed run the status line of Results must show nothing:
@@ -1097,7 +1106,7 @@ Public Sub ClearRunInputs()
 '------------------------------------------------------------------------------
 ' CLEAR
 '------------------------------------------------------------------------------
-    'Clear the flag first, so that the line goes blank even if a copy stays
+    'Clear the counts first, so that the line goes blank even if a copy stays
         On Error Resume Next
         For Each NameText In Array(NM_INPUTS_ATRUN, NM_ATRUN_NS, NM_ATRUN_TX, NM_ATRUN_PARAMS)
             ThisWorkbook.Names(VBA.CStr(NameText)).RefersToRange.ClearContents
@@ -1110,15 +1119,17 @@ End Sub
 
 Private Sub CopyInputBlock( _
     ByVal CopyName As String, _
-    ByVal FirstCell As Range)
+    ByVal FirstCell As Range, _
+    ByVal CountCell As Range)
 '
 '------------------------------------------------------------------------------
 '                             COPY ONE INPUT BLOCK
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Copy the block that starts at FirstCell, as large as the cells named
-'   CopyName, into them, a text as "T:" and the text and an error value as
-'   "E:".
+'   Copy the block that starts at FirstCell, down to the last row its sheet
+'   uses and as wide as the columns named CopyName, into them, a text as
+'   "T:" and the text and an error value as "E:"; write the rows copied in
+'   CountCell.
 '
 ' ERROR POLICY
 '   Errors propagate to StoreRunInputs, which skips the block. A block
@@ -1134,6 +1145,8 @@ Private Sub CopyInputBlock( _
     Const PROC_NAME             As String = "M_Sheets.CopyInputBlock"
 
     Dim Target                  As Range        'The copy
+    Dim Used                    As Range        'The cells the sheet uses
+    Dim RowCount                As Long         'Rows copied
     Dim Values                  As Variant      'The values of the block
     Dim Block                   As Range        'The block copied
     Dim Errors                  As Range        'Its cells holding an error value
@@ -1145,9 +1158,13 @@ Private Sub CopyInputBlock( _
 '------------------------------------------------------------------------------
 ' COPY
 '------------------------------------------------------------------------------
-    'Read the block, as large as its copy
+    'Size the block: from its first cell to the last row the sheet uses
+        Set Used = FirstCell.Worksheet.UsedRange
+        RowCount = Used.Row + Used.Rows.Count - FirstCell.Row
+        If RowCount < 2 Then RowCount = 2
+    'Read the block, as wide as its copy
         Set Target = ThisWorkbook.Names(CopyName).RefersToRange
-        Set Block = FirstCell.Resize(Target.Rows.Count, Target.Columns.Count)
+        Set Block = FirstCell.Resize(RowCount, Target.Columns.Count)
         Values = Block.Value2
     'Mark the texts and the error values
         For RowIndex = 1 To UBound(Values, 1)
@@ -1174,7 +1191,9 @@ Private Sub CopyInputBlock( _
                 Next ErrorCell
             End If
         Next Kind
-    'Write the copy
-        Target.Value2 = Values
+    'Write the copy, then the rows it holds
+        Target.ClearContents
+        Target.Resize(RowCount, Target.Columns.Count).Value2 = Values
+        CountCell.Value2 = RowCount
 
 End Sub
