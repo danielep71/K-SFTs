@@ -951,8 +951,9 @@ FP_CHARS_CODE = (32, 8)
 
 
 def fp_presence(block: str) -> str:
-    """The cells of a block that hold a number or a Boolean, weighted by row: zero and an empty cell differ."""
-    return f"SUMPRODUCT((ISNUMBER({block})+2*ISLOGICAL({block}))*(MOD(ROW({block}),17)+1))"
+    """The cells of a block that hold a number or a Boolean, and the TRUE ones, weighted by row: zero and an empty
+    cell differ, and so do TRUE and FALSE, which SUMPRODUCT leaves out of a range in Excel."""
+    return f"SUMPRODUCT((ISNUMBER({block})+2*ISLOGICAL({block})+4*({block}=TRUE))*(MOD(ROW({block}),17)+1))"
 
 
 def fp_text(block: str, two_d: bool = False) -> str:

@@ -4614,6 +4614,36 @@
    }
   },
   {
+   "id": "results-status-edit-boolean",
+   "description": "A master netting agreement flag given as TRUE and changed to FALSE after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "E",
+     "row": 1,
+     "value": true
+    },
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "E",
+     "row": 1,
+     "value": false
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
    "id": "results-status-edit-comment",
    "description": "A comment, which the run does not read, changed after the run leaves the results current (#373)",
    "base": "illustrative-single-reverse-repo-bund",
