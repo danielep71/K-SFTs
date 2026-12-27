@@ -68,7 +68,7 @@ Option Private Module
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-07
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -842,25 +842,29 @@ Private Sub AppendLoadChecks( _
 ' BEHAVIOR
 '   Writes below the last row of the Checks table: Severity, Sheet,
 '   Row (blank: a line of the file is not a row of the workbook),
-'   Reference (the file, its line and the column at fault) and Message.
+'   Reference (the file, its line and the column at fault), Message, and
+'   the Code (BANK-LOAD, BANK-ROW), Field (the column at fault) and Origin
+'   of the line (#373).
 '
 ' ERROR POLICY
 '   A Checks table that cannot be located is skipped: the load cell and
 '   the message still report the load.
 '
 ' DEPENDENCIES
-'   M_Sheets: TableFirstRow, GetSheet, LastDataRowAny, TableRange
+'   M_Sheets: TableFirstRow, GetSheet, ShowAllRows, LastDataRowAny, TableRange
 '
 ' NOTES
 '   None
 '
 ' UPDATED
-'   2026-12-07
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Reconcile.AppendLoadChecks"
+
     Dim FirstRow                As Long         'First data row of Checks
     Dim NextRow                 As Long         'First free row
     Dim Sheet                   As Worksheet    'Checks
@@ -877,6 +881,7 @@ Private Sub AppendLoadChecks( _
             Exit Sub
         End If
         Set Sheet = GetSheet(SH_CHECKS)
+        ShowAllRows Sheet
         NextRow = LastDataRowAny(Sheet, FirstRow, CK_NCOLS, 0) + 1
         If NextRow < FirstRow Then
             NextRow = FirstRow
@@ -887,6 +892,8 @@ Private Sub AppendLoadChecks( _
         Block(1, 2) = SheetName
         Block(1, 4) = FileName
         Block(1, 5) = Summary
+        Block(1, CK_CODE) = "BANK-LOAD"
+        Block(1, CK_ORIGIN) = PROC_NAME
         For RowIndex = 1 To RejectedCount
             Reference = FileName & ", line " & Rejected(RowIndex, BR_LINE)
             If VBA.Len(SafeStr(Rejected(RowIndex, BR_COLUMN))) > 0 Then
@@ -896,6 +903,9 @@ Private Sub AppendLoadChecks( _
             Block(RowIndex + 1, 2) = SheetName
             Block(RowIndex + 1, 4) = Reference
             Block(RowIndex + 1, 5) = "Row not loaded: " & Rejected(RowIndex, BR_REASON)
+            Block(RowIndex + 1, CK_CODE) = "BANK-ROW"
+            Block(RowIndex + 1, CK_FIELD) = SafeStr(Rejected(RowIndex, BR_COLUMN))
+            Block(RowIndex + 1, CK_ORIGIN) = PROC_NAME
         Next RowIndex
         TableRange(Sheet, NextRow, 1, NextRow + RejectedCount, CK_NCOLS).Value = Block
 
@@ -1262,38 +1272,6 @@ Private Function OutputRows( _
         End If
 
 End Function
-
-Private Sub ShowAllRows( _
-    ByVal Sheet As Worksheet)
-'
-'------------------------------------------------------------------------------
-'                         SHOW THE ROWS A FILTER HIDES
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Clear the filter criteria of a sheet, keeping its filter buttons, so
-'   that the rows written next are all shown.
-'
-' ERROR POLICY
-'   Best effort: a sheet without a filter, or a host that cannot show the
-'   rows, is left as it is.
-'
-' UPDATED
-'   2026-12-07
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' SHOW
-'------------------------------------------------------------------------------
-    'ShowAllData raises when no criterion is set
-        On Error Resume Next
-        If Sheet.FilterMode Then
-            Sheet.ShowAllData
-        End If
-        Err.Clear
-    'Restore normal error handling
-        On Error GoTo 0
-
-End Sub
 
 Private Function Stamp() As String
 '

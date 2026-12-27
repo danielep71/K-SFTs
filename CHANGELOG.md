@@ -275,6 +275,23 @@ without a release, and of *v1.0.0 - First supported release*, in progress.
   scenario runner gains the `press` and `insert_rows` steps, the operations
   `clear` and `none` and the expectation `results_status`. No figure and no
   message changes.
+- Every line of Checks names its rule, its field and its origin (#373). Checks
+  has three more columns, *Code*, *Field* and *Origin*, and a filter on its
+  header: the code is stable and case-sensitive (`LEG-MV`, `NS-FLAG`,
+  `PRM-DAYSYEAR`...), the field is the input column or parameter concerned
+  (one code serves every Y/N column of NettingSets, told apart by the field),
+  and the origin is the procedure that raised the line. A run, Validate inputs
+  and a bank load clear the filter criteria before writing, so no line is
+  hidden. The 105 codes, with their severity, meaning and what to do, are
+  listed in [docs/CHECK_CODES.md](docs/CHECK_CODES.md); the new
+  `check-codes` gate (`tools/check_codes.py`) fails on a line written without
+  a literal code, a code not listed or listed with another severity, and a
+  listed code never raised. The workbook scenarios fail on a Checks line with
+  a code not listed, of another severity or without an origin, and every
+  check they list names its code, and its field where one applies; two more
+  scenarios read a shared code told apart by its field and the code of a run
+  with no message. The texts of the messages and every figure are unchanged;
+  a consumer should match the Code, not the wording of the Message.
 
 ### Changed
 

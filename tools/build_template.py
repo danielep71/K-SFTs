@@ -1054,12 +1054,20 @@ LC_COLS = [("LegID", 13), ("TransactionID", 13), ("NettingSetID", 16), ("Status"
 output_sheet("Leg-level calculation", "LegCalc", 4, LC_COLS,
              "Every leg with its haircut; excluded legs show the reason in Messages.", "LegCalc_Header")
 
-CK_COLS = [("Severity", 14.86), ("Sheet", 15.86), ("Row", 7), ("Reference", 34.71), ("Message", 174)]
+# Code, Field and Origin (#373): the stable code of the rule (docs/CHECK_CODES.md), the input column or parameter
+# concerned and the procedure that raised the line; the filter covers the header and the rows below it.
+CK_COLS = [("Severity", 14.86), ("Sheet", 15.86), ("Row", 7), ("Reference", 34.71), ("Message", 174),
+           ("Code", 24), ("Field", 30), ("Origin", 34)]
 HDR_CK = 4
+CK_FILTER_ROWS = 50000  # rows the filter covers, as on the reconciliation sheets
 ck = output_sheet("Checks", "Checks", HDR_CK, CK_COLS,
                   "ERROR: input rejected; the netting set's E* is withheld (INCOMPLETE or INVALID) or the run "
-                  "stops. WARNING: accepted with an assumption. INFO: information only.", "Checks_Header", 3)
-ck.write(4, 6, "Message", F["hdr_out_l"])
+                  "stops. WARNING: accepted with an assumption. INFO: information only. Filter by Code: "
+                  "docs/CHECK_CODES.md lists every code.", "Checks_Header", 3)
+for c, (h, _width) in enumerate(CK_COLS):
+    if h in ("Message", "Code", "Field", "Origin"):
+        ck.write(HDR_CK, 2 + c, h, F["hdr_out_l"])
+ck.autofilter(HDR_CK, 2, HDR_CK + CK_FILTER_ROWS, 2 + len(CK_COLS) - 1)
 severity = table_column(HDR_CK, CK_COLS, "Severity")
 ck.conditional_format(table_rows(HDR_CK, CK_COLS), {"type": "formula", "criteria": f'={severity}="ERROR"',
                                                     "format": F["cf_bad"]})

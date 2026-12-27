@@ -405,7 +405,10 @@ Option Private Module
     Public Const RS_STATUS      As Long = 24    'Results: status; on a TOTAL row, the VALID and withheld count
     Public Const PS_NCOLS       As Long = 18    'Positions
     Public Const LC_NCOLS       As Long = 20    'LegCalc
-    Public Const CK_NCOLS       As Long = 5     'Checks
+    Public Const CK_NCOLS       As Long = 8     'Checks
+    Public Const CK_CODE        As Long = 6     'Checks: the stable code of the rule (#373)
+    Public Const CK_FIELD       As Long = 7     'Checks: the input column or parameter concerned
+    Public Const CK_ORIGIN      As Long = 8     'Checks: the procedure that raised the line
 
 '------------------------------------------------------------------------------
 ' RECONCILIATION

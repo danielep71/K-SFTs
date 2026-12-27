@@ -31,10 +31,19 @@ def scenario(**expect: Any) -> rs.Scenario:
                        {"line": "OK", **expect})
 
 
+# A listed code for each severity, for the Checks lines of the fakes: every line names one (#373)
+CODE_OF = {"ERROR": "LEG-MV", "WARNING": "BANK-ROW", "INFO": "RUN-CLEAN"}
+
+
+def coded(row: dict[str, Any]) -> dict[str, Any]:
+    """A Checks line with a listed code of its severity and an origin, unless it names its own."""
+    return {"Code": CODE_OF.get(str(row.get("Severity")), "RUN-CLEAN"), "Origin": "Fake.Engine", **row}
+
+
 def run(line: str = "OK | REGULATORY", checks: list[dict[str, Any]] | None = None,
         results: dict[str, dict[str, Any]] | None = None,
         transactions: list[dict[str, Any]] | None = None, fx: list[dict[str, Any]] | None = None) -> rs.ScenarioRun:
-    found = rs.ScenarioRun(line, [] if checks is None else checks,
+    found = rs.ScenarioRun(line, [] if checks is None else [coded(row) for row in checks],
                            {} if results is None else results, [] if transactions is None else transactions)
     found.fx = fx
     return found
@@ -121,6 +130,24 @@ class LoadProblemTests(unittest.TestCase):
         path.write_text(path.read_text(encoding="utf-8").replace('"number": 1', '"number": 1e999', 1),
                         encoding="utf-8")
         self.assertTrue(any("not finite" in p for p in rs.load_function_cases(self.ws.root)[1]))
+
+    def test_a_check_names_a_listed_code_of_its_severity(self) -> None:
+        def unlisted(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["expect"]["checks"] = [{"severity": "ERROR", "code": "LEG-NOPE"}]
+
+        def other_severity(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["expect"]["checks"] = [{"severity": "WARNING", "code": "LEG-MV"}]
+
+        def bare(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["expect"]["checks"] = [{"severity": "ERROR"}]
+
+        def code_alone(data: dict[str, Any]) -> None:
+            data["scenarios"][0]["expect"]["checks"] = [{"severity": "ERROR", "code": "LEG-MV", "field": "Market value"}]
+        self.assertTrue(any("code 'LEG-NOPE' is not listed as ERROR" in p for p in self.scenario_problems(unlisted)))
+        self.assertTrue(any("code 'LEG-MV' is not listed as WARNING" in p
+                            for p in self.scenario_problems(other_severity)))
+        self.assertTrue(any("a check needs a severity and a text or a code" in p for p in self.scenario_problems(bare)))
+        self.assertFalse(any("check" in p for p in self.scenario_problems(code_alone)))
 
     def test_an_unknown_operation_is_a_problem_and_validate_is_kept(self) -> None:
         def unknown(data: dict[str, Any]) -> None:
@@ -480,6 +507,30 @@ class EvaluateScenarioTests(unittest.TestCase):
             self.assertFalse(rs.evaluate_scenario(scenario(checks=[{**want, **change}]),
                                                   run(checks=[self.ERROR_ROW])).passed)
 
+    def test_a_listed_check_may_give_the_code_and_the_field(self) -> None:
+        line = {**self.ERROR_ROW, "Code": "LEG-MV", "Field": "Market value"}
+        want = {"severity": "ERROR", "code": "LEG-MV", "field": "Market value"}
+        self.assertTrue(rs.evaluate_scenario(scenario(checks=[want]), run(checks=[line])).passed)
+        for change in ({"code": "LEG-CCY"}, {"field": "Currency"}):
+            failures = rs.evaluate_scenario(scenario(checks=[{**want, **change}]), run(checks=[line])).failures
+            self.assertTrue(any(f.startswith("Checks lacks ERROR code") for f in failures), failures)
+        absent = rs.evaluate_scenario(scenario(checks_absent=[want]), run(checks=[line])).failures
+        self.assertIn("Checks holds ERROR code 'LEG-MV' field 'Market value'", absent)
+
+    def test_every_line_of_checks_names_a_listed_code_of_its_severity_and_an_origin(self) -> None:
+        for line, text in (({"Code": "LEG-NOPE"}, "has code 'LEG-NOPE', not one of docs/CHECK_CODES.md"),
+                           ({"Code": None}, "has code None"),
+                           ({"Code": "TX-MATURED"}, "has code TX-MATURED, listed as WARNING"),
+                           ({"Origin": ""}, "names no origin")):
+            with self.subTest(line=line):
+                failures = rs.evaluate_scenario(scenario(), run(checks=[{**self.ERROR_ROW, **line}])).failures
+                self.assertTrue(any(f.startswith("Checks line 1 (ERROR 'Market value must be a number')") and
+                                    text in f for f in failures), failures)
+        done = run()
+        done.loads = [{"line": "LOADED | x", "checks": [{"Severity": "INFO", "Message": "Loaded", "Origin": "M.P"}]}]
+        failures = rs.evaluate_scenario(scenario(loads=[{"line": "LOADED"}]), done).failures
+        self.assertTrue(any(f.startswith("bank step 1: Checks line 1") for f in failures), failures)
+
     def test_an_unreadable_checks_table_satisfies_no_listed_check(self) -> None:
         want = {"severity": "ERROR", "contains": "x"}
         self.assertFalse(rs.evaluate_scenario(scenario(checks=[want]), rs.ScenarioRun("OK")).passed)
@@ -523,11 +574,11 @@ class EvaluateScenarioTests(unittest.TestCase):
         want = [{"line": "LOADED | 2 read", "checks": [{"severity": "WARNING", "contains": "line 3"}]}]
         warning = {"Severity": "WARNING", "Sheet": "BankNettingSets", "Message": "Row not loaded (line 3)"}
         done = run()
-        done.loads = [{"line": "LOADED | 2 read | 1 loaded | 1 rejected | text", "checks": [warning]}]
+        done.loads = [{"line": "LOADED | 2 read | 1 loaded | 1 rejected | text", "checks": [coded(warning)]}]
         self.assertTrue(rs.evaluate_scenario(scenario(loads=want), done).passed)
         done.loads[0]["checks"] = []
         self.assertFalse(rs.evaluate_scenario(scenario(loads=want), done).passed)
-        done.loads = [{"line": "REFUSED | x", "checks": [warning]}]
+        done.loads = [{"line": "REFUSED | x", "checks": [coded(warning)]}]
         self.assertFalse(rs.evaluate_scenario(scenario(loads=want), done).passed)
         done.loads = []  # a step that never ran
         self.assertFalse(rs.evaluate_scenario(scenario(loads=want), done).passed)
@@ -847,8 +898,7 @@ class FakeEngine:
         results: dict[str, dict[str, Any]] = {ns: {"Status": status} for ns, status in expect.get("statuses", {}).items()}
         for ns, value in expect.get("exposures", {}).items():
             results.setdefault(ns, {})["E* (EAD)"] = float(value)
-        checks = [{"Severity": c["severity"], "Sheet": c.get("sheet", ""), "Message": c["contains"]}
-                  for c in expect.get("checks", [])]
+        checks = [FakeEngine.line(c) for c in expect.get("checks", [])]
         transactions = [{"NettingSetID": ns} for ns, n in expect.get("transaction_rows", {}).items()
                         for _ in range(n)]
         source = f" | FX {expect['fx_source']}" if "fx_source" in expect else ""
@@ -859,16 +909,15 @@ class FakeEngine:
         for row in run.fx:
             row[rs.FX_RATE_FORMULA] = expect.get("fx_formulas", {}).get(row["Currency Code"])
         FakeEngine.reconcile(expect, run)
-        run.loads = [{"line": want["line"] + " | x", "checks": [
-            {"Severity": c["severity"], "Sheet": "", "Message": c["contains"]} for c in want.get("checks", [])]}
-            for want in expect.get("loads", [])]
+        run.loads = [{"line": want["line"] + " | x", "checks": [FakeEngine.line(c) for c in want.get("checks", [])]}
+                     for want in expect.get("loads", [])]
         run.bank = {key: FakeEngine.bank_rows(rows) for key, rows in expect.get("bank", {}).items()}
         if expect.get("dashboard"):
             run.dashboard = dashboard_shown(run, expect["dashboard"])
         run.shaded = [(str(item["rule"]), int(item["row"])) for item in expect.get("shaded", [])]
         if run.checks is not None:  # the ERROR the engine writes on the row of each shaded cell
-            run.checks += [{"Severity": "ERROR", "Sheet": rs.SHADING[rule].sheet, "Row": row,
-                            "Message": rs.SHADING[rule].message} for rule, row in run.shaded]
+            run.checks += [coded({"Severity": "ERROR", "Sheet": rs.SHADING[rule].sheet, "Row": row,
+                                  "Message": rs.SHADING[rule].message}) for rule, row in run.shaded]
         FakeEngine.text_ids(expect, run)
         if "print_header" in expect:  # the header the pattern describes, with a time stamp in its place
             run.print_header = re.sub(r"\\d\{4\}-\\d\{2\}-\\d\{2\} \\d\{2\}:\\d\{2\}:\\d\{2\}",
@@ -879,6 +928,13 @@ class FakeEngine:
         return run
 
     @staticmethod
+    def line(want: Mapping[str, Any]) -> dict[str, Any]:
+        """The Checks line a check of a case describes: its severity, text, sheet, code and field."""
+        row = {"Severity": want["severity"], "Sheet": want.get("sheet", ""), "Message": want.get("contains", "")}
+        row |= {column: want[key] for key, column in (("code", "Code"), ("field", "Field")) if key in want}
+        return coded(row)
+
+    @staticmethod
     def text_ids(expect: Mapping[str, Any], run: rs.ScenarioRun) -> None:
         """A row holding, as text, each ID the text_ids expectation names (#413)."""
         for sheet, columns in expect.get("text_ids", {}).items():
@@ -887,7 +943,7 @@ class FakeEngine:
                     if sheet == "Results" and run.results is not None:
                         run.results.setdefault(ident, {})[column] = ident
                     elif sheet == "Checks" and run.checks is not None:
-                        run.checks.append({"Severity": "INFO", "Sheet": "", "Message": "", column: ident})
+                        run.checks.append(coded({"Severity": "INFO", "Sheet": "", "Message": "", column: ident}))
                     elif sheet in ("Positions", "LegCalc"):
                         rows = run.positions if sheet == "Positions" else run.legcalc
                         if rows is not None:

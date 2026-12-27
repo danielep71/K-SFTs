@@ -214,10 +214,13 @@ and makes the run WHAT-IF.
 
 A layout change (moved column, broken workbook name, missing sheet), an
 unusable parameter or Params table, or no usable netting set stops the run; the
-problem is listed on Checks. A netting set that is not VALID has no figures on
-Results and no rows on Positions. Home and the Dashboard count the INVALID and
-INCOMPLETE netting sets as withheld beside each total, never in it, and show
-no figure when the last run did not complete (#367).
+problem is listed on Checks. Each line of Checks names its rule by a stable
+code, the field concerned and the procedure that raised it; the codes are
+listed in [CHECK_CODES.md](../CHECK_CODES.md) (#373). A netting set that is not
+VALID has no figures on Results and no rows on Positions. Home and the
+Dashboard count the INVALID and INCOMPLETE netting sets as withheld beside each
+total, never in it, and show no figure when the last run did not complete
+(#367).
 
 Below the run summary, Results says whether its figures still follow from the
 inputs (#373): *Results current* when the netting sets, the transactions and

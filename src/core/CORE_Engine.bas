@@ -104,7 +104,7 @@ Option Private Module
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -617,6 +617,9 @@ Public Sub ResetState()
 End Sub
 
 Public Sub LogMsg( _
+    ByVal Code As String, _
+    ByVal Field As String, _
+    ByVal Origin As String, _
     ByVal Severity As String, _
     ByVal SheetName As String, _
     ByVal Reference As String, _
@@ -634,6 +637,15 @@ Public Sub LogMsg( _
 '   reports through this one log.
 '
 ' INPUTS
+'   Code
+'     The stable code of the rule, listed in docs/CHECK_CODES.md.
+'
+'   Field
+'     The input column or parameter concerned; blank for none.
+'
+'   Origin
+'     The procedure that raised the message.
+'
 '   Severity
 '     SEV_ERROR, SEV_WARN or SEV_INFO.
 '
@@ -654,7 +666,8 @@ Public Sub LogMsg( _
 '
 ' BEHAVIOR
 '   - Doubles the log when it is full
-'   - Stores severity, sheet, row, reference and message
+'   - Stores severity, sheet, row, reference and message, then the code,
+'     the field and the origin (#373)
 '   - Counts ERROR and WARNING messages
 '
 ' ERROR POLICY
@@ -665,10 +678,11 @@ Public Sub LogMsg( _
 '
 ' NOTES
 '   The log is stored (field, message) so that ReDim Preserve can grow the
-'   last dimension.
+'   last dimension. tools/check_codes.py checks that every call names a
+'   listed code as a literal; only the wrappers of this module forward one.
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -691,6 +705,10 @@ Public Sub LogMsg( _
     'Store the reference and the message text
         mLog(4, mLogCount) = Reference
         mLog(5, mLogCount) = Message
+    'Store the code, the field and the origin
+        mLog(CK_CODE, mLogCount) = Code
+        mLog(CK_FIELD, mLogCount) = Field
+        mLog(CK_ORIGIN, mLogCount) = Origin
 
 '------------------------------------------------------------------------------
 ' COUNT
@@ -705,6 +723,9 @@ Public Sub LogMsg( _
 End Sub
 
 Private Sub LegError( _
+    ByVal Code As String, _
+    ByVal Field As String, _
+    ByVal Origin As String, _
     ByVal LegIndex As Long, _
     ByVal Message As String)
 '
@@ -715,8 +736,11 @@ Private Sub LegError( _
 '   Reject a leg: log an ERROR on Transactions and keep the reason for its
 '   LegCalc row. Its transaction is then rejected as a whole.
 '
+' NOTES
+'   Code, Field and Origin are passed on to LogMsg (#373).
+'
 ' UPDATED
-'   2026-10-24
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -726,12 +750,16 @@ Private Sub LegError( _
         With mLegs(LegIndex)
             .Valid = False
             .Messages = AppendText(.Messages, Message)
-            LogMsg SEV_ERROR, SH_TX, .LegID, Message & " - transaction " & .TxID & " rejected.", .Row
+            LogMsg Code, Field, Origin, SEV_ERROR, SH_TX, .LegID, Message & " - transaction " & .TxID & " rejected.", _
+                .Row
         End With
 
 End Sub
 
 Private Sub LegNote( _
+    ByVal Code As String, _
+    ByVal Field As String, _
+    ByVal Origin As String, _
     ByVal LegIndex As Long, _
     ByVal Severity As String, _
     ByVal Message As String)
@@ -743,8 +771,11 @@ Private Sub LegNote( _
 '   Log a WARNING or INFO about a leg that stays in the calculation, and
 '   keep it for its LegCalc row.
 '
+' NOTES
+'   Code, Field and Origin are passed on to LogMsg (#373).
+'
 ' UPDATED
-'   2026-10-24
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -753,12 +784,15 @@ Private Sub LegNote( _
     'Keep the remark for the LegCalc row and log it
         With mLegs(LegIndex)
             .Messages = AppendText(.Messages, Message)
-            LogMsg Severity, SH_TX, .LegID, Message, .Row
+            LogMsg Code, Field, Origin, Severity, SH_TX, .LegID, Message, .Row
         End With
 
 End Sub
 
 Private Sub NsError( _
+    ByVal Code As String, _
+    ByVal Field As String, _
+    ByVal Origin As String, _
     ByVal NsIndex As Long, _
     ByVal Message As String)
 '
@@ -769,8 +803,11 @@ Private Sub NsError( _
 '   Log an ERROR that makes a netting set INVALID, so that its E* is
 '   withheld.
 '
+' NOTES
+'   Code, Field and Origin are passed on to LogMsg (#373).
+'
 ' UPDATED
-'   2026-10-24
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -779,7 +816,7 @@ Private Sub NsError( _
     'Count the input error and log it
         With mNS(NsIndex)
             .InputErrors = .InputErrors + 1
-            LogMsg SEV_ERROR, SH_NS, .ID, Message & " - exposure withheld.", .Row
+            LogMsg Code, Field, Origin, SEV_ERROR, SH_NS, .ID, Message & " - exposure withheld.", .Row
         End With
 
 End Sub
@@ -861,7 +898,7 @@ Public Function LoadParams( _
 '   list of DaysPerYear is the one of its validation on Params (#420).
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -879,26 +916,26 @@ Public Function LoadParams( _
     'Read the reporting date; refuse a missing date or one before FIRST_ASOF
         pAsOf = ToSerial(ParamValue(PRM_ASOF))
         If pAsOf <= 0# Then
-            LogMsg SEV_ERROR, SH_PARAMS, PRM_ASOF, "Reporting date missing or not a date."
+            LogMsg "PRM-ASOF", PRM_ASOF, PROC_NAME, SEV_ERROR, SH_PARAMS, PRM_ASOF, "Reporting date missing or not a date."
             Problems = Problems + 1
         ElseIf pAsOf < FIRST_ASOF Then
-            LogMsg SEV_ERROR, SH_PARAMS, PRM_ASOF, "Reporting date before 2025-01-01 is not supported: " & _
+            LogMsg "PRM-ASOF-EARLY", PRM_ASOF, PROC_NAME, SEV_ERROR, SH_PARAMS, PRM_ASOF, "Reporting date before 2025-01-01 is not supported: " & _
                 "the CRR as amended by Regulation (EU) 2024/1623 applies from that date."
             Problems = Problems + 1
         End If
     'Read the reporting currency; refuse a code that is not 3 letters
         pRepCcy = UTxt(ParamValue(PRM_REPCCY))
         If VBA.Len(pRepCcy) <> 3 Then
-            LogMsg SEV_ERROR, SH_PARAMS, PRM_REPCCY, "Reporting currency must be a 3-letter code."
+            LogMsg "PRM-REPCCY", PRM_REPCCY, PROC_NAME, SEV_ERROR, SH_PARAMS, PRM_REPCCY, "Reporting currency must be a 3-letter code."
             Problems = Problems + 1
         End If
     'Read the regime; refuse anything but CRR
         pRegime = UTxt(ParamValue(PRM_REGIME))
         If pRegime = RG_BCBS Then
-            LogMsg SEV_ERROR, SH_PARAMS, PRM_REGIME, "Regime BCBS is not supported: CRR is the only regime."
+            LogMsg "PRM-REGIME-BCBS", PRM_REGIME, PROC_NAME, SEV_ERROR, SH_PARAMS, PRM_REGIME, "Regime BCBS is not supported: CRR is the only regime."
             Problems = Problems + 1
         ElseIf pRegime <> RG_CRR Then
-            LogMsg SEV_ERROR, SH_PARAMS, PRM_REGIME, "Regime must be CRR."
+            LogMsg "PRM-REGIME", PRM_REGIME, PROC_NAME, SEV_ERROR, SH_PARAMS, PRM_REGIME, "Regime must be CRR."
             Problems = Problems + 1
         End If
 
@@ -907,14 +944,14 @@ Public Function LoadParams( _
 '------------------------------------------------------------------------------
     'Read the days per year: one of the conventions 366, 365, 364 or 360
         If Not IsNum(ParamValue(PRM_DAYSYEAR)) Then
-            LogMsg SEV_ERROR, SH_PARAMS, PRM_DAYSYEAR, "Parameter missing or not a number."
+            LogMsg "PRM-NUMBER", PRM_DAYSYEAR, PROC_NAME, SEV_ERROR, SH_PARAMS, PRM_DAYSYEAR, "Parameter missing or not a number."
             Problems = Problems + 1
         Else
             pDaysYear = VBA.CDbl(ParamValue(PRM_DAYSYEAR))
             Select Case pDaysYear
                 Case 366#, 365#, 364#, 360#
                 Case Else
-                    LogMsg SEV_ERROR, SH_PARAMS, PRM_DAYSYEAR, _
+                    LogMsg "PRM-DAYSYEAR", PRM_DAYSYEAR, PROC_NAME, SEV_ERROR, SH_PARAMS, PRM_DAYSYEAR, _
                         "Parameter " & pDaysYear & " is not one of 366, 365, 364 or 360."
                     Problems = Problems + 1
             End Select
@@ -983,7 +1020,7 @@ Private Function NumParam( _
 '   Result is set from the cell even when it is then rejected.
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -999,17 +1036,17 @@ Private Function NumParam( _
     'Refuse a missing or non-numeric value
         Content = ParamValue(Code)
         If Not IsNum(Content) Then
-            LogMsg SEV_ERROR, SH_PARAMS, Code, "Parameter missing or not a number."
+            LogMsg "PRM-NUMBER", Code, PROC_NAME, SEV_ERROR, SH_PARAMS, Code, "Parameter missing or not a number."
             NumParam = 1
             Exit Function
         End If
     'Refuse a value outside the range, or a fraction where whole days are required
         Result = VBA.CDbl(Content)
         If Result < Lowest Or Result > Highest Then
-            LogMsg SEV_ERROR, SH_PARAMS, Code, "Parameter " & Result & " outside [" & Lowest & ", " & Highest & "]."
+            LogMsg "PRM-RANGE", Code, PROC_NAME, SEV_ERROR, SH_PARAMS, Code, "Parameter " & Result & " outside [" & Lowest & ", " & Highest & "]."
             NumParam = 1
         ElseIf WholeNumber And Result <> Int(Result) Then
-            LogMsg SEV_ERROR, SH_PARAMS, Code, "Parameter " & Result & " is not a whole number of business days."
+            LogMsg "PRM-WHOLE", Code, PROC_NAME, SEV_ERROR, SH_PARAMS, Code, "Parameter " & Result & " is not a whole number of business days."
             NumParam = 1
         End If
 
@@ -1130,7 +1167,7 @@ Public Function LoadFXTable( _
 '   The rate is read from the third column of the table.
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1158,20 +1195,20 @@ Public Function LoadFXTable( _
             Ccy = UTxt(Values(RowOffset, 1))
             Rate = Values2(RowOffset, 3)
             If IsError(Values(RowOffset, 1)) Then
-                LogMsg SEV_ERROR, SH_PARAMS, vbNullString, "FX currency holds a worksheet error value.", _
+                LogMsg "FX-CCY-ERROR", "Currency Code", PROC_NAME, SEV_ERROR, SH_PARAMS, vbNullString, "FX currency holds a worksheet error value.", _
                     FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf VBA.Len(Ccy) <> 3 Then
-                LogMsg SEV_ERROR, SH_PARAMS, Ccy, "FX currency must be a 3-letter code.", FirstRow + RowOffset - 1
+                LogMsg "FX-CCY", "Currency Code", PROC_NAME, SEV_ERROR, SH_PARAMS, Ccy, "FX currency must be a 3-letter code.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf KeyIndex(mFxIndex, Ccy) > 0 Then
-                LogMsg SEV_ERROR, SH_PARAMS, Ccy, "Currency listed twice in the FX table.", FirstRow + RowOffset - 1
+                LogMsg "FX-CCY-DUP", "Currency Code", PROC_NAME, SEV_ERROR, SH_PARAMS, Ccy, "Currency listed twice in the FX table.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf Not IsNum(Rate) Then
-                LogMsg SEV_ERROR, SH_PARAMS, Ccy, "FX rate missing or not a number.", FirstRow + RowOffset - 1
+                LogMsg "FX-RATE", "Units of ccy per 1 unit of reporting ccy", PROC_NAME, SEV_ERROR, SH_PARAMS, Ccy, "FX rate missing or not a number.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf VBA.CDbl(Rate) <= 0# Then
-                LogMsg SEV_ERROR, SH_PARAMS, Ccy, "FX rate must be above 0.", FirstRow + RowOffset - 1
+                LogMsg "FX-RATE-ZERO", "Units of ccy per 1 unit of reporting ccy", PROC_NAME, SEV_ERROR, SH_PARAMS, Ccy, "FX rate must be above 0.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             Else
                 mFxCount = mFxCount + 1
@@ -1192,10 +1229,10 @@ Public Function LoadFXTable( _
     'Require the reporting currency in the table with the rate 1
         Position = KeyIndex(mFxIndex, pRepCcy)
         If Position = 0 Then
-            LogMsg SEV_ERROR, SH_PARAMS, pRepCcy, "Reporting currency not in the FX table."
+            LogMsg "FX-REPCCY", PRM_REPCCY, PROC_NAME, SEV_ERROR, SH_PARAMS, pRepCcy, "Reporting currency not in the FX table."
             Problems = Problems + 1
         ElseIf Abs(mFxRate(Position) - 1#) > 0.0000001 Then
-            LogMsg SEV_ERROR, SH_PARAMS, pRepCcy, "Rate of the reporting currency must be 1 (found " & _
+            LogMsg "FX-REPCCY-RATE", "Units of ccy per 1 unit of reporting ccy", PROC_NAME, SEV_ERROR, SH_PARAMS, pRepCcy, "Rate of the reporting currency must be 1 (found " & _
                 VBA.CStr(mFxRate(Position)) & "): rates are units of the currency per 1 unit of the reporting " & _
                 "currency, so that of the reporting currency is 1. After a change of the reporting currency, " & _
                 "accept the rebase of the FX table the workbook offers, or divide every rate by that of the " & _
@@ -1260,7 +1297,7 @@ Public Function LoadHaircutTable( _
 '   CRE22.49; CRR Art. 224 Tables 1 and 3.
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1290,20 +1327,20 @@ Public Function LoadHaircutTable( _
             Value = Values2(RowOffset, HC_H10)
             Regimes = UTxt(Values(RowOffset, HC_REGIMES))
             If IsError(Values(RowOffset, HC_KEY)) Then
-                LogMsg SEV_ERROR, SH_PARAMS, vbNullString, "Haircut key holds a worksheet error value.", _
+                LogMsg "HC-KEY-ERROR", "HC_Key", PROC_NAME, SEV_ERROR, SH_PARAMS, vbNullString, "Haircut key holds a worksheet error value.", _
                     FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf KeyIndex(mHcIndex, Key) > 0 Then
-                LogMsg SEV_ERROR, SH_PARAMS, Key, "Haircut key listed twice.", FirstRow + RowOffset - 1
+                LogMsg "HC-KEY-DUP", "HC_Key", PROC_NAME, SEV_ERROR, SH_PARAMS, Key, "Haircut key listed twice.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf Not IsNum(Value) Then
-                LogMsg SEV_ERROR, SH_PARAMS, Key, "Haircut missing or not a number.", FirstRow + RowOffset - 1
+                LogMsg "HC-VALUE", "Haircut H10", PROC_NAME, SEV_ERROR, SH_PARAMS, Key, "Haircut missing or not a number.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf VBA.CDbl(Value) < 0# Or VBA.CDbl(Value) > 1# Then
-                LogMsg SEV_ERROR, SH_PARAMS, Key, "Haircut must be between 0 and 1.", FirstRow + RowOffset - 1
+                LogMsg "HC-RANGE", "Haircut H10", PROC_NAME, SEV_ERROR, SH_PARAMS, Key, "Haircut must be between 0 and 1.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf Regimes <> RG_BOTH And Regimes <> RG_CRR Then
-                LogMsg SEV_ERROR, SH_PARAMS, Key, "Regimes must be BOTH or CRR: CRR is the only regime.", _
+                LogMsg "HC-REGIMES", "Regimes", PROC_NAME, SEV_ERROR, SH_PARAMS, Key, "Regimes must be BOTH or CRR: CRR is the only regime.", _
                     FirstRow + RowOffset - 1
                 Problems = Problems + 1
             Else
@@ -1322,7 +1359,7 @@ Public Function LoadHaircutTable( _
         Loop
     'Refuse an empty table
         If mHcCount = 0 And Problems = 0 Then
-            LogMsg SEV_ERROR, SH_PARAMS, NM_HC_TABLE, "Haircut table is empty."
+            LogMsg "HC-EMPTY", vbNullString, PROC_NAME, SEV_ERROR, SH_PARAMS, NM_HC_TABLE, "Haircut table is empty."
             Problems = 1
         End If
     'Pass only when no row was rejected
@@ -1384,7 +1421,7 @@ Public Function LoadRiskWeightTable( _
 '   illustrative (D7). The QCCP class is refused.
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1414,20 +1451,20 @@ Public Function LoadRiskWeightTable( _
             Value = Values2(RowOffset, RW_WEIGHT)
             Regimes = UTxt(Values(RowOffset, RW_REGIMES))
             If IsError(Values(RowOffset, RW_KEY)) Then
-                LogMsg SEV_ERROR, SH_PARAMS, vbNullString, "Risk-weight key holds a worksheet error value.", _
+                LogMsg "RW-KEY-ERROR", "RW_Key", PROC_NAME, SEV_ERROR, SH_PARAMS, vbNullString, "Risk-weight key holds a worksheet error value.", _
                     FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf KeyIndex(mRwIndex, Key) > 0 Then
-                LogMsg SEV_ERROR, SH_PARAMS, Key, "Risk-weight key listed twice.", FirstRow + RowOffset - 1
+                LogMsg "RW-KEY-DUP", "RW_Key", PROC_NAME, SEV_ERROR, SH_PARAMS, Key, "Risk-weight key listed twice.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf Not IsNum(Value) Then
-                LogMsg SEV_ERROR, SH_PARAMS, Key, "Risk weight missing or not a number.", FirstRow + RowOffset - 1
+                LogMsg "RW-VALUE", "Risk weight", PROC_NAME, SEV_ERROR, SH_PARAMS, Key, "Risk weight missing or not a number.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf VBA.CDbl(Value) < 0# Or VBA.CDbl(Value) > 12.5 Then
-                LogMsg SEV_ERROR, SH_PARAMS, Key, "Risk weight must be between 0 and 12.5.", FirstRow + RowOffset - 1
+                LogMsg "RW-RANGE", "Risk weight", PROC_NAME, SEV_ERROR, SH_PARAMS, Key, "Risk weight must be between 0 and 12.5.", FirstRow + RowOffset - 1
                 Problems = Problems + 1
             ElseIf Regimes <> RG_BOTH And Regimes <> RG_CRR Then
-                LogMsg SEV_ERROR, SH_PARAMS, Key, "Regimes must be BOTH or CRR: CRR is the only regime.", _
+                LogMsg "RW-REGIMES", "Regimes", PROC_NAME, SEV_ERROR, SH_PARAMS, Key, "Regimes must be BOTH or CRR: CRR is the only regime.", _
                     FirstRow + RowOffset - 1
                 Problems = Problems + 1
             Else
@@ -1446,7 +1483,7 @@ Public Function LoadRiskWeightTable( _
         Loop
     'Refuse an empty table
         If mRwCount = 0 And Problems = 0 Then
-            LogMsg SEV_ERROR, SH_PARAMS, NM_RW_TABLE, "Risk-weight table is empty."
+            LogMsg "RW-EMPTY", vbNullString, PROC_NAME, SEV_ERROR, SH_PARAMS, NM_RW_TABLE, "Risk-weight table is empty."
             Problems = 1
         End If
     'Pass only when no row was rejected
@@ -1579,7 +1616,7 @@ Public Sub ClassifyRun()
 '   None
 '
 ' UPDATED
-'   2026-10-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1613,7 +1650,7 @@ Public Sub ClassifyRun()
     'Count every risk weight override as a difference
         For NettingSetIndex = 1 To mNsCount
             If mNS(NettingSetIndex).HasRWOverride Then
-                Deviation SH_NS, mNS(NettingSetIndex).ID, "Risk weight override " & _
+                Deviation "WHATIF-RW-OVERRIDE", "Risk weight override", PROC_NAME, SH_NS, mNS(NettingSetIndex).ID, "Risk weight override " & _
                     mNS(NettingSetIndex).RWOverride & "."
             End If
         Next NettingSetIndex
@@ -1641,15 +1678,20 @@ Private Sub CompareParam( _
 '   Differences up to 1E-9 are treated as equal.
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-27
 '------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "CORE_Engine.CompareParam"
 
 '------------------------------------------------------------------------------
 ' COMPARE
 '------------------------------------------------------------------------------
     'Record a difference beyond the tolerance
         If Abs(Actual - Reference) > 0.000000001 Then
-            Deviation SH_PARAMS, Code, "Parameter " & Actual & " differs from " & Reference & " in " & _
+            Deviation "WHATIF-PARAM", Code, PROC_NAME, SH_PARAMS, Code, "Parameter " & Actual & " differs from " & Reference & " in " & _
                 REF_SET_ID & "."
         End If
 
@@ -1703,7 +1745,7 @@ Private Sub CompareTable( _
 '   Values are compared with a tolerance of 1E-9.
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1729,12 +1771,12 @@ Private Sub CompareTable( _
             KeyAdd Seen, Parts(0), RowIndex + 1
             Position = KeyIndex(Lookup, Parts(0))
             If Position = 0 Then
-                Deviation SH_PARAMS, Parts(0), TableName & ": reference row missing."
+                Deviation "WHATIF-TABLE-MISSING", vbNullString, PROC_NAME, SH_PARAMS, Parts(0), TableName & ": reference row missing."
             ElseIf Abs(Values(Position) - Val(Parts(1))) > 0.000000001 Then
-                Deviation SH_PARAMS, Parts(0), TableName & ": " & Values(Position) & " differs from " & _
+                Deviation "WHATIF-TABLE-VALUE", vbNullString, PROC_NAME, SH_PARAMS, Parts(0), TableName & ": " & Values(Position) & " differs from " & _
                     Parts(1) & " in " & REF_SET_ID & "."
             ElseIf Regimes(Position) <> RG_BOTH Then
-                Deviation SH_PARAMS, Parts(0), TableName & ": row limited to " & Regimes(Position) & "."
+                Deviation "WHATIF-TABLE-REGIME", "Regimes", PROC_NAME, SH_PARAMS, Parts(0), TableName & ": row limited to " & Regimes(Position) & "."
             End If
         Next RowIndex
 
@@ -1744,13 +1786,16 @@ Private Sub CompareTable( _
     'Record each table row that is not in the reference set
         For RowIndex = 1 To RowCount
             If KeyIndex(Seen, Keys(RowIndex)) = 0 Then
-                Deviation SH_PARAMS, Keys(RowIndex), TableName & ": row not in " & REF_SET_ID & "."
+                Deviation "WHATIF-TABLE-EXTRA", vbNullString, PROC_NAME, SH_PARAMS, Keys(RowIndex), TableName & ": row not in " & REF_SET_ID & "."
             End If
         Next RowIndex
 
 End Sub
 
 Private Sub Deviation( _
+    ByVal Code As String, _
+    ByVal Field As String, _
+    ByVal Origin As String, _
     ByVal SheetName As String, _
     ByVal Reference As String, _
     ByVal Message As String)
@@ -1761,8 +1806,11 @@ Private Sub Deviation( _
 ' PURPOSE
 '   Count one difference from the regulatory set and list it as INFO.
 '
+' NOTES
+'   Code, Field and Origin are passed on to LogMsg (#373).
+'
 ' UPDATED
-'   2026-10-24
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1770,7 +1818,7 @@ Private Sub Deviation( _
 '------------------------------------------------------------------------------
     'Count the difference and log it
         mDeviations = mDeviations + 1
-        LogMsg SEV_INFO, SheetName, Reference, "WHAT-IF: " & Message
+        LogMsg Code, Field, Origin, SEV_INFO, SheetName, Reference, "WHAT-IF: " & Message
 
 End Sub
 
@@ -1831,7 +1879,7 @@ Public Function LoadNettingSets( _
 '   None
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1848,7 +1896,7 @@ Public Function LoadNettingSets( _
 '------------------------------------------------------------------------------
     'Stop when no row holds data
         If BlockRows(Block) = 0 Then
-            LogMsg SEV_ERROR, SH_NS, vbNullString, "No netting sets entered."
+            LogMsg "NS-NONE", vbNullString, PROC_NAME, SEV_ERROR, SH_NS, vbNullString, "No netting sets entered."
             Exit Function
         End If
     'Allocate the netting sets
@@ -1863,10 +1911,10 @@ Public Function LoadNettingSets( _
                 ID = SafeStr(Block(BlockRow, NS_ID))
                 Existing = KeyIndex(mNsIndex, ID)
                 If VBA.Len(ID) = 0 Then
-                    LogMsg SEV_ERROR, SH_NS, vbNullString, "Netting-set ID missing: row not read.", _
+                    LogMsg "NS-ID-MISSING", "NettingSetID", PROC_NAME, SEV_ERROR, SH_NS, vbNullString, "Netting-set ID missing: row not read.", _
                         FirstRow + BlockRow - 1
                 ElseIf Existing > 0 Then
-                    NsError Existing, "Netting-set ID also entered on row " & (FirstRow + BlockRow - 1)
+                    NsError "NS-ID-DUP", "NettingSetID", PROC_NAME, Existing, "Netting-set ID also entered on row " & (FirstRow + BlockRow - 1)
                 Else
                     mNsCount = mNsCount + 1
                     KeyAdd mNsIndex, ID, mNsCount
@@ -1876,7 +1924,7 @@ Public Function LoadNettingSets( _
         Next BlockRow
     'Stop when no netting set could be read
         If mNsCount = 0 Then
-            LogMsg SEV_ERROR, SH_NS, vbNullString, "No usable netting set."
+            LogMsg "NS-NONE-USABLE", vbNullString, PROC_NAME, SEV_ERROR, SH_NS, vbNullString, "No usable netting set."
             Exit Function
         End If
     'Report success
@@ -1935,7 +1983,7 @@ Private Sub ReadNettingSet( _
 '   r is the row in Block, not the sheet row.
 '
 ' UPDATED
-'   2026-10-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1960,24 +2008,24 @@ Private Sub ReadNettingSet( _
             If TryBool(Block(r, NS_MNA), False, Flag) And Not IsBlankCell(Block(r, NS_MNA)) Then
                 .MNA = Flag
             Else
-                NsError NsIndex, "Eligible master netting agreement must be Y or N"
+                NsError "NS-FLAG", "Eligible master netting agreement", PROC_NAME, NsIndex, "Eligible master netting agreement must be Y or N"
             End If
         'Read the settlement currency; the reporting currency by default
             .SettleCcy = UTxt(Block(r, NS_SETTLE))
             If VBA.Len(.SettleCcy) = 0 Then
                 .SettleCcy = pRepCcy
             ElseIf KeyIndex(mFxIndex, .SettleCcy) = 0 Then
-                NsError NsIndex, "Settlement currency " & .SettleCcy & " not in the FX table"
+                NsError "NS-SETTLE", "Settlement ccy", PROC_NAME, NsIndex, "Settlement currency " & .SettleCcy & " not in the FX table"
             End If
         'Read the regime; the Params regime by default and when it is refused
             .Regime = UTxt(Block(r, NS_REGIME))
             If VBA.Len(.Regime) = 0 Then
                 .Regime = pRegime
             ElseIf .Regime = RG_BCBS Then
-                NsError NsIndex, "Regime BCBS is not supported: CRR is the only regime"
+                NsError "NS-REGIME-BCBS", "Regime override", PROC_NAME, NsIndex, "Regime BCBS is not supported: CRR is the only regime"
                 .Regime = pRegime
             ElseIf .Regime <> RG_CRR Then
-                NsError NsIndex, "Regime override must be blank or CRR"
+                NsError "NS-REGIME", "Regime override", PROC_NAME, NsIndex, "Regime override must be blank or CRR"
                 .Regime = pRegime
             End If
 
@@ -1989,9 +2037,9 @@ Private Sub ReadNettingSet( _
             Select Case .CptyClass
                 Case CC_SOV, CC_INST, CC_CORP
                 Case CC_QCCP
-                    NsError NsIndex, "Counterparty class QCCP is not supported: exposures to CCPs are out of scope"
+                    NsError "NS-CLASS-QCCP", "Counterparty class", PROC_NAME, NsIndex, "Counterparty class QCCP is not supported: exposures to CCPs are out of scope"
                 Case Else
-                    NsError NsIndex, "Counterparty class must be SOV, INST or CORP"
+                    NsError "NS-CLASS", "Counterparty class", PROC_NAME, NsIndex, "Counterparty class must be SOV, INST or CORP"
             End Select
         'Read the CQS, which must be blank or a whole number from 1 to 6
             If Not IsBlankCell(Block(r, NS_CQS)) Then
@@ -2001,7 +2049,7 @@ Private Sub ReadNettingSet( _
                     Number = 0#
                 End If
                 If Number < 1# Or Number > 6# Or Number <> Int(Number) Then
-                    NsError NsIndex, "Counterparty CQS must be blank or a whole number from 1 to 6"
+                    NsError "NS-CQS", "Counterparty CQS", PROC_NAME, NsIndex, "Counterparty CQS must be blank or a whole number from 1 to 6"
                 Else
                     .CQS = VBA.CLng(Number)
                 End If
@@ -2011,10 +2059,10 @@ Private Sub ReadNettingSet( _
             If .CptyClass = CC_INST And .CQS = 0 Then
                 If VBA.InStr(1, " " & SCRA_GRADES & " ", " " & .SCRA & " ", vbBinaryCompare) = 0 Or _
                     VBA.Len(.SCRA) = 0 Then
-                    NsError NsIndex, "Unrated institution: SCRA grade must be A, A_ENH, B or C"
+                    NsError "NS-SCRA", "SCRA grade", PROC_NAME, NsIndex, "Unrated institution: SCRA grade must be A, A_ENH, B or C"
                 End If
             ElseIf VBA.Len(.SCRA) > 0 Then
-                LogMsg SEV_WARN, SH_NS, .ID, "SCRA grade ignored: it applies to unrated institutions only.", .Row
+                LogMsg "NS-SCRA-IGNORED", "SCRA grade", PROC_NAME, SEV_WARN, SH_NS, .ID, "SCRA grade ignored: it applies to unrated institutions only.", .Row
             End If
 
 '------------------------------------------------------------------------------
@@ -2024,44 +2072,44 @@ Private Sub ReadNettingSet( _
             .RemarginBD = 1#
             If TryDbl(Block(r, NS_FREQ), 1#, Number) Then
                 If Number < 1# Then
-                    NsError NsIndex, "Remargin frequency must be 1 business day or more"
+                    NsError "NS-FREQ-RANGE", "Remargin frequency N_R", PROC_NAME, NsIndex, "Remargin frequency must be 1 business day or more"
                 ElseIf Number <> Int(Number) Then
-                    NsError NsIndex, "Remargin frequency must be a whole number of business days"
+                    NsError "NS-FREQ-WHOLE", "Remargin frequency N_R", PROC_NAME, NsIndex, "Remargin frequency must be a whole number of business days"
                 Else
                     .RemarginBD = Number
                 End If
             Else
-                NsError NsIndex, "Remargin frequency must be a number"
+                NsError "NS-FREQ-NUMBER", "Remargin frequency N_R", PROC_NAME, NsIndex, "Remargin frequency must be a number"
             End If
         'Read the large-or-illiquid flag
             If TryBool(Block(r, NS_LARGE), False, Flag) Then
                 .LargeOrIlliquid = Flag
             Else
-                NsError NsIndex, ">5,000 trades or illiquid collateral must be Y or N"
+                NsError "NS-FLAG", ">5,000 trades or illiquid collateral", PROC_NAME, NsIndex, ">5,000 trades or illiquid collateral must be Y or N"
             End If
         'Read the margin disputes flag
             If TryBool(Block(r, NS_DISPUTE), False, Flag) Then
                 .Disputes = Flag
             Else
-                NsError NsIndex, "Margin disputes must be Y or N"
+                NsError "NS-FLAG", "Margin disputes", PROC_NAME, NsIndex, "Margin disputes must be Y or N"
             End If
         'Read the holding period override: whole business days, 0 or more
             If TryDbl(Block(r, NS_HOLDOVR), 0#, Number) Then
                 If Number < 0# Then
-                    NsError NsIndex, "Holding period override must be 0 or more"
+                    NsError "NS-HOLD-RANGE", "Holding period override", PROC_NAME, NsIndex, "Holding period override must be 0 or more"
                 ElseIf Number <> Int(Number) Then
-                    NsError NsIndex, "Holding period override must be a whole number of business days"
+                    NsError "NS-HOLD-WHOLE", "Holding period override", PROC_NAME, NsIndex, "Holding period override must be a whole number of business days"
                 Else
                     .HoldingOverride = Number
                 End If
             Else
-                NsError NsIndex, "Holding period override must be a number"
+                NsError "NS-HOLD-NUMBER", "Holding period override", PROC_NAME, NsIndex, "Holding period override must be a number"
             End If
         'Read the zero-haircut flag
             If TryBool(Block(r, NS_ZEROHC), False, Flag) Then
                 .ZeroHaircut = Flag
             Else
-                NsError NsIndex, "0% haircut conditions met must be Y or N"
+                NsError "NS-FLAG", "0% haircut conditions met", PROC_NAME, NsIndex, "0% haircut conditions met must be Y or N"
             End If
 
 '------------------------------------------------------------------------------
@@ -2071,13 +2119,13 @@ Private Sub ReadNettingSet( _
             If Not IsBlankCell(Block(r, NS_RWOVR)) Then
                 If TryDbl(Block(r, NS_RWOVR), 0#, Number) Then
                     If Number < 0# Or Number > 12.5 Then
-                        NsError NsIndex, "Risk weight override must be between 0 and 12.5"
+                        NsError "NS-RW-RANGE", "Risk weight override", PROC_NAME, NsIndex, "Risk weight override must be between 0 and 12.5"
                     Else
                         .HasRWOverride = True
                         .RWOverride = Number
                     End If
                 Else
-                    NsError NsIndex, "Risk weight override must be a number"
+                    NsError "NS-RW-NUMBER", "Risk weight override", PROC_NAME, NsIndex, "Risk weight override must be a number"
                 End If
             End If
         End With
@@ -2090,7 +2138,7 @@ Private Sub ReadNettingSet( _
     'fields already reject it, so for them this is a second message
         Found = ErrorColumns(Block, r, NS_HEADERS, 0)
         If VBA.Len(Found) > 0 Then
-            NsError NsIndex, "Worksheet error value in: " & Found
+            NsError "NS-ERROR-VALUE", Found, PROC_NAME, NsIndex, "Worksheet error value in: " & Found
         End If
 
 End Sub
@@ -2146,7 +2194,7 @@ Public Sub LoadLegs( _
 '   The comment column does not count as data.
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2161,7 +2209,7 @@ Public Sub LoadLegs( _
 '------------------------------------------------------------------------------
     'Stop when no row holds data
         If BlockRows(Block) = 0 Then
-            LogMsg SEV_WARN, SH_TX, vbNullString, "No transactions entered."
+            LogMsg "TX-NONE", vbNullString, PROC_NAME, SEV_WARN, SH_TX, vbNullString, "No transactions entered."
             Exit Sub
         End If
     'Allocate the legs
@@ -2234,7 +2282,7 @@ Private Sub ReadLeg( _
 '   messages.
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2259,9 +2307,9 @@ Private Sub ReadLeg( _
         'Refuse a missing or repeated leg ID; index the leg otherwise
             If VBA.Len(.LegID) = 0 Then
                 .LegID = "(row " & SheetRow & ")"
-                LegError LegIndex, "Leg ID missing"
+                LegError "LEG-ID-MISSING", "LegID", PROC_NAME, LegIndex, "Leg ID missing"
             ElseIf KeyIndex(mLegIndex, .LegID) > 0 Then
-                LegError LegIndex, "Leg ID entered twice"
+                LegError "LEG-ID-DUP", "LegID", PROC_NAME, LegIndex, "Leg ID entered twice"
             Else
                 KeyAdd mLegIndex, .LegID, LegIndex
             End If
@@ -2269,12 +2317,12 @@ Private Sub ReadLeg( _
             If VBA.Len(.TxID) = 0 Then
                 .TxID = "(row " & SheetRow & ")"
                 .TxKey = VBA.UCase$(.TxID)
-                LegError LegIndex, "Transaction ID missing"
+                LegError "LEG-TX-MISSING", "TransactionID", PROC_NAME, LegIndex, "Transaction ID missing"
             End If
         'Attach the leg to its netting set
             .NsIndex = KeyIndex(mNsIndex, SafeStr(Block(r, TX_NS)))
             If .NsIndex = 0 Then
-                LegError LegIndex, "Netting set '" & SafeStr(Block(r, TX_NS)) & "' not on NettingSets"
+                LegError "LEG-NS", "NettingSetID", PROC_NAME, LegIndex, "Netting set '" & SafeStr(Block(r, TX_NS)) & "' not on NettingSets"
             End If
 
 '------------------------------------------------------------------------------
@@ -2285,13 +2333,13 @@ Private Sub ReadLeg( _
             Select Case .TxType
                 Case TT_REPO, TT_REVREPO, TT_SECLEND, TT_SECBORROW, TT_MARGINLEND
                 Case Else
-                    LegError LegIndex, "Transaction type '" & .TxType & "' is not REPO, REVREPO, SECLEND, " & _
+                    LegError "LEG-TYPE", "Transaction type", PROC_NAME, LegIndex, "Transaction type '" & .TxType & "' is not REPO, REVREPO, SECLEND, " & _
                         "SECBORROW or MARGINLEND"
             End Select
         'Require a start date
             .StartSerial = ToSerial(Block(r, TX_START))
             If .StartSerial <= 0# Then
-                LegError LegIndex, "Start date missing or not a date"
+                LegError "LEG-START", "Start date", PROC_NAME, LegIndex, "Start date missing or not a date"
             End If
         'Read the maturity date; blank means open
             If IsBlankCell(Block(r, TX_MAT)) Then
@@ -2299,9 +2347,9 @@ Private Sub ReadLeg( _
             Else
                 .MatSerial = ToSerial(Block(r, TX_MAT))
                 If .MatSerial <= 0# Then
-                    LegError LegIndex, "Maturity date not a date"
+                    LegError "LEG-MAT", "Maturity date", PROC_NAME, LegIndex, "Maturity date not a date"
                 ElseIf .StartSerial > 0# And .MatSerial < .StartSerial Then
-                    LegError LegIndex, "Maturity date before the start date"
+                    LegError "LEG-MAT-ORDER", "Maturity date", PROC_NAME, LegIndex, "Maturity date before the start date"
                 End If
             End If
         'Set the sign from the side
@@ -2311,7 +2359,7 @@ Private Sub ReadLeg( _
             ElseIf .Side = SD_RECEIVED Then
                 .Sign = -1
             Else
-                LegError LegIndex, "Side must be LENT or RECEIVED"
+                LegError "LEG-SIDE", "Side", PROC_NAME, LegIndex, "Side must be LENT or RECEIVED"
             End If
         End With
 
@@ -2327,12 +2375,12 @@ Private Sub ReadLeg( _
                 .MarketValue = VBA.CDbl(Block(r, TX_MV))
             End If
             If .MarketValue <= 0# Then
-                LegError LegIndex, "Market value must be a number above 0"
+                LegError "LEG-MV", "Market value", PROC_NAME, LegIndex, "Market value must be a number above 0"
             End If
         'Value the leg in the reporting currency
             .Ccy = UTxt(Block(r, TX_CCY))
             If FXRate(.Ccy) = 0# Then
-                LegError LegIndex, "Currency '" & .Ccy & "' not in the FX table"
+                LegError "LEG-CCY", "Currency", PROC_NAME, LegIndex, "Currency '" & .Ccy & "' not in the FX table"
             Else
                 .Value = .MarketValue / FXRate(.Ccy)
             End If
@@ -2351,7 +2399,7 @@ Private Sub ReadLeg( _
     'An error value would read as a blank cell and take the field's default
         Found = ErrorColumns(Block, r, TX_HEADERS, TX_COMMENT)
         If VBA.Len(Found) > 0 Then
-            LegError LegIndex, "Worksheet error value in: " & Found
+            LegError "LEG-ERROR-VALUE", Found, PROC_NAME, LegIndex, "Worksheet error value in: " & Found
         End If
     'Find the haircut of a valid leg
         If mLegs(LegIndex).Valid Then
@@ -2482,7 +2530,7 @@ Private Sub ReadLegAsset( _
 '   Cash, gold and other assets need no further field.
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2502,14 +2550,14 @@ Private Sub ReadLegAsset( _
             Select Case .Asset
                 Case AT_CASH, AT_DEBT, AT_EQUITY, AT_GOLD, AT_FUND, AT_OTHER
                 Case Else
-                    LegError LegIndex, "Asset type '" & .Asset & "' is not CASH, DEBT, EQUITY, GOLD, FUND or OTHER"
+                    LegError "LEG-ASSET", "Asset type", PROC_NAME, LegIndex, "Asset type '" & .Asset & "' is not CASH, DEBT, EQUITY, GOLD, FUND or OTHER"
                     Exit Sub
             End Select
         'Require an issue ID for every non-cash leg
             If .Asset <> AT_CASH Then
                 .IssueKey = UTxt(Block(r, TX_ISSUE))
                 If VBA.Len(.IssueKey) = 0 Then
-                    LegError LegIndex, "Issue ID missing: every non-cash leg names its issue"
+                    LegError "LEG-ISSUE", "Issue ID", PROC_NAME, LegIndex, "Issue ID missing: every non-cash leg names its issue"
                 End If
             End If
 
@@ -2523,21 +2571,21 @@ Private Sub ReadLegAsset( _
                     Select Case .Issuer
                         Case IS_SOV, IS_INST, IS_CORP, IS_SEC
                         Case Else
-                            LegError LegIndex, "Issuer type must be SOV, INST, CORP or SEC"
+                            LegError "LEG-ISSUER", "Issuer type", PROC_NAME, LegIndex, "Issuer type must be SOV, INST, CORP or SEC"
                     End Select
                     If Not IsBlankCell(Block(r, TX_CQS)) Then
                         Number = ToDbl(Block(r, TX_CQS), -1#)
                         If Number < 1# Or Number > 6# Or Number <> Int(Number) Then
-                            LegError LegIndex, "Issue CQS must be blank or a whole number from 1 to 6"
+                            LegError "LEG-CQS", "Issue CQS", PROC_NAME, LegIndex, "Issue CQS must be blank or a whole number from 1 to 6"
                         Else
                             .CQS = VBA.CLng(Number)
                         End If
                     End If
                     .SecMatSerial = ToSerial(Block(r, TX_SECMAT))
                     If .SecMatSerial <= 0# Then
-                        LegError LegIndex, "Security maturity date missing or not a date"
+                        LegError "LEG-SECMAT", "Security maturity date", PROC_NAME, LegIndex, "Security maturity date missing or not a date"
                     ElseIf .SecMatSerial <= pAsOf Then
-                        LegError LegIndex, "Security matured on or before the reporting date"
+                        LegError "LEG-SECMAT-PAST", "Security maturity date", PROC_NAME, LegIndex, "Security matured on or before the reporting date"
                     Else
                         .ResidualYears = (.SecMatSerial - pAsOf) / pDaysYear
                     End If
@@ -2550,18 +2598,18 @@ Private Sub ReadLegAsset( _
                     Select Case .Listing
                         Case EL_MAIN, EL_LISTED, EL_OTHER
                         Case Else
-                            LegError LegIndex, "Equity listing must be MAIN, LISTED or OTHER"
+                            LegError "LEG-LISTING", "Equity listing", PROC_NAME, LegIndex, "Equity listing must be MAIN, LISTED or OTHER"
                     End Select
                 Case AT_FUND
                     If TryDbl(Block(r, TX_FUNDH), -1#, Number) Then
                         If Number < 0# Or Number > 1# Then
-                            LegError LegIndex, "Fund haircut H10 must be between 0 and 1 (look-through or " & _
+                            LegError "LEG-FUNDH-RANGE", "Fund haircut H10", PROC_NAME, LegIndex, "Fund haircut H10 must be between 0 and 1 (look-through or " & _
                                 "the highest haircut the fund may invest in)"
                         Else
                             .FundH10 = Number
                         End If
                     Else
-                        LegError LegIndex, "Fund haircut H10 must be a number"
+                        LegError "LEG-FUNDH-NUMBER", "Fund haircut H10", PROC_NAME, LegIndex, "Fund haircut H10 must be a number"
                     End If
                 Case Else
                     'Cash, gold and other assets need no further field
@@ -2619,7 +2667,7 @@ Private Sub FindHaircut( _
 '   CRE22.45, 22.49, 22.54; CRR Art. 196, 197, 198(1), 224(1), (4)-(6).
 '
 ' UPDATED
-'   2026-10-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -2672,7 +2720,7 @@ Private Sub FindHaircut( _
                         Case Else
                             If .Issuer = IS_INST Then
                                 Band = "CQS23"
-                                LegNote LegIndex, SEV_INFO, "Unrated institution debt treated as CQS 2-3: the " & _
+                                LegNote "LEG-INST-UNRATED", "Issue CQS", PROC_NAME, LegIndex, SEV_INFO, "Unrated institution debt treated as CQS 2-3: the " & _
                                     "conditions of CRE22.34(3)(b) / CRR Art. 197(4) are assumed met"
                             End If
                     End Select
@@ -2706,11 +2754,11 @@ Private Sub FindHaircut( _
             ElseIf .Sign > 0 Then
                 .Recognised = True
                 .H10 = pNonElig
-                LegNote LegIndex, SEV_INFO, "Not eligible as collateral: lent with the haircut " & _
+                LegNote "LEG-NONELIG-LENT", vbNullString, PROC_NAME, LegIndex, SEV_INFO, "Not eligible as collateral: lent with the haircut " & _
                     "NonEligibleHaircut " & Format$(pNonElig, "0%")
             Else
                 .Recognised = False
-                LegNote LegIndex, SEV_WARN, "Not eligible as collateral: received but not recognised"
+                LegNote "LEG-NONELIG-RECEIVED", vbNullString, PROC_NAME, LegIndex, SEV_WARN, "Not eligible as collateral: received but not recognised"
             End If
         End With
 
@@ -2917,8 +2965,13 @@ Private Sub CheckSameTransaction( _
 '     Index in mLegs of the further leg.
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-27
 '------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME As String = "CORE_Engine.CheckSameTransaction"
 
 '------------------------------------------------------------------------------
 ' COMPARE
@@ -2926,12 +2979,12 @@ Private Sub CheckSameTransaction( _
     'Reject the leg at the first field that differs from the first leg
         With mLegs(i)
             If .NsIndex <> mTx(t).NsIndex Then
-                LegError i, "Netting set differs from the transaction's first leg (row " & mTx(t).FirstRow & ")"
+                LegError "LEG-TX-NS", "NettingSetID", PROC_NAME, i, "Netting set differs from the transaction's first leg (row " & mTx(t).FirstRow & ")"
             ElseIf .TxType <> mTx(t).TxType Then
-                LegError i, "Transaction type differs from the transaction's first leg (row " & _
+                LegError "LEG-TX-TYPE", "Transaction type", PROC_NAME, i, "Transaction type differs from the transaction's first leg (row " & _
                     mTx(t).FirstRow & ")"
             ElseIf .StartSerial <> mTx(t).StartSerial Or .MatSerial <> mTx(t).MatSerial Then
-                LegError i, "Start or maturity date differs from the transaction's first leg (row " & _
+                LegError "LEG-TX-DATES", vbNullString, PROC_NAME, i, "Start or maturity date differs from the transaction's first leg (row " & _
                     mTx(t).FirstRow & ")"
             End If
         End With
@@ -3052,7 +3105,7 @@ Private Sub CheckTransaction( _
 '   further here.
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3077,14 +3130,14 @@ Private Sub CheckTransaction( _
         'Reject a transaction without a leg lent or a leg received
             If .LentCount = 0 Or .ReceivedCount = 0 Then
                 .Rejected = True
-                LogMsg SEV_ERROR, SH_TX, Reference, "Transaction needs at least one leg LENT and one RECEIVED - " & _
+                LogMsg "TX-SIDES", "Side", PROC_NAME, SEV_ERROR, SH_TX, Reference, "Transaction needs at least one leg LENT and one RECEIVED - " & _
                     "transaction rejected.", .FirstRow
                 Exit Sub
             End If
         'Without netting, reject legs lent in several currencies
             If Not mNS(.NsIndex).MNA And .LentCcy = "*" Then
                 .Rejected = True
-                LogMsg SEV_ERROR, SH_TX, Reference, "Without an eligible master netting agreement the legs lent " & _
+                LogMsg "TX-CCY-LENT", "Currency", PROC_NAME, SEV_ERROR, SH_TX, Reference, "Without an eligible master netting agreement the legs lent " & _
                     "must share one currency - transaction rejected.", .FirstRow
                 Exit Sub
             End If
@@ -3096,17 +3149,17 @@ Private Sub CheckTransaction( _
             Select Case .TxType
                 Case TT_REPO, TT_SECLEND
                     If .LentNonCash = 0 Then
-                        LogMsg SEV_WARN, SH_TX, Reference, .TxType & " without a security lent: check the type " & _
+                        LogMsg "TX-TYPE-SIDES", "Transaction type", PROC_NAME, SEV_WARN, SH_TX, Reference, .TxType & " without a security lent: check the type " & _
                             "or the sides.", .FirstRow
                     End If
                 Case TT_REVREPO, TT_MARGINLEND
                     If .LentNonCash > 0 Then
-                        LogMsg SEV_WARN, SH_TX, Reference, .TxType & " with a security lent: check the type " & _
+                        LogMsg "TX-TYPE-SIDES", "Transaction type", PROC_NAME, SEV_WARN, SH_TX, Reference, .TxType & " with a security lent: check the type " & _
                             "or the sides.", .FirstRow
                     End If
                 Case TT_SECBORROW
                     If .ReceivedNonCash = 0 Then
-                        LogMsg SEV_WARN, SH_TX, Reference, "SECBORROW without a security received: check the " & _
+                        LogMsg "TX-TYPE-SIDES", "Transaction type", PROC_NAME, SEV_WARN, SH_TX, Reference, "SECBORROW without a security received: check the " & _
                             "type or the sides.", .FirstRow
                     End If
                 Case Else
@@ -3114,7 +3167,7 @@ Private Sub CheckTransaction( _
             End Select
         'Warn when the transaction matured before the reporting date
             If .MatSerial > 0# And .MatSerial < pAsOf Then
-                LogMsg SEV_WARN, SH_TX, Reference, "Maturity date before the reporting date: the transaction " & _
+                LogMsg "TX-MATURED", "Maturity date", PROC_NAME, SEV_WARN, SH_TX, Reference, "Maturity date before the reporting date: the transaction " & _
                     "is still calculated.", .FirstRow
             End If
 
@@ -3276,7 +3329,7 @@ Private Sub CheckZeroHaircut()
 '   CRE22.60, 22.36-22.37; CRR Art. 227.
 '
 ' UPDATED
-'   2026-10-29
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3342,9 +3395,9 @@ Private Sub CheckZeroHaircut()
         For Ns = 1 To mNsCount
             If mNS(Ns).ZeroHaircut Then
                 If VBA.Len(Failures(Ns)) > 0 Then
-                    NsError Ns, "0% haircut declared but its conditions are not met: " & Failures(Ns)
+                    NsError "NS-ZEROHC-UNMET", "0% haircut conditions met", PROC_NAME, Ns, "0% haircut declared but its conditions are not met: " & Failures(Ns)
                 Else
-                    LogMsg SEV_INFO, SH_NS, mNS(Ns).ID, "0% haircut applied: the conditions on the " & _
+                    LogMsg "NS-ZEROHC-APPLIED", "0% haircut conditions met", PROC_NAME, SEV_INFO, SH_NS, mNS(Ns).ID, "0% haircut applied: the conditions on the " & _
                         "0% risk weight of the securities, the counterparty, documentation and " & _
                         "settlement are taken as declared.", mNS(Ns).Row
                 End If
@@ -3389,7 +3442,7 @@ Private Sub CheckIssues()
 '   The signature is built by ReadLeg.
 '
 ' UPDATED
-'   2026-10-24
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3414,7 +3467,7 @@ Private Sub CheckIssues()
                 If First = 0 Then
                     KeyAdd Seen, Key, LegIndex
                 ElseIf mLegs(First).Signature <> mLegs(LegIndex).Signature Then
-                    NsError mLegs(LegIndex).NsIndex, "Issue " & mLegs(LegIndex).IssueKey & _
+                    NsError "NS-ISSUE-DIFFERS", vbNullString, PROC_NAME, mLegs(LegIndex).NsIndex, "Issue " & mLegs(LegIndex).IssueKey & _
                         " is described differently on legs " & mLegs(First).LegID & " and " & mLegs(LegIndex).LegID
                 End If
             End If
@@ -3461,7 +3514,7 @@ Private Sub CheckHoldingOverride( _
 '   Disputes are left out of the minimum compared.
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3490,7 +3543,7 @@ Private Sub CheckHoldingOverride( _
                 "CORE_Formulas.HoldingPeriod")
         'Warn when the override is below it
             If .HoldingOverride < Minimum Then
-                LogMsg SEV_WARN, SH_NS, .ID, "Holding period override " & .HoldingOverride & _
+                LogMsg "NS-HOLD-BELOW", "Holding period override", PROC_NAME, SEV_WARN, SH_NS, .ID, "Holding period override " & .HoldingOverride & _
                     " BD is below the minimum " & Minimum & " BD and is not used.", .Row
             End If
         End With
@@ -3543,7 +3596,7 @@ Private Sub FindRiskWeight( _
 '   illustrative (D7). The QCCP class is refused.
 '
 ' UPDATED
-'   2026-10-30
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -3587,7 +3640,7 @@ Private Sub FindRiskWeight( _
         'Use an override instead of the table
             If .HasRWOverride Then
                 .RiskWeight = .RWOverride
-                LogMsg SEV_WARN, SH_NS, .ID, "Risk weight override " & Format$(.RWOverride, "0.0%") & _
+                LogMsg "NS-RW-OVERRIDE", "Risk weight override", PROC_NAME, SEV_WARN, SH_NS, .ID, "Risk weight override " & Format$(.RWOverride, "0.0%") & _
                     " used instead of " & .RWKey & ".", .Row
                 .RWKey = .RWKey & " (override)"
                 Exit Sub
@@ -3599,7 +3652,7 @@ Private Sub FindRiskWeight( _
         'Look the key up for the regime of the netting set
             Position = TableRow(mRwIndex, mRwRegimes, .RWKey, .Regime)
             If Position = 0 Then
-                NsError Ns, "Risk-weight key " & .RWKey & " not in the risk-weight table for " & .Regime
+                NsError "NS-RW-KEY", vbNullString, PROC_NAME, Ns, "Risk-weight key " & .RWKey & " not in the risk-weight table for " & .Regime
             Else
                 .RiskWeight = mRwValues(Position)
             End If
@@ -4953,8 +5006,10 @@ Public Function ChecksRows( _
 '   message.
 '
 ' BEHAVIOR
-'   - Fills "No issues found." when nothing was logged
-'   - Otherwise transposes the log into one row per message
+'   - Fills "No issues found." when nothing was logged, with the code
+'     RUN-CLEAN (#373)
+'   - Otherwise transposes the log into one row per message, its code,
+'     field and origin included
 '
 ' ERROR POLICY
 '   Errors are not handled here; they reach the caller.
@@ -4966,7 +5021,7 @@ Public Function ChecksRows( _
 '   The log is stored (field, message) and transposed for the sheet.
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -4985,6 +5040,8 @@ Public Function ChecksRows( _
             ReDim Block(1 To 1, 1 To CK_NCOLS)
             Block(1, 1) = SEV_INFO
             Block(1, 5) = "No issues found."
+            Block(1, CK_CODE) = "RUN-CLEAN"
+            Block(1, CK_ORIGIN) = PROC_NAME
             ChecksRows = 1
             Exit Function
         End If

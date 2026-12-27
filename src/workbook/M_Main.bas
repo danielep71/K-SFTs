@@ -5863,7 +5863,7 @@ Private Sub ClearAllOutputs()
 '
 ' DEPENDENCIES
 '   M_Sheets: ClearOutputBlock, GetSheet, OutputFirstRow, NamedCell,
-'   ClearRunInputs; M_Reconcile.ClearReconciliations
+'   ShowAllRows, ClearRunInputs; M_Reconcile.ClearReconciliations
 '
 ' UPDATED
 '   2026-12-27
@@ -5882,6 +5882,9 @@ Private Sub ClearAllOutputs()
         ClearOutputBlock GetSheet(SH_POSITIONS), OutputFirstRow(SH_POSITIONS), PS_NCOLS
         ClearOutputBlock GetSheet(SH_LEGCALC), OutputFirstRow(SH_LEGCALC), LC_NCOLS
         ClearOutputBlock GetSheet(SH_CHECKS), OutputFirstRow(SH_CHECKS), CK_NCOLS
+    'Show the rows a filter on Checks hides, so that the next lines are seen
+    '(#373)
+        ShowAllRows GetSheet(SH_CHECKS)
     'Empty the two reconciliation sheets
         M_Reconcile.ClearReconciliations "Outputs cleared " & Format$(Now, "yyyy-mm-dd hh:mm:ss") & "."
     'Forget the inputs of the last run, so that the status line of Results
