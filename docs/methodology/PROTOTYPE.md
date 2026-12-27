@@ -223,18 +223,17 @@ Below the run summary, Results says whether its figures still follow from the
 inputs (#373): *Results current* when the netting sets, the transactions and
 the Params sheet (parameters and tables) are as the last completed run read
 them, and *OUT OF DATE*, shaded, after an edit of any of them; the next run
-makes it current again. The comparison is made by formulas, so it holds with
-macros disabled: hidden cells to the right of the Results table fingerprint
-each input column (the comments excepted), down to the last row in use, and
-the Params sheet, and the run keeps a copy of the fingerprint it read. The line is blank when no run
+makes it current again. A completed run keeps a copy of the inputs in hidden
+columns to the right of the Results table; formulas compare every input cell
+with its copy, so the line holds with macros disabled. A number is compared by
+value, a text exactly (case included), and a number, a text and a Boolean are
+never equal; the comments are not compared. The line is blank when no run
 completed since the outputs were last cleared (Validate inputs, a stopped run,
 Clear outputs). It detects an edit, not a manipulation: it is no security
 feature, rows typed below the formatted ones (200 netting sets, 5,000 legs)
-are not covered, a change in the middle of a text that keeps its length is
-seen up to 144 characters for an ID or a name and 40 for a code (16 and 4 at
-either end on Params), a column holding an error value reads the same until
-the error is gone, and with manual calculation an edit shows on the line only
-after a recalculation (F9); the buttons bring it up to date themselves.
+are not covered, an error value replaced by another one reads the same, and
+with manual calculation an edit shows on the line only after a recalculation
+(F9); the buttons bring it up to date themselves.
 
 <a id="regulatory-parameter-set"></a>
 

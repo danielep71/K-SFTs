@@ -27,7 +27,7 @@ Option Private Module
 '   Provides GetSheet, TableCell, NamedCell, TableHeaderName,
 '   TableHeaderRow, TableFirstRow, OutputFirstRow, TableRange, UsedLastRow,
 '   LastDataRowAny, GetParam, ClearOutputBlock, WriteBlock,
-'   FormatColumns, InputsFingerprint and StoreRunInputs.
+'   FormatColumns, StoreRunInputs and ClearRunInputs.
 '
 ' ERROR POLICY
 '   NamedCell contains the expected lookup error and reports "not found"
@@ -969,118 +969,53 @@ End Sub
 '
 '------------------------------------------------------------------------------
 '
-'                              INPUT FINGERPRINT
+'                            INPUTS OF THE LAST RUN
 '
 '------------------------------------------------------------------------------
 '
 
-Public Function InputsFingerprint() As Variant
+Public Sub StoreRunInputs()
 
 '
 '------------------------------------------------------------------------------
-'                    READ THE FINGERPRINT OF THE INPUTS NOW
+'                    KEEP A COPY OF THE INPUTS THE RUN READ
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Return the values of the cells named NM_INPUTS_LIVE, recalculated: the
-'   fingerprint of the inputs as they are now.
+'   Copy the netting sets, the transactions and the Params sheet into the
+'   hidden cells of Results named NM_ATRUN_NS, NM_ATRUN_TX and
+'   NM_ATRUN_PARAMS, and mark the copy as kept in NM_INPUTS_ATRUN.
 '
 ' WHY THIS EXISTS
-'   A completed run keeps the fingerprint of the inputs it read, so that
-'   the status line of Results says OUT OF DATE after an edit (#373).
+'   The status line of Results compares, by formula, every input cell with
+'   its copy: equal, the results are current; different, OUT OF DATE
+'   (#373). The comparison needs no macro, so it holds with macros disabled.
 '
 ' INPUTS
 '   None
 '
 ' RETURNS
-'   The two rows of the fingerprint, as an array of Value2; Empty when the
-'   name is missing or the cells cannot be read.
-'
-' BEHAVIOR
-'   Recalculates the sheet of the cells, so that a workbook in manual
-'   calculation gives the inputs of now, and reads them.
-'
-' ERROR POLICY
-'   Never raises: a workbook without the cells has no fingerprint, and its
-'   run goes on without one.
-'
-' DEPENDENCIES
-'   ThisWorkbook.Names; CORE_Config for NM_INPUTS_LIVE.
-'
-' NOTES
-'   Read at the start of a run, before any output is written. The sheet is
-'   recalculated rather than the range: a range is recalculated without
-'   its precedents, and the fingerprint reads the count of rows in use from
-'   cells of the same sheet.
-'
-' UPDATED
-'   2026-12-27
-'------------------------------------------------------------------------------
-
-'------------------------------------------------------------------------------
-' DECLARE
-'------------------------------------------------------------------------------
-    Const PROC_NAME             As String = "M_Sheets.InputsFingerprint"
-
-    Dim Target                  As Range        'The fingerprint cells
-
-'------------------------------------------------------------------------------
-' READ
-'------------------------------------------------------------------------------
-    'Locate the cells; stop with Empty when the name is missing
-        On Error Resume Next
-        Set Target = ThisWorkbook.Names(NM_INPUTS_LIVE).RefersToRange
-        Err.Clear
-        If Target Is Nothing Then
-            On Error GoTo 0
-            Exit Function
-        End If
-    'Recalculate their sheet and read their values, best effort
-        Target.Worksheet.Calculate
-        Err.Clear
-        InputsFingerprint = Target.Value2
-        If Err.Number <> 0 Then
-            InputsFingerprint = Empty
-        End If
-    'Restore normal error handling
-        On Error GoTo 0
-
-End Function
-
-Public Sub StoreRunInputs( _
-    ByVal Fingerprint As Variant)
-'
-'------------------------------------------------------------------------------
-'                   KEEP THE FINGERPRINT OF THE INPUTS READ
-'------------------------------------------------------------------------------
-' PURPOSE
-'   Write a fingerprint read by InputsFingerprint into the cells named
-'   NM_INPUTS_ATRUN, or clear them when it is Empty.
-'
-' WHY THIS EXISTS
-'   The status line of Results compares these cells with the fingerprint
-'   of now: equal, the results are current; different, OUT OF DATE (#373).
-'
-' INPUTS
-'   Fingerprint
-'     The fingerprint of the inputs the run read; Empty to clear the cells.
-'
-' RETURNS
 '   Nothing
 '
 ' BEHAVIOR
-'   Writes the array as it was read, or clears the cells, so that the
-'   status line shows nothing.
+'   - Reads each input block from its first data cell (the row after the
+'     header of NettingSets and Transactions, C1 of Params), as many rows
+'     and columns as its copy
+'   - Writes a text as "T:" and the text, so that an ID made only of digits
+'     stays a text, an error value as "E:", a number or a Boolean as it is
+'   - Writes 1 in NM_INPUTS_ATRUN
 '
 ' ERROR POLICY
-'   Never raises: the status line is informative. A missing name leaves
-'   nothing to write.
+'   Best effort, never raises: the status line is informative. A missing
+'   name or table skips its block; the copy is then incomplete and the line
+'   says OUT OF DATE, never current by mistake.
 '
 ' DEPENDENCIES
-'   ThisWorkbook.Names; CORE_Config for NM_INPUTS_ATRUN.
+'   NamedCell, TableFirstRow, GetSheet; CORE_Config for the names, sheet
+'   names and COL_OFFSET.
 '
 ' NOTES
-'   Cleared with the outputs, and written only by a run that completed and
-'   wrote its results.
+'   Called by M_Engine.Calculate when a run completed and wrote its
+'   results; the inputs do not change during a run.
 '
 ' UPDATED
 '   2026-12-27
@@ -1091,27 +1026,155 @@ Public Sub StoreRunInputs( _
 '------------------------------------------------------------------------------
     Const PROC_NAME             As String = "M_Sheets.StoreRunInputs"
 
-    Dim Target                  As Range        'The cells of the last run
+    Dim Flag                    As Range        'The cell that says a copy was kept
 
 '------------------------------------------------------------------------------
-' WRITE
+' COPY
 '------------------------------------------------------------------------------
-    'Locate the cells; stop when the name is missing
+    'Copy each block, best effort
         On Error Resume Next
-        Set Target = ThisWorkbook.Names(NM_INPUTS_ATRUN).RefersToRange
+        CopyInputBlock NM_ATRUN_NS, GetSheet(SH_NS).Cells(TableFirstRow(SH_NS), COL_OFFSET + 1)
         Err.Clear
-        If Target Is Nothing Then
-            On Error GoTo 0
-            Exit Sub
-        End If
-    'Write the fingerprint, or clear the cells, best effort
-        If VBA.IsEmpty(Fingerprint) Then
-            Target.ClearContents
-        Else
-            Target.Value2 = Fingerprint
+        CopyInputBlock NM_ATRUN_TX, GetSheet(SH_TX).Cells(TableFirstRow(SH_TX), COL_OFFSET + 1)
+        Err.Clear
+        CopyInputBlock NM_ATRUN_PARAMS, ThisWorkbook.Names(NM_INPUTS_PARAMS).RefersToRange.Cells(1, 1)
+        Err.Clear
+    'Say that a copy was kept
+        Set Flag = NamedCell(NM_INPUTS_ATRUN)
+        If Not Flag Is Nothing Then
+            Flag.Value2 = 1
         End If
         Err.Clear
     'Restore normal error handling
         On Error GoTo 0
+
+End Sub
+
+Public Sub ClearRunInputs()
+
+'
+'------------------------------------------------------------------------------
+'                      FORGET THE INPUTS OF THE LAST RUN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Empty the copy of the inputs kept by StoreRunInputs and the cell that
+'   says it was kept.
+'
+' WHY THIS EXISTS
+'   Without a completed run the status line of Results must show nothing:
+'   it is cleared with the outputs, by a run before it starts, Validate
+'   inputs and Clear outputs (#373).
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Clears the contents of the three copies and of NM_INPUTS_ATRUN.
+'
+' ERROR POLICY
+'   Best effort, never raises; a missing name is skipped.
+'
+' DEPENDENCIES
+'   ThisWorkbook.Names; CORE_Config for the names.
+'
+' NOTES
+'   None
+'
+' UPDATED
+'   2026-12-27
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Sheets.ClearRunInputs"
+
+    Dim NameText                As Variant      'Each name cleared
+
+'------------------------------------------------------------------------------
+' CLEAR
+'------------------------------------------------------------------------------
+    'Clear the flag first, so that the line goes blank even if a copy stays
+        On Error Resume Next
+        For Each NameText In Array(NM_INPUTS_ATRUN, NM_ATRUN_NS, NM_ATRUN_TX, NM_ATRUN_PARAMS)
+            ThisWorkbook.Names(VBA.CStr(NameText)).RefersToRange.ClearContents
+            Err.Clear
+        Next NameText
+    'Restore normal error handling
+        On Error GoTo 0
+
+End Sub
+
+Private Sub CopyInputBlock( _
+    ByVal CopyName As String, _
+    ByVal FirstCell As Range)
+'
+'------------------------------------------------------------------------------
+'                             COPY ONE INPUT BLOCK
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Copy the block that starts at FirstCell, as large as the cells named
+'   CopyName, into them, a text as "T:" and the text and an error value as
+'   "E:".
+'
+' ERROR POLICY
+'   Errors propagate to StoreRunInputs, which skips the block. A block
+'   without an error value makes SpecialCells raise; that error is cleared.
+'
+' UPDATED
+'   2026-12-27
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Sheets.CopyInputBlock"
+
+    Dim Target                  As Range        'The copy
+    Dim Values                  As Variant      'The values of the block
+    Dim Block                   As Range        'The block copied
+    Dim Errors                  As Range        'Its cells holding an error value
+    Dim ErrorCell               As Range        'Each of them
+    Dim Kind                    As Variant      'Constants, then formulas
+    Dim RowIndex                As Long         'Row of the block
+    Dim ColIndex                As Long         'Column of the block
+
+'------------------------------------------------------------------------------
+' COPY
+'------------------------------------------------------------------------------
+    'Read the block, as large as its copy
+        Set Target = ThisWorkbook.Names(CopyName).RefersToRange
+        Set Block = FirstCell.Resize(Target.Rows.Count, Target.Columns.Count)
+        Values = Block.Value2
+    'Mark the texts and the error values
+        For RowIndex = 1 To UBound(Values, 1)
+            For ColIndex = 1 To UBound(Values, 2)
+                If VBA.IsError(Values(RowIndex, ColIndex)) Then
+                    Values(RowIndex, ColIndex) = "E:"
+                ElseIf VBA.VarType(Values(RowIndex, ColIndex)) = vbString Then
+                    Values(RowIndex, ColIndex) = "T:" & Values(RowIndex, ColIndex)
+                End If
+            Next ColIndex
+        Next RowIndex
+    'Mark the error values found by kind too, where Value2 does not return
+    'them as errors (LibreOffice returns 0); none found raises, which is
+    'cleared
+        For Each Kind In Array(xlCellTypeConstants, xlCellTypeFormulas)
+            Set Errors = Nothing
+            On Error Resume Next
+            Set Errors = Block.SpecialCells(Kind, xlErrors)
+            Err.Clear
+            On Error GoTo 0
+            If Not Errors Is Nothing Then
+                For Each ErrorCell In Errors.Cells
+                    Values(ErrorCell.Row - Block.Row + 1, ErrorCell.Column - Block.Column + 1) = "E:"
+                Next ErrorCell
+            End If
+        Next Kind
+    'Write the copy
+        Target.Value2 = Values
 
 End Sub

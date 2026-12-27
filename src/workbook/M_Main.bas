@@ -5863,7 +5863,7 @@ Private Sub ClearAllOutputs()
 '
 ' DEPENDENCIES
 '   M_Sheets: ClearOutputBlock, GetSheet, OutputFirstRow, NamedCell,
-'   StoreRunInputs; M_Reconcile.ClearReconciliations
+'   ClearRunInputs; M_Reconcile.ClearReconciliations
 '
 ' UPDATED
 '   2026-12-27
@@ -5886,7 +5886,7 @@ Private Sub ClearAllOutputs()
         M_Reconcile.ClearReconciliations "Outputs cleared " & Format$(Now, "yyyy-mm-dd hh:mm:ss") & "."
     'Forget the inputs of the last run, so that the status line of Results
     'shows nothing (#373)
-        StoreRunInputs Empty
+        ClearRunInputs
 
 '------------------------------------------------------------------------------
 ' WRITE RUN SUMMARY
@@ -5920,8 +5920,9 @@ Private Sub RefreshSummaries()
 '   In manual calculation mode Excel does not recalculate them when an
 '   operation rewrites the outputs they read, and restoring the mode does
 '   not either; they would show the state and figures of the run before.
-'   The status line compares the fingerprint a run keeps with the one
-'   M_Sheets.InputsFingerprint recalculated at its start (#373).
+'   The status line compares the inputs with the copy a run keeps (#373);
+'   its sheet is recalculated, so that the counts of changed cells it adds
+'   are brought up to date before it.
 '
 ' ERROR POLICY
 '   Best effort: a missing sheet or name or a failed recalculation is
@@ -5941,8 +5942,8 @@ Private Sub RefreshSummaries()
 '------------------------------------------------------------------------------
     'Skip what cannot be recalculated
         On Error Resume Next
-    'The status line of Results
-        ThisWorkbook.Names(NM_RESULTS_STATUS).RefersToRange.Calculate
+    'The status line of Results and the counts it adds
+        ThisWorkbook.Names(NM_RESULTS_STATUS).RefersToRange.Worksheet.Calculate
         Err.Clear
     'Each sheet after the sheets it reads
         For Each SheetName In VBA.Split(SH_SUMMARIES, ",")

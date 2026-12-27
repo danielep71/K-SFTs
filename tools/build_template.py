@@ -934,88 +934,70 @@ name("Results_RunInfo", "Results", 3, 2)
 res.write(2, 2, "Withheld netting sets (INVALID, INCOMPLETE) are shaded; totals add VALID netting sets. "
           "The risk weight, RWA and own funds are illustrative: only E* is supported.", F["note"])
 
-# Out of date (#373). Hidden cells beyond the table fingerprint, by formula, every input the run reads: one
-# column of cells for each input column of NettingSets and Transactions (the comment excepted), and one for the
-# Params sheet as a whole. Row 1 sums the text of the cells (length and characters, weighted by position) and
-# marks the cells holding a number, so that 0 and an empty cell differ; row 2 sums their numbers (weighted by
-# row). Neither reads a number as text, so the decimal separator of the machine changes nothing. A run copies rows 1-2 into rows 3-4 (M_Engine.Calculate); the status line compares
-# them, by formula, so that it holds with macros disabled. A column of its own for each input column means an
-# edit recalculates one cell, not the whole fingerprint. A block holding an error value (a formula typed into an
-# input) reads -1 until the error is gone.
+# Out of date (#373). A completed run copies the inputs it read into hidden columns of Results, to the right of
+# the table (M_Sheets.StoreRunInputs): the netting sets, the transactions (the comment aside) and the Params sheet,
+# a text as "T:" and the text, so that no ID made of digits becomes a number, an error value as "E:". One array
+# formula per input column counts, by formula, the cells that differ from the copy: a number by value, a text
+# exactly (EXACT tells the case), a Boolean, a number and a text always apart. The status line adds them, so it
+# holds with macros disabled, and shows nothing until the cell Inputs_AtRun says that a copy was kept. An input
+# column is read in a window of its formatted rows anchored on its first data row, so that a row inserted or
+# deleted shows as a change and the next run copies the same window.
 FP_FIRST_COL = 2 + len(RS_COLS) + 2  # two blank columns after the table
-FP_TEXT_FIRST, FP_TEXT_LAST = 16, 4  # characters read from the start and from the end of a text on Params
-# Characters read from the start and from the end of each cell of an input column: every character of an ID or
-# a name up to 144, of a code up to 40 (#373)
-FP_CHARS = {"in_txt": (128, 16)}
-FP_CHARS_CODE = (32, 8)
+FP_SNAP_COL = FP_FIRST_COL + len(NS_COLS) + len(TX_COLS) + 2  # the copy, after the counts
+FP_PARAMS_LAST_ROW = FX_ROWS.last + 1  # the Params window: C1 down to the end of the FX table
 
 
-def fp_presence(block: str) -> str:
-    """The cells of a block that hold a number or a Boolean, and the TRUE ones, weighted by row: zero and an empty
-    cell differ, and so do TRUE and FALSE, which SUMPRODUCT leaves out of a range in Excel."""
-    return f"SUMPRODUCT((ISNUMBER({block})+2*ISLOGICAL({block})+4*({block}=TRUE))*(MOD(ROW({block}),17)+1))"
+def fp_window(sheet: str, first_col: int, last_col: int, first_row: int, rows: int) -> str:
+    """A block of an input sheet: as many rows and columns as its copy, from its first data cell, which moves
+    with the rows and columns inserted above or to its left."""
+    cols = f"${xl_col_to_name(first_col)}:${xl_col_to_name(last_col)}"
+    anchor = f"ROW({sheet}!${xl_col_to_name(first_col)}${first_row})"
+    return (f"INDEX({sheet}!{cols},{anchor},1):"
+            f"INDEX({sheet}!{cols},{anchor}+{rows - 1},{last_col - first_col + 1})")
 
 
-def fp_text(block: str, two_d: bool = False) -> str:
-    """Sum over the text cells of a block: length and characters, weighted by position, row and column. The
-    text is padded, so that no character read is past its end (CODE of an empty text is an error in Excel)."""
-    terms = [f"LEN({block})"]
-    weight = 2
-    for k in range(1, FP_TEXT_FIRST + 1):
-        terms.append(f'{weight}*CODE(MID({block}&"{" " * FP_TEXT_FIRST}",{k},1))')
-        weight += 1
-    for k in range(1, FP_TEXT_LAST + 1):
-        terms.append(f'{weight}*CODE(LEFT(RIGHT("{" " * FP_TEXT_LAST}"&{block},{k}),1))')
-        weight += 1
-    place = f"(MOD(ROW({block}),13)+1)" + (f"*(MOD(COLUMN({block}),11)+1)" if two_d else "")
-    return (f"=IFERROR(SUMPRODUCT(ISTEXT({block})*{place}*(" + "+".join(terms) + f"))+{fp_presence(block)},-1)")
+def fp_changes(live: str, copy: str) -> str:
+    """The cells of a block that differ from their copy (an array formula)."""
+    a, b = live, copy
+    same = (f'IF(ISERROR({a}),--({b}<>"E:"),IF(ISLOGICAL({a})<>ISLOGICAL({b}),1,IF(ISNUMBER({a})<>ISNUMBER({b}),1,'
+            f'IF(ISNUMBER({a})+ISLOGICAL({a}),--({a}<>{b}),--NOT(EXACT(IF(ISTEXT({a}),"T:"&{a},""),{b}&""))))))')
+    return f"{{=SUM(IFERROR({same},1))}}"
 
 
-def fp_column_text(block: str, first: int, last: int) -> str:
-    """Sum over the text cells of an input column: its length, its first characters and its last ones, each
-    weighted by its position, against an array of positions, so that a cell is read in one expression."""
-    head = "{" + ",".join(str(k) for k in range(1, first + 1)) + "}"
-    tail = "{" + ",".join(str(k) for k in range(1, last + 1)) + "}"
-    chars = (f'SUMPRODUCT(ISTEXT({block})*(MOD(ROW({block}),13)+1)*CODE(MID({block}&REPT(" ",{first}),{head},1))'
-             f'*({head}+1))')
-    ends = (f'SUMPRODUCT(ISTEXT({block})*(MOD(ROW({block}),11)+1)*CODE(MID(REPT(" ",{last})&{block},'
-            f'LEN({block})+{tail},1))*({tail}+{first + 1}))')
-    size = f"SUMPRODUCT(ISTEXT({block})*(MOD(ROW({block}),13)+1)*LEN({block}))"
-    return f"=IFERROR({size}+{chars}+{ends}+{fp_presence(block)},-1)"
+def fp_copy(first_col: int, rows: int, cols: int) -> str:
+    return (f"Results!${xl_col_to_name(first_col)}$1:"
+            f"${xl_col_to_name(first_col + cols - 1)}${rows}")
 
 
-def fp_number(block: str, two_d: bool = False) -> str:
-    """Sum over the number cells of a block, weighted by row (and column): a text counts as zero."""
-    place = f"(MOD(ROW({block}),7)+1)" + (f"*(MOD(COLUMN({block}),5)+1)" if two_d else f"+0*COLUMN({block})")
-    return f"=IFERROR(SUMPRODUCT({block},{place}),-1)"
+FP_BLOCKS = [("NettingSets", HDR_NS + 2, NS_ROWS, len(NS_COLS)),
+             ("Transactions", HDR_TX + 2, TX_ROWS, len(TX_COLS) - 1),  # the comment is the last column
+             ("Params", 1, FP_PARAMS_LAST_ROW, FX_HIDDEN_COL - 1)]
 
 
-# Only the rows down to the last one in use in a column are read, so that the cost follows the portfolio, not the
-# 5,000 formatted rows. Each column finds its own last row, so that an edit recalculates its column alone.
+def fp_blocks() -> tuple[int, int]:
+    """Write the counts and name the copies; return the column after the last count and after the copy."""
+    count, snap = FP_FIRST_COL, FP_SNAP_COL
+    for sheet, first_row, rows, cols in FP_BLOCKS:
+        wb.define_name(f"Inputs_AtRun_{sheet}", "=" + fp_copy(snap, rows, cols))
+        if sheet == "Params":  # one count for the whole sheet
+            live = fp_window(sheet, 2, 1 + cols, first_row, rows)
+            res.write_array_formula(0, count, 0, count, fp_changes(live, fp_copy(snap, rows, cols)), None, 0)
+            wb.define_name("Inputs_Params", f"=Params!$C$1:${xl_col_to_name(1 + cols)}${rows}")
+            count += 1
+        else:
+            for c in range(cols):
+                live = fp_window(sheet, 2 + c, 2 + c, first_row, rows)
+                res.write_array_formula(0, count, 0, count, fp_changes(live, fp_copy(snap + c, rows, 1)), None, 0)
+                count += 1
+        snap += cols
+    return count, snap
 
 
-def fp_column(sheet: str, header: int, rows: int, col: int) -> str:
-    """One input column, from its first data row down to its last row in use."""
-    letter = xl_col_to_name(2 + col)
-    first = f"{sheet}!${letter}${header + 2}"
-    whole = f"{first}:${letter}${header + 1 + rows}"
-    return f"{first}:INDEX({whole},MAX(1,SUMPRODUCT(MAX((LEN({whole})>0)*(ROW({whole})-{header + 1})))))"
-
-
-FP_BLOCKS = [(fp_column("NettingSets", HDR_NS, NS_ROWS, c), col[2]) for c, col in enumerate(NS_COLS)]
-FP_BLOCKS += [(fp_column("Transactions", HDR_TX, TX_ROWS, c), col[2]) for c, col in enumerate(TX_COLS)
-              if col[3] != "comment"]
-FP_PARAMS = f"Params!$C$1:${xl_col_to_name(FX_HIDDEN_COL)}${FX_ROWS.last + 1}"
-for i, (block, kind) in enumerate(FP_BLOCKS):
-    res.write_formula(0, FP_FIRST_COL + i, fp_column_text(block, *FP_CHARS.get(kind, FP_CHARS_CODE)), None, 0)
-    res.write_formula(1, FP_FIRST_COL + i, fp_number(block), None, 0)
-res.write_formula(0, FP_FIRST_COL + len(FP_BLOCKS), fp_text(FP_PARAMS, True), None, 0)
-res.write_formula(1, FP_FIRST_COL + len(FP_BLOCKS), fp_number(FP_PARAMS, True), None, 0)
-FP_LAST_COL = FP_FIRST_COL + len(FP_BLOCKS)
-res.set_column(FP_FIRST_COL, FP_LAST_COL, 4, None, {"hidden": True})
-wb.define_name("Inputs_Live", f"=Results!${xl_col_to_name(FP_FIRST_COL)}$1:${xl_col_to_name(FP_LAST_COL)}$2")
-wb.define_name("Inputs_AtRun", f"=Results!${xl_col_to_name(FP_FIRST_COL)}$3:${xl_col_to_name(FP_LAST_COL)}$4")
-res.write_formula(4, 2, '=IF(COUNT(Inputs_AtRun)=0,"",IF(SUMPRODUCT(--(Inputs_Live<>Inputs_AtRun))=0,'
+fp_count, fp_snap = fp_blocks()
+res.set_column(FP_FIRST_COL, fp_snap - 1, 4, None, {"hidden": True})
+wb.define_name("Inputs_Changes", f"=Results!${xl_col_to_name(FP_FIRST_COL)}$1:${xl_col_to_name(fp_count - 1)}$1")
+name("Inputs_AtRun", "Results", 1, FP_FIRST_COL)
+res.write_formula(4, 2, '=IF(LEN(Inputs_AtRun)=0,"",IF(SUM(Inputs_Changes)=0,'
                   '"Results current: the inputs, tables and parameters are as the last run read them.",'
                   '"OUT OF DATE: an input, a table or a parameter changed after the last run; press Run SFT."))',
                   F["runinfo"], "")

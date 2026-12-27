@@ -144,7 +144,8 @@
       "contains": "Market value must be a number above 0",
       "sheet": "Transactions"
      }
-    ]
+    ],
+    "results_status": "CURRENT"
    }
   },
   {
@@ -3100,7 +3101,8 @@
       "result": "MATCH",
       "measure": "Received / held (C)"
      }
-    ]
+    ],
+    "results_status": "CURRENT"
    }
   },
   {
@@ -4636,6 +4638,82 @@
      "column": "E",
      "row": 1,
      "value": false
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-swap",
+   "description": "The market values of the two legs swapped after the run turn the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 1,
+     "value": 101000000
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 2,
+     "value": 100000000
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-edit-type",
+   "description": "A market value replaced by the same digits as text after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "Q",
+     "row": 1,
+     "value": "100000000"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "results_status": "OUT OF DATE"
+   }
+  },
+  {
+   "id": "results-status-edit-case",
+   "description": "An issue ID changed only in case after the run turns the status line to OUT OF DATE (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "operation": "none",
+   "steps": [
+    {
+     "op": "press",
+     "button": "run"
+    },
+    {
+     "op": "set",
+     "table": "Transactions_Header",
+     "column": "K",
+     "row": 2,
+     "value": "de-bund-2030"
     }
    ],
    "expect": {

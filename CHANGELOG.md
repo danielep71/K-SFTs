@@ -261,15 +261,16 @@ without a release, and of *v1.0.0 - First supported release*, in progress.
 - Results says whether it is out of date (#373). A status line below the run
   summary reads *Results current* after a completed run and *OUT OF DATE*,
   shaded, after an edit of a netting set, a transaction (its comment aside) or
-  anything on Params, until the next run. Hidden cells to the right of the
-  table fingerprint the inputs by formula, one per input column; the run
-  copies them into `Inputs_AtRun` (`M_Sheets.InputsFingerprint` and
-  `StoreRunInputs`), and the line compares the two by formula, so it holds
-  with macros disabled. Validate inputs, a stopped run and Clear outputs leave
-  it blank. The formulas read the rows down to the last one in use, so their
-  cost follows the portfolio. The note on withheld netting sets moves up two
-  rows. Sixteen scenarios edit an input after a run and read the line; the scenario runner
-  gains the `press` step, the operations `clear` and `none` and the
+  anything on Params, until the next run. A completed run copies the inputs
+  into hidden columns of Results (`M_Sheets.StoreRunInputs`; a text as `T:`
+  and the text, an error value as `E:`); one array formula per input column
+  counts the cells that differ from the copy, a number by value and a text
+  exactly, so the line holds with macros disabled. Validate inputs, a stopped
+  run and Clear outputs empty the copy (`ClearRunInputs`) and leave the line
+  blank. The note on withheld netting sets moves up two rows. Nineteen
+  scenarios edit an input after a run and read the line, and two more read it
+  current with IDs made of digits and with an error value; the scenario
+  runner gains the `press` step, the operations `clear` and `none` and the
   expectation `results_status`. No figure and no message changes.
 
 ### Changed
