@@ -27,7 +27,7 @@ Option Private Module
 '   Provides GetSheet, TableCell, NamedCell, TableHeaderName,
 '   TableHeaderRow, TableFirstRow, OutputFirstRow, TableRange, UsedLastRow,
 '   LastDataRowAny, GetParam, ClearOutputBlock, WriteBlock,
-'   FormatColumns, StoreRunInputs and ClearRunInputs.
+'   FormatColumns, ShowAllRows, StoreRunInputs and ClearRunInputs.
 '
 ' ERROR POLICY
 '   NamedCell contains the expected lookup error and reports "not found"
@@ -963,6 +963,63 @@ Public Sub FormatColumns( _
                     FirstRow + RowsToFormat - 1, Col + 1).NumberFormat = Parts(Col)
             End If
         Next Col
+
+End Sub
+
+Public Sub ShowAllRows( _
+    ByVal Sheet As Worksheet)
+'
+'------------------------------------------------------------------------------
+'                         SHOW THE ROWS A FILTER HIDES
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Clear the filter criteria of a sheet, keeping its filter buttons, so
+'   that the rows written next are all shown.
+'
+' WHY THIS EXISTS
+'   A filter left on by the user would hide the rows an operation writes:
+'   the reconciliation sheets and Checks call it before they write (#373).
+'
+' INPUTS
+'   Sheet
+'     The sheet whose filter criteria are cleared.
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls ShowAllData when the sheet is in filter mode.
+'
+' ERROR POLICY
+'   Best effort: a sheet without a filter, or a host that cannot show the
+'   rows, is left as it is.
+'
+' DEPENDENCIES
+'   None
+'
+' NOTES
+'   Moved from M_Reconcile, where it was private (#373).
+'
+' UPDATED
+'   2026-12-27
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME             As String = "M_Sheets.ShowAllRows"
+
+'------------------------------------------------------------------------------
+' SHOW
+'------------------------------------------------------------------------------
+    'ShowAllData raises when no criterion is set
+        On Error Resume Next
+        If Sheet.FilterMode Then
+            Sheet.ShowAllData
+        End If
+        Err.Clear
+    'Restore normal error handling
+        On Error GoTo 0
 
 End Sub
 

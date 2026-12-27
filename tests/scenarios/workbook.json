@@ -25,7 +25,9 @@
      {
       "severity": "ERROR",
       "contains": "Market value must be a number above 0",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-MV",
+      "field": "Market value"
      }
     ]
    }
@@ -52,7 +54,9 @@
      {
       "severity": "ERROR",
       "contains": "Market value must be a number above 0",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-MV",
+      "field": "Market value"
      }
     ]
    }
@@ -79,7 +83,9 @@
      {
       "severity": "ERROR",
       "contains": "Market value must be a number above 0",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-MV",
+      "field": "Market value"
      }
     ]
    }
@@ -106,7 +112,9 @@
      {
       "severity": "ERROR",
       "contains": "Market value must be a number above 0",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-MV",
+      "field": "Market value"
      }
     ],
     "shading_exempt": [
@@ -142,7 +150,9 @@
      {
       "severity": "ERROR",
       "contains": "Market value must be a number above 0",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-MV",
+      "field": "Market value"
      }
     ],
     "results_status": "CURRENT"
@@ -170,7 +180,9 @@
      {
       "severity": "ERROR",
       "contains": "not in the FX table",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-CCY",
+      "field": "Currency"
      }
     ]
    }
@@ -197,7 +209,9 @@
      {
       "severity": "ERROR",
       "contains": "is not REPO, REVREPO, SECLEND, SECBORROW or MARGINLEND",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-TYPE",
+      "field": "Transaction type"
      }
     ]
    }
@@ -224,7 +238,9 @@
      {
       "severity": "ERROR",
       "contains": "Maturity date before the start date",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-MAT-ORDER",
+      "field": "Maturity date"
      }
     ]
    }
@@ -251,7 +267,9 @@
      {
       "severity": "ERROR",
       "contains": "not on NettingSets",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-NS",
+      "field": "NettingSetID"
      }
     ]
    }
@@ -278,12 +296,16 @@
      {
       "severity": "ERROR",
       "contains": "Counterparty CQS must be blank or a whole number from 1 to 6",
-      "sheet": "NettingSets"
+      "sheet": "NettingSets",
+      "code": "NS-CQS",
+      "field": "Counterparty CQS"
      },
      {
       "severity": "ERROR",
       "contains": "SCRA grade must be A, A_ENH, B or C",
-      "sheet": "NettingSets"
+      "sheet": "NettingSets",
+      "code": "NS-SCRA",
+      "field": "SCRA grade"
      }
     ]
    }
@@ -310,7 +332,74 @@
      {
       "severity": "ERROR",
       "contains": "must be Y or N",
-      "sheet": "NettingSets"
+      "sheet": "NettingSets",
+      "code": "NS-FLAG",
+      "field": "Eligible master netting agreement"
+     }
+    ]
+   }
+  },
+  {
+   "id": "check-codes-shared-rule-names-its-field",
+   "description": "A margin-disputes flag other than Y or N is listed with the code NS-FLAG, which every Y/N column shares, and the column in Field; no line names the master netting agreement (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [
+    {
+     "op": "set",
+     "table": "NettingSets_Header",
+     "column": "L",
+     "row": 1,
+     "value": "MAYBE"
+    }
+   ],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "INVALID: 1 input error(s)"
+    },
+    "checks": [
+     {
+      "severity": "ERROR",
+      "contains": "Margin disputes must be Y or N",
+      "sheet": "NettingSets",
+      "code": "NS-FLAG",
+      "field": "Margin disputes"
+     }
+    ],
+    "checks_absent": [
+     {
+      "severity": "ERROR",
+      "code": "NS-FLAG",
+      "field": "Eligible master netting agreement"
+     }
+    ]
+   }
+  },
+  {
+   "id": "check-codes-clean-run",
+   "description": "A run that logs nothing writes the single line No issues found. with the code RUN-CLEAN (#373)",
+   "base": "illustrative-single-reverse-repo-bund",
+   "steps": [],
+   "expect": {
+    "line": "OK",
+    "statuses": {
+     "CRR-RR-SINGLE": "VALID"
+    },
+    "checks": [
+     {
+      "severity": "INFO",
+      "contains": "No issues found.",
+      "code": "RUN-CLEAN"
+     }
+    ],
+    "checks_absent": [
+     {
+      "severity": "ERROR",
+      "contains": " "
+     },
+     {
+      "severity": "WARNING",
+      "contains": " "
      }
     ]
    }
@@ -337,7 +426,9 @@
      {
       "severity": "ERROR",
       "contains": "Counterparty class must be SOV, INST or CORP",
-      "sheet": "NettingSets"
+      "sheet": "NettingSets",
+      "code": "NS-CLASS",
+      "field": "Counterparty class"
      }
     ]
    }
@@ -364,7 +455,9 @@
      {
       "severity": "ERROR",
       "contains": "Remargin frequency must be 1 business day or more",
-      "sheet": "NettingSets"
+      "sheet": "NettingSets",
+      "code": "NS-FREQ-RANGE",
+      "field": "Remargin frequency N_R"
      }
     ]
    }
@@ -389,11 +482,15 @@
      {
       "severity": "ERROR",
       "contains": "Netting-set ID missing",
-      "sheet": "NettingSets"
+      "sheet": "NettingSets",
+      "code": "NS-ID-MISSING",
+      "field": "NettingSetID"
      },
      {
       "severity": "ERROR",
-      "contains": "No usable netting set"
+      "contains": "No usable netting set",
+      "code": "NS-NONE-USABLE",
+      "field": ""
      }
     ]
    }
@@ -418,7 +515,8 @@
      {
       "severity": "ERROR",
       "contains": "a column was inserted, deleted or moved",
-      "sheet": "NettingSets"
+      "sheet": "NettingSets",
+      "code": "LAYOUT-HEADER"
      }
     ],
     "dashboard": "STOPPED"
@@ -444,7 +542,8 @@
      {
       "severity": "ERROR",
       "contains": "invert every rate and rename the headers",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "LAYOUT-TABLE-HEADER"
      }
     ]
    }
@@ -469,7 +568,9 @@
      {
       "severity": "ERROR",
       "contains": "Rate of the reporting currency must be 1 (found 0.9)",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "FX-REPCCY-RATE",
+      "field": "Units of ccy per 1 unit of reporting ccy"
      }
     ]
    }
@@ -521,7 +622,9 @@
      {
       "severity": "ERROR",
       "contains": "accept the rebase of the FX table",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "FX-REPCCY-RATE",
+      "field": "Units of ccy per 1 unit of reporting ccy"
      }
     ]
    }
@@ -608,7 +711,9 @@
      {
       "severity": "ERROR",
       "contains": "Rate of the reporting currency must be 1",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "FX-REPCCY-RATE",
+      "field": "Units of ccy per 1 unit of reporting ccy"
      }
     ]
    }
@@ -633,7 +738,8 @@
      {
       "severity": "ERROR",
       "contains": "a column was inserted, deleted or moved",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LAYOUT-HEADER"
      }
     ]
    }
@@ -677,7 +783,9 @@
      {
       "severity": "ERROR",
       "contains": "Reporting date missing or not a date",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "PRM-ASOF",
+      "field": "AsOfDate"
      }
     ],
     "dashboard": "STOPPED"
@@ -701,7 +809,9 @@
      {
       "severity": "ERROR",
       "contains": "Reporting date missing or not a date",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "PRM-ASOF",
+      "field": "AsOfDate"
      }
     ]
    }
@@ -724,7 +834,9 @@
      {
       "severity": "ERROR",
       "contains": "Reporting currency must be a 3-letter code",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "PRM-REPCCY",
+      "field": "ReportingCcy"
      }
     ]
    }
@@ -747,7 +859,9 @@
      {
       "severity": "ERROR",
       "contains": "is not one of 366, 365, 364 or 360",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "PRM-DAYSYEAR",
+      "field": "DaysPerYear"
      }
     ],
     "print_header": "Run \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2} stopped: no results"
@@ -771,7 +885,9 @@
      {
       "severity": "ERROR",
       "contains": "is not one of 366, 365, 364 or 360",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "PRM-DAYSYEAR",
+      "field": "DaysPerYear"
      }
     ]
    }
@@ -794,7 +910,9 @@
      {
       "severity": "ERROR",
       "contains": "is not one of 366, 365, 364 or 360",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "PRM-DAYSYEAR",
+      "field": "DaysPerYear"
      }
     ]
    }
@@ -862,7 +980,9 @@
      {
       "severity": "ERROR",
       "contains": "Parameter missing or not a number",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "PRM-NUMBER",
+      "field": "CapitalRatio"
      }
     ]
    }
@@ -885,7 +1005,9 @@
      {
       "severity": "ERROR",
       "contains": "is not supported: CRR is the only regime",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "PRM-REGIME-BCBS",
+      "field": "Regime"
      }
     ]
    }
@@ -906,7 +1028,9 @@
      {
       "severity": "ERROR",
       "contains": "Sheet missing",
-      "sheet": "Results"
+      "sheet": "Results",
+      "code": "LAYOUT-SHEET",
+      "field": ""
      }
     ]
    }
@@ -927,7 +1051,9 @@
      {
       "severity": "ERROR",
       "contains": "Sheet missing",
-      "sheet": "Positions"
+      "sheet": "Positions",
+      "code": "LAYOUT-SHEET",
+      "field": ""
      }
     ]
    }
@@ -948,7 +1074,9 @@
      {
       "severity": "ERROR",
       "contains": "Sheet missing",
-      "sheet": "LegCalc"
+      "sheet": "LegCalc",
+      "code": "LAYOUT-SHEET",
+      "field": ""
      }
     ]
    }
@@ -969,7 +1097,9 @@
      {
       "severity": "ERROR",
       "contains": "Workbook name 'Results_Header' is missing",
-      "sheet": "Results"
+      "sheet": "Results",
+      "code": "LAYOUT-OUTPUT-NAME",
+      "field": ""
      }
     ]
    }
@@ -990,7 +1120,9 @@
      {
       "severity": "ERROR",
       "contains": "Workbook name 'Positions_Header' is missing",
-      "sheet": "Positions"
+      "sheet": "Positions",
+      "code": "LAYOUT-OUTPUT-NAME",
+      "field": ""
      }
     ]
    }
@@ -1011,7 +1143,9 @@
      {
       "severity": "ERROR",
       "contains": "Workbook name 'LegCalc_Header' is missing",
-      "sheet": "LegCalc"
+      "sheet": "LegCalc",
+      "code": "LAYOUT-OUTPUT-NAME",
+      "field": ""
      }
     ]
    }
@@ -2519,7 +2653,9 @@
       "checks": [
        {
         "severity": "INFO",
-        "contains": "ns-comma.csv"
+        "contains": "ns-comma.csv",
+        "code": "BANK-LOAD",
+        "field": ""
        }
       ]
      }
@@ -2694,15 +2830,18 @@
       "checks": [
        {
         "severity": "WARNING",
-        "contains": "no NettingSetID"
+        "contains": "no NettingSetID",
+        "code": "BANK-ROW"
        },
        {
         "severity": "WARNING",
-        "contains": "not a number: '100 m'"
+        "contains": "not a number: '100 m'",
+        "code": "BANK-ROW"
        },
        {
         "severity": "WARNING",
-        "contains": "a formula is not loaded"
+        "contains": "a formula is not loaded",
+        "code": "BANK-ROW"
        }
       ]
      }
@@ -3692,7 +3831,9 @@
      {
       "severity": "ERROR",
       "contains": "is not one of 366, 365, 364 or 360",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "PRM-DAYSYEAR",
+      "field": "DaysPerYear"
      }
     ],
     "dashboard": "STOPPED",
@@ -3744,7 +3885,9 @@
      {
       "severity": "ERROR",
       "contains": "Leg ID entered twice",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-ID-DUP",
+      "field": "LegID"
      }
     ]
    }
@@ -3778,7 +3921,9 @@
      {
       "severity": "ERROR",
       "contains": "Netting-set ID also entered on row 8",
-      "sheet": "NettingSets"
+      "sheet": "NettingSets",
+      "code": "NS-ID-DUP",
+      "field": "NettingSetID"
      }
     ]
    }
@@ -3808,7 +3953,9 @@
      {
       "severity": "ERROR",
       "contains": "Settlement currency XYZ not in the FX table",
-      "sheet": "NettingSets"
+      "sheet": "NettingSets",
+      "code": "NS-SETTLE",
+      "field": "Settlement ccy"
      }
     ]
    }
@@ -3838,7 +3985,9 @@
      {
       "severity": "ERROR",
       "contains": "Counterparty CQS must be blank or a whole number from 1 to 6",
-      "sheet": "NettingSets"
+      "sheet": "NettingSets",
+      "code": "NS-CQS",
+      "field": "Counterparty CQS"
      }
     ]
    }
@@ -3868,7 +4017,9 @@
      {
       "severity": "ERROR",
       "contains": "Netting set 'NOPE' not on NettingSets",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-NS",
+      "field": "NettingSetID"
      }
     ]
    }
@@ -3909,7 +4060,9 @@
      {
       "severity": "ERROR",
       "contains": "Transaction type 'REPO2' is not REPO",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-TYPE",
+      "field": "Transaction type"
      }
     ]
    }
@@ -3939,7 +4092,9 @@
      {
       "severity": "ERROR",
       "contains": "Start date missing or not a date",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-START",
+      "field": "Start date"
      }
     ]
    }
@@ -3969,7 +4124,9 @@
      {
       "severity": "ERROR",
       "contains": "Maturity date not a date",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-MAT",
+      "field": "Maturity date"
      }
     ]
    }
@@ -3999,7 +4156,9 @@
      {
       "severity": "ERROR",
       "contains": "Side must be LENT or RECEIVED",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-SIDE",
+      "field": "Side"
      }
     ]
    }
@@ -4029,7 +4188,9 @@
      {
       "severity": "ERROR",
       "contains": "Side must be LENT or RECEIVED",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-SIDE",
+      "field": "Side"
      }
     ]
    }
@@ -4059,7 +4220,9 @@
      {
       "severity": "ERROR",
       "contains": "Asset type 'BOND' is not CASH",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-ASSET",
+      "field": "Asset type"
      }
     ]
    }
@@ -4089,7 +4252,9 @@
      {
       "severity": "ERROR",
       "contains": "Issuer type must be SOV, INST, CORP or SEC",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-ISSUER",
+      "field": "Issuer type"
      }
     ]
    }
@@ -4119,7 +4284,9 @@
      {
       "severity": "ERROR",
       "contains": "Issue CQS must be blank or a whole number from 1 to 6",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-CQS",
+      "field": "Issue CQS"
      }
     ]
    }
@@ -4149,7 +4316,9 @@
      {
       "severity": "ERROR",
       "contains": "Security maturity date missing or not a date",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-SECMAT",
+      "field": "Security maturity date"
      }
     ]
    }
@@ -4179,7 +4348,9 @@
      {
       "severity": "ERROR",
       "contains": "Currency 'EURO' not in the FX table",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-CCY",
+      "field": "Currency"
      }
     ]
    }
@@ -4234,12 +4405,16 @@
      {
       "severity": "ERROR",
       "contains": "Settlement currency CAD not in the FX table",
-      "sheet": "NettingSets"
+      "sheet": "NettingSets",
+      "code": "NS-SETTLE",
+      "field": "Settlement ccy"
      },
      {
       "severity": "ERROR",
       "contains": "Currency 'CAD' not in the FX table",
-      "sheet": "Transactions"
+      "sheet": "Transactions",
+      "code": "LEG-CCY",
+      "field": "Currency"
      }
     ]
    }
@@ -4360,7 +4535,9 @@
      {
       "severity": "ERROR",
       "contains": "Haircut key listed twice",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "HC-KEY-DUP",
+      "field": "HC_Key"
      }
     ]
    }
@@ -4390,7 +4567,9 @@
      {
       "severity": "ERROR",
       "contains": "Risk-weight key listed twice",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "RW-KEY-DUP",
+      "field": "RW_Key"
      }
     ]
    }
@@ -4452,12 +4631,16 @@
      {
       "severity": "ERROR",
       "contains": "Currency listed twice in the FX table",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "FX-CCY-DUP",
+      "field": "Currency Code"
      },
      {
       "severity": "ERROR",
       "contains": "FX currency must be a 3-letter code",
-      "sheet": "Params"
+      "sheet": "Params",
+      "code": "FX-CCY",
+      "field": "Currency Code"
      }
     ]
    }

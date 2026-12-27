@@ -47,6 +47,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+import check_codes
 import fixture_keys
 import input_rules
 import run_fixtures
@@ -251,9 +252,14 @@ def check_step(scenario_id: str, step: Mapping[str, Any], root: Path = ROOT) -> 
 def expect_problems(sid: str, expect: Mapping[str, Any]) -> list[str]:
     """What is malformed in the expectations of a scenario, beyond its line."""
     problems: list[str] = []
-    for item in list(expect.get("checks", [])) + list(expect.get("checks_absent", [])):
-        if item.get("severity") not in SEVERITIES or not item.get("contains"):
-            problems.append(f"{sid}: a check needs a severity and a text")
+    wanted = list(expect.get("checks", [])) + list(expect.get("checks_absent", []))
+    wanted += [check for load in expect.get("loads", []) for check in load.get("checks", [])]
+    for item in wanted:
+        if item.get("severity") not in SEVERITIES or not (item.get("contains") or item.get("code")):
+            problems.append(f"{sid}: a check needs a severity and a text or a code")
+        elif "code" in item and check_codes_listed().get(item["code"]) != item["severity"]:
+            problems.append(f"{sid}: code {item['code']!r} is not listed as {item['severity']} in "
+                            f"{check_codes.CATALOGUE}")
     for item in expect.get("shaded", []):
         if not isinstance(item, dict) or item.get("rule") not in SHADING or not isinstance(item.get("row"), int):
             problems.append(f"{sid}: a shaded cell needs a rule of tools/input_rules.py and a sheet row")
@@ -411,8 +417,38 @@ def first_word(line: str) -> str:
 
 
 def matches(row: Mapping[str, Any], want: Mapping[str, Any]) -> bool:
-    return (row.get("Severity") == want["severity"] and want["contains"] in str(row.get("Message", ""))
-            and ("sheet" not in want or row.get("Sheet") == want["sheet"]))
+    """A Checks line with the severity, the text, and the sheet, code and field a check gives (#373)."""
+    return (row.get("Severity") == want["severity"] and want.get("contains", "") in str(row.get("Message", ""))
+            and all(key not in want or row.get(column) == want[key]
+                    for key, column in (("sheet", "Sheet"), ("code", "Code"), ("field", "Field"))))
+
+
+def described(want: Mapping[str, Any]) -> str:
+    """A check as a failure names it."""
+    parts = [want["severity"]] + [f"{key} {want[key]!r}" for key in ("code", "field", "sheet") if key in want]
+    return " ".join(parts) + (f" containing {want['contains']!r}" if want.get("contains") else "")
+
+
+@functools.cache
+def check_codes_listed() -> dict[str, str]:
+    """The codes of docs/CHECK_CODES.md and their severity (#373)."""
+    return check_codes.read_catalogue(ROOT)[0]
+
+
+def code_failures(rows: Sequence[Mapping[str, Any]] | None, where: str = "") -> list[str]:
+    """Every Checks line names a listed code with its listed severity, and its origin (#373)."""
+    found: list[str] = []
+    listed = check_codes_listed()
+    for number, row in enumerate(rows or [], 1):
+        code, severity = row.get("Code"), row.get("Severity")
+        line = f"{where}Checks line {number} ({severity} {str(row.get('Message', ''))[:60]!r})"
+        if code not in listed:
+            found.append(f"{line} has code {code!r}, not one of {check_codes.CATALOGUE}")
+        elif listed[code] != severity:
+            found.append(f"{line} has code {code}, listed as {listed[code]}")
+        if not row.get("Origin"):
+            found.append(f"{line} names no origin")
+    return found
 
 
 def results_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
@@ -460,13 +496,13 @@ def checks_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
         found.append("Checks was readable; the case expects it to be missing")
     for want in expect.get("checks", []):
         if not any(matches(row, want) for row in run.checks or []):
-            found.append(f"Checks lacks {want['severity']} containing {want['contains']!r}")
+            found.append(f"Checks lacks {described(want)}")
     for want in expect.get("checks_absent", []):
         if run.checks is None:
-            found.append(f"Checks could not be read; it cannot be shown free of {want['contains']!r}")
+            found.append(f"Checks could not be read; it cannot be shown free of {described(want)}")
         elif any(matches(row, want) for row in run.checks):
-            found.append(f"Checks holds {want['severity']} containing {want['contains']!r}")
-    return found
+            found.append(f"Checks holds {described(want)}")
+    return found + code_failures(run.checks)
 
 
 def load_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
@@ -481,7 +517,8 @@ def load_failures(expect: Mapping[str, Any], run: ScenarioRun) -> list[str]:
             found.append(f"bank step {number} returned {got.get('line')!r}, expected {want['line']!r}...")
         for check in want.get("checks", []):
             if not any(matches(row, check) for row in got.get("checks") or []):
-                found.append(f"bank step {number}: Checks lacks {check['severity']} containing {check['contains']!r}")
+                found.append(f"bank step {number}: Checks lacks {described(check)}")
+        found += code_failures(got.get("checks"), f"bank step {number}: ")
     return found
 
 

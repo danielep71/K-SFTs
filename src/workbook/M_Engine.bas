@@ -242,7 +242,7 @@ Failed:
         Calculate = False
         On Error Resume Next
         ClearOutputSheets
-        CORE_Engine.LogMsg SEV_ERROR, vbNullString, vbNullString, "Run stopped by error " & ErrNumber & ": " & _
+        CORE_Engine.LogMsg "RUN-ERROR", vbNullString, PROC_NAME, SEV_ERROR, vbNullString, vbNullString, "Run stopped by error " & ErrNumber & ": " & _
             ErrDescription & " - results withdrawn."
         WriteChecks ChecksFailure
         WriteRunInfo Timer - StartTime, False, WriteOutputs, "error " & ErrNumber & ": " & ErrDescription
@@ -302,7 +302,7 @@ Private Function ValidateSchema() As Boolean
 '   None
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -322,7 +322,7 @@ Private Function ValidateSchema() As Boolean
         SheetNames = Array(SH_PARAMS, SH_NS, SH_TX, SH_RESULTS, SH_POSITIONS, SH_LEGCALC, SH_CHECKS)
         For ItemIndex = LBound(SheetNames) To UBound(SheetNames)
             If Not SheetPresent(VBA.CStr(SheetNames(ItemIndex))) Then
-                CORE_Engine.LogMsg SEV_ERROR, VBA.CStr(SheetNames(ItemIndex)), vbNullString, _
+                CORE_Engine.LogMsg "LAYOUT-SHEET", vbNullString, PROC_NAME, SEV_ERROR, VBA.CStr(SheetNames(ItemIndex)), vbNullString, _
                     "Sheet missing - rebuild the workbook from the template."
                 Problems = Problems + 1
             End If
@@ -347,7 +347,7 @@ Private Function ValidateSchema() As Boolean
         SheetNames = Array(SH_RESULTS, SH_POSITIONS, SH_LEGCALC, SH_CHECKS)
         For ItemIndex = LBound(SheetNames) To UBound(SheetNames)
             If TableHeaderRow(VBA.CStr(SheetNames(ItemIndex))) = 0 Then
-                CORE_Engine.LogMsg SEV_ERROR, VBA.CStr(SheetNames(ItemIndex)), vbNullString, "Workbook name '" & _
+                CORE_Engine.LogMsg "LAYOUT-OUTPUT-NAME", vbNullString, PROC_NAME, SEV_ERROR, VBA.CStr(SheetNames(ItemIndex)), vbNullString, "Workbook name '" & _
                     TableHeaderName(VBA.CStr(SheetNames(ItemIndex))) & _
                     "' is missing or no longer refers to the first header cell in column C."
                 Problems = Problems + 1
@@ -361,7 +361,7 @@ Private Function ValidateSchema() As Boolean
         Codes = ParameterCodes()
         For ItemIndex = LBound(Codes) To UBound(Codes)
             If NamedCell(VBA.CStr(Codes(ItemIndex))) Is Nothing Then
-                CORE_Engine.LogMsg SEV_ERROR, SH_PARAMS, VBA.CStr(Codes(ItemIndex)), "Workbook name of parameter missing or broken."
+                CORE_Engine.LogMsg "LAYOUT-PARAM-NAME", VBA.CStr(Codes(ItemIndex)), PROC_NAME, SEV_ERROR, SH_PARAMS, VBA.CStr(Codes(ItemIndex)), "Workbook name of parameter missing or broken."
                 Problems = Problems + 1
             End If
         Next ItemIndex
@@ -478,7 +478,7 @@ Private Function HeaderProblems( _
 '   None
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -496,7 +496,7 @@ Private Function HeaderProblems( _
 '------------------------------------------------------------------------------
     'Report a missing or broken header name
         If HeaderRow = 0 Then
-            CORE_Engine.LogMsg SEV_ERROR, SheetName, vbNullString, "Workbook name '" & HeaderName & _
+            CORE_Engine.LogMsg "LAYOUT-HEADER-NAME", vbNullString, PROC_NAME, SEV_ERROR, SheetName, vbNullString, "Workbook name '" & HeaderName & _
                 "' is missing or no longer refers to the first header cell in column C."
             HeaderProblems = 1
             Exit Function
@@ -509,7 +509,7 @@ Private Function HeaderProblems( _
             If VBA.Len(Parts(Col)) > 0 Then
                 Found = SafeStr(TableCell(Sheet, HeaderRow, Col + 1).Value)
                 If HeaderKey(Found) <> HeaderKey(Parts(Col)) Then
-                    CORE_Engine.LogMsg SEV_ERROR, SheetName, vbNullString, "Column " & (Col + 1) & " header is '" & Found & _
+                    CORE_Engine.LogMsg "LAYOUT-HEADER", Parts(Col), PROC_NAME, SEV_ERROR, SheetName, vbNullString, "Column " & (Col + 1) & " header is '" & Found & _
                         "', expected '" & Parts(Col) & "': a column was inserted, deleted or moved.", HeaderRow
                     HeaderProblems = 1
                     Exit Function
@@ -560,7 +560,7 @@ Private Function NamedHeaderProblems( _
 '   None
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -579,7 +579,7 @@ Private Function NamedHeaderProblems( _
     'Report a missing or broken workbook name
         Set Cell = NamedCell(NameText)
         If Cell Is Nothing Then
-            CORE_Engine.LogMsg SEV_ERROR, SH_PARAMS, NameText, "Workbook name missing or broken - rebuild from the template."
+            CORE_Engine.LogMsg "LAYOUT-TABLE-NAME", vbNullString, PROC_NAME, SEV_ERROR, SH_PARAMS, NameText, "Workbook name missing or broken - rebuild from the template."
             NamedHeaderProblems = 1
             Exit Function
         End If
@@ -590,7 +590,7 @@ Private Function NamedHeaderProblems( _
             If VBA.Len(Parts(Col)) > 0 Then
                 Found = SafeStr(Cell.Offset(0, Col).Value)
                 If HeaderKey(Found) <> HeaderKey(Parts(Col)) Then
-                    CORE_Engine.LogMsg SEV_ERROR, SH_PARAMS, NameText, "Header '" & Found & "' found where '" & Parts(Col) & _
+                    CORE_Engine.LogMsg "LAYOUT-TABLE-HEADER", Parts(Col), PROC_NAME, SEV_ERROR, SH_PARAMS, NameText, "Header '" & Found & "' found where '" & Parts(Col) & _
                         "' was expected." & OldFxHeaderNote(NameText, Cell, UBound(Parts)), Cell.Row
                     NamedHeaderProblems = 1
                     Exit Function
@@ -1204,20 +1204,20 @@ Private Function WriteChecks( _
 '
 ' DEPENDENCIES
 '   CORE_Engine.ChecksRows; M_Sheets for GetSheet, OutputFirstRow,
-'   ClearOutputBlock, FormatColumns, WriteBlock and TableCell.
+'   ShowAllRows, ClearOutputBlock, FormatColumns, WriteBlock and TableCell.
 '
 ' NOTES
 '   The Row column keeps its number; the others are text.
 '
 ' UPDATED
-'   2026-12-26
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
 ' DECLARE
 '------------------------------------------------------------------------------
     Const PROC_NAME     As String = "M_Engine.WriteChecks"
-    Const CHECKS_FORMATS As String = "@|@||@|@"   'Severity, Sheet, Row, Reference, Message
+    Const CHECKS_FORMATS As String = "@|@||@|@|@|@|@"   'Severity, Sheet, Row, Reference, Message, Code, Field, Origin
 
     Dim ChecksSheet     As Worksheet    'Checks sheet
     Dim TopRow          As Long         'First Checks data row
@@ -1235,9 +1235,11 @@ Private Function WriteChecks( _
 '------------------------------------------------------------------------------
 ' WRITE
 '------------------------------------------------------------------------------
-    'Locate and clear the Checks table
+    'Locate and clear the Checks table, showing the rows a filter hides so
+    'that every line written is seen (#373)
         Set ChecksSheet = GetSheet(SH_CHECKS)
         TopRow = OutputFirstRow(SH_CHECKS)
+        ShowAllRows ChecksSheet
         ClearOutputBlock ChecksSheet, TopRow, CK_NCOLS
     'Build the rows: one line when nothing was logged, otherwise one per
     'message
