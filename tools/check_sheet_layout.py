@@ -265,6 +265,15 @@ def check_validations(name: str, sheet: ElementTree.Element, findings: list[Find
             findings.append(Finding(TEMPLATE, None, f"{name}!{cells}: a validation rule needs an error message"))
 
 
+def check_filter(name: str, sheet: ElementTree.Element, findings: list[Finding]) -> None:
+    """A filter on a protected sheet must be usable: its protection allows filtering (#373)."""
+    protection = sheet.find(MAIN + "sheetProtection")
+    if sheet.find(MAIN + "autoFilter") is not None and protection is not None \
+            and protection.attrib.get("autoFilter", "1") != "0":
+        findings.append(Finding(TEMPLATE, None, f"{name}: the sheet has a filter, so its protection must allow "
+                                                "filtering"))
+
+
 def check_sheet(name: str, sheet: ElementTree.Element, spec: dict[str, Any], standard: dict[str, Any],
                 formats: list[Style], names: dict[str, str], findings: list[Finding]) -> None:
     role = standard["roles"][spec["role"]]
@@ -280,6 +289,7 @@ def check_sheet(name: str, sheet: ElementTree.Element, spec: dict[str, Any], sta
     check_headers(name, sheet, spec, standard, formats, findings)
     check_page(name, sheet, spec, standard, names, findings)
     check_validations(name, sheet, findings)
+    check_filter(name, sheet, findings)
 
 
 def check(root: Path) -> tuple[list[Finding], int]:

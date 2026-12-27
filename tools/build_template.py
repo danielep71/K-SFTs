@@ -1826,10 +1826,11 @@ for sheet in wb.worksheets():
 
 # Every sheet is protected without a password; only the input cells are
 # unlocked (fmt). The input sheets can still be filtered, sorted and extended
-# by inserted rows. M_Main.ProtectSheets applies the same options again, for
+# by inserted rows; the sheets with a filter on their header can be filtered
+# (Checks since #373). M_Main.ProtectSheets applies the same options again, for
 # the user interface only, so that the macros can write the outputs.
 INPUT_SHEETS = {"Params", "NettingSets", "Transactions", "BankNettingSets", "BankTransactions"}
-FILTER_SHEETS = {"Reconciliation", "TransactionReconciliation"}
+FILTER_SHEETS = {"Reconciliation", "TransactionReconciliation", "Checks"}
 for sheet in wb.worksheets():
     if sheet.get_name() in INPUT_SHEETS:
         sheet.protect("", {"autofilter": True, "sort": True, "insert_rows": True})

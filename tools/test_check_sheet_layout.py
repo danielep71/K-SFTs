@@ -131,6 +131,10 @@ class LayoutTest(unittest.TestCase):
         self.sheet("Params", lambda xml: xml.replace("Page &amp;P of &amp;N", "Page &amp;P", 1))
         self.assertFinding("Params: the footer must be")
 
+    def test_a_filter_must_be_usable_on_the_protected_sheet(self) -> None:
+        self.sheet("Checks", lambda xml: xml.replace(' autoFilter="0"', "", 1))
+        self.assertFinding("Checks: the sheet has a filter, so its protection must allow filtering")
+
     def test_validation_messages(self) -> None:
         self.sheet("NettingSets", lambda xml: re.sub(r' errorTitle="[^"]*" error="[^"]*"', "", xml, count=1))
         self.assertFinding("a validation rule needs an error message")

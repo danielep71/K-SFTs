@@ -282,7 +282,9 @@ without a release, and of *v1.0.0 - First supported release*, in progress.
   (one code serves every Y/N column of NettingSets, told apart by the field),
   and the origin is the procedure that raised the line. A run, Validate inputs
   and a bank load clear the filter criteria before writing, so no line is
-  hidden. The 105 codes, with their severity, meaning and what to do, are
+  hidden; the protection of Checks allows filtering, in the template and when
+  the macros protect it again, and the `sheet-layout` gate fails on a sheet
+  whose filter its protection does not allow. The 105 codes, with their severity, meaning and what to do, are
   listed in [docs/CHECK_CODES.md](docs/CHECK_CODES.md); the new
   `check-codes` gate (`tools/check_codes.py`) fails on a line written without
   a literal code, a code not listed or listed with another severity, and a

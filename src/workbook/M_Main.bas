@@ -5608,7 +5608,7 @@ Private Sub ProtectSheet(ByVal Sheet As Worksheet)
 '   Never raises: a sheet protected with a password stays as it is.
 '
 ' UPDATED
-'   2026-12-07
+'   2026-12-27
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -5620,13 +5620,14 @@ Private Sub ProtectSheet(ByVal Sheet As Worksheet)
 '------------------------------------------------------------------------------
 ' PROTECT
 '------------------------------------------------------------------------------
-    'Keep sorting, filtering and inserting rows on the input sheets
+    'Keep sorting, filtering and inserting rows on the input sheets, and
+    'filtering on the sheets with a filter on their header (Checks: #373)
         Select Case Sheet.Name
             Case SH_PARAMS, SH_NS, SH_TX, SH_BANKNS, SH_BANKTX
                 Sheet.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True, _
                     UserInterfaceOnly:=True, AllowSorting:=True, AllowFiltering:=True, _
                     AllowInsertingRows:=True
-            Case SH_RECON, SH_TXRECON
+            Case SH_RECON, SH_TXRECON, SH_CHECKS
                 Sheet.Protect DrawingObjects:=True, Contents:=True, Scenarios:=True, _
                     UserInterfaceOnly:=True, AllowFiltering:=True
             Case Else
