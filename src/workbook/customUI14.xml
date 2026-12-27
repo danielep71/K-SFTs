@@ -69,6 +69,7 @@
                     onAction="RibbonGoTo"/>
             <menu id="sfGoMenu" itemSize="normal">
               <menuSeparator id="sfGoSepStart" title="Start"/>
+              <button id="sfGoCover" label="Cover" image="sfiBookSmall" onAction="RibbonGoTo" supertip="The front page: the version, the reporting date and the last run at a glance, and links to the main sheets."/>
               <button id="sfGoHome" label="Home" image="sfiHomeSmall" onAction="RibbonGoTo" supertip="The starting page: what the workbook calculates, the steps of a run and links."/>
               <menuSeparator id="sfGoSepInputs" title="Inputs"/>
               <button id="sfGoParams" label="Params" image="sfiGearSmall" onAction="RibbonGoTo" supertip="Reporting date, currency, regime, holding periods, haircut and risk-weight tables and FX rates."/>

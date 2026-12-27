@@ -220,7 +220,9 @@ listed in [CHECK_CODES.md](../CHECK_CODES.md) (#373). A netting set that is not
 VALID has no figures on Results and no rows on Positions. Home and the
 Dashboard count the INVALID and INCOMPLETE netting sets as withheld beside each
 total, never in it, and show no figure when the last run did not complete
-(#367).
+(#367). The Cover, the first sheet, reads its key facts from them by formula:
+the state of the last run, E\* of the VALID netting sets and how many they are,
+shown only after a completed run (#423).
 
 Below the run summary, Results says whether its figures still follow from the
 inputs (#373): *Results current* when the netting sets, the transactions and

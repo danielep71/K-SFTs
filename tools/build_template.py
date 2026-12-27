@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import check_sheet_layout as layout
+import cover_sheet
 import input_rules
 import navigation_bar
 import ribbon_template
@@ -51,11 +52,11 @@ wb.set_properties({"title": "", "author": "", "company": "", "comments": ""})
 wb.formats[0].set_font_name(FONT)
 wb.formats[0].set_font_size(10)
 
-# Tab order: the entry sheet first, the inputs, the outputs, the bank
-# comparison, the tests and the documentation last. The sheets marked
+# Tab order: the Cover and the entry sheet first, the inputs, the outputs, the
+# bank comparison, the tests and the documentation last. The sheets marked
 # PLACEHOLDER hold only their title and a note; the v1.0.0 issue named there
 # builds them. Every sheet is created here, in order, and filled below.
-TAB_ORDER = ["Home", "Params", "NettingSets", "Transactions", "Dashboard", "Results", "Positions", "LegCalc",
+TAB_ORDER = ["Cover", "Home", "Params", "NettingSets", "Transactions", "Dashboard", "Results", "Positions", "LegCalc",
              "Checks", "BankNettingSets", "Reconciliation", "BankTransactions", "TransactionReconciliation",
              "ReconSummary", "TestCatalogue", "FormulaTest", "Basel_vs_CRR", "README"]
 assert TAB_ORDER == layout.SHEET_ORDER, "the sheet order of tools/sheet-layout.json"
@@ -321,6 +322,9 @@ README = [
      "[CRR Art. 120; CRE20.18-20.21 and Art. 121, not registered]. Illustrative only: of the risk-weight table, only "
      "the weights of rated institutions are checked, against Art. 120."),
     ("Sheets", None),
+    ("Cover", "Start - the front page: the version, the key facts of the last run by formula, links to Home, the "
+     "Dashboard and README, and the entity and classification printed on it; with macros disabled, a notice says "
+     "the commands need them"),
     ("Home", "Start - what the workbook calculates, the steps of a run with a link to each sheet, and the state "
      "of the last run (formulas only)"),
     ("Params", "Inputs - parameters, haircut table, risk-weight table, FX rates"),
@@ -1647,6 +1651,8 @@ for k, (label, expression, style) in enumerate(exposure_rows):
     dash.write(8 + k, 7, label, F["sum_txt"])
     dash.write_formula(8 + k, 8, shown(STATE, expression), F[style], "")
 name("Dashboard_EStar", "Dashboard", 8, 8)
+name("Dashboard_Valid", "Dashboard", 8, 3)  # read by the Cover (#423)
+name("Dashboard_NettingSets", "Dashboard", 13, 3)
 name("Dashboard_Withheld", "Dashboard", 9, 8)
 
 # E* by regime (left) and by counterparty class (right).
@@ -1774,10 +1780,19 @@ home.write_formula(25, 3, '=IF(OR(Home_State="COMPLETED",Home_State="STOPPED",Ho
                    '"WARNING"),"No checks: no run since the outputs were last cleared.")', F["home_v"], "")
 home.freeze_panes(3, FROZEN_COLS)
 
+# Cover (#423): the first sheet, the one the template opens on; written by
+# tools/cover_sheet.py. Its key facts are formulas of the names above, with the
+# values Excel shows for the template, before any run, cached.
+COVER_CACHED: dict[str, object] = {
+    "Reporting date": (dt.datetime.fromisoformat(P["AsOfDate"]) - dt.datetime(1899, 12, 30)).days,
+    "Reporting currency": P["ReportingCcy"], "Regime": P["Regime"], "Last run": "No run yet",
+    "E* of the VALID netting sets": "-", "VALID netting sets": "-"}
+cover_sheet.write(wb, SHEETS["Cover"], fmt, (ROOT / "VERSION").read_text(encoding="utf-8").strip(), COVER_CACHED)
+
 # Code names, sh + noun (docs/VBA_HOUSE_STYLE.md). Without them Excel assigns
 # defaults when the VBA project is first opened, which the import script
 # reports as a changed sheet structure.
-CODE_NAMES = {"Home": "shHome", "Params": "shParams", "NettingSets": "shNettingSets",
+CODE_NAMES = {"Cover": "shCover", "Home": "shHome", "Params": "shParams", "NettingSets": "shNettingSets",
               "Transactions": "shTransactions", "Dashboard": "shDashboard", "Results": "shResults",
               "Positions": "shPositions", "LegCalc": "shLegCalc", "Checks": "shChecks",
               "BankNettingSets": "shBankNettingSets", "Reconciliation": "shReconciliation",
@@ -1813,9 +1828,12 @@ def filled_extent(ws: Any) -> tuple[int, int]:
 # banner (docs/LAYOUT.md, Printing). Every page has the standard's footer:
 # file and sheet, page of the total, print date (#402). With macros,
 # M_Main.FitPrintAreas moves the end of the area to the last filled row and
-# writes the header of the last run when the sheet prints.
+# writes the header of the last run when the sheet prints. The Cover sets its
+# own page: one page from A1, without header or footer (cover_sheet.py).
 for sheet in wb.worksheets():
     sheet_name = sheet.get_name()
+    if sheet_name == cover_sheet.SHEET:
+        continue
     sheet.set_landscape()
     sheet.fit_to_pages(1, 1 if sheet_name in layout.ONE_PAGE else 0)
     last_row, last_col = filled_extent(sheet)
@@ -1994,6 +2012,8 @@ def add_shapes(path: Path) -> None:
         sheet_part = "xl/" + targets[rid].lstrip("/").removeprefix("xl/")
         sheet_xml = parts[sheet_part].decode("utf-8")
         rels_part = posixpath.join(posixpath.dirname(sheet_part), "_rels", posixpath.basename(sheet_part) + ".rels")
+        if sheet_name == cover_sheet.SHEET:
+            continue  # no button and no navigation bar
         first_id = 20000 + 100 * index
         anchors = anchors_xml(sheet_name, sheet_xml, first_id)
         existing = re.search(r'<drawing r:id="(rId\d+)"/>', sheet_xml)

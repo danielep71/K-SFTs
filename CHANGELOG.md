@@ -294,6 +294,21 @@ without a release, and of *v1.0.0 - First supported release*, in progress.
   scenarios read a shared code told apart by its field and the code of a run
   with no message. The texts of the messages and every figure are unchanged;
   a consumer should match the Code, not the wording of the Message.
+- The workbook opens on a Cover (#423), a new first sheet before Home: the
+  version, the title and the regulatory basis; the key facts by formula, so
+  that they hold with macros disabled (reporting date, reporting currency,
+  regime, the state and time of the last run, E\* and the VALID netting sets
+  of a completed run); links to Home, the Dashboard and README; *Entity* and
+  *Classification* cells for the printout, the only cells to type in; and a
+  mosaic in shades of the navy of the template. A yellow notice in row 2 says
+  that macros are disabled: with macros enabled the workbook hides it when it
+  opens (`Auto_Open`, `M_Main.OpenOnCover`) and shows it again for every save,
+  so that a copy opened without macros has it. The Cover has no navigation
+  bar and is listed first in the bar of every other sheet and in the Ribbon's
+  *Go to*; it prints on one landscape page without header or footer. It is
+  written by `tools/cover_sheet.py` and checked within the `sheet-layout`
+  gate; the button suite gains a case on the notice (9 cases, 21
+  assertions). The template has 19 sheets; no figure and no message changes.
 
 ### Changed
 

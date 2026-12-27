@@ -26,9 +26,9 @@ Option Private Module
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   Runs eight cases in a fixed order between TEST_Harness.BeginRun and
+'   Runs nine cases in a fixed order between TEST_Harness.BeginRun and
 '   TEST_Harness.EndRun, on the inputs of the workbook it is run in:
-'     - no-help-button: none of the 18 sheets has the shape btn_Help
+'     - no-help-button: none of the 19 sheets has the shape btn_Help
 '     - commands-in-groups: btn_Group holds btn_RunSFT, btn_ValidateInputs
 '       and btn_ClearOutputs, each with its macro
 '     - click-run-button, click-validate-button and click-clear-button:
@@ -36,9 +36,13 @@ Option Private Module
 '       the shape's OnAction, the sheet active), does what the button says
 '     - press-feedback: a pressed button moves 2 pixels down and to the right
 '       and changes colour, and goes back to its place and colour when released
-'     - navigation-bar: every sheet has the shapes of the navigation bar, its two
-'       triangles run ToggleNavigationBar, and the clicks hide and show column A
-'       and every shape of the bar on every sheet
+'     - navigation-bar: every sheet but the Cover has the shapes of the
+'       navigation bar, its two triangles run ToggleNavigationBar, and the
+'       clicks hide and show column A and every shape of the bar on every such
+'       sheet, leaving column A of the Cover alone
+'     - cover-notice: opening shows the Cover without its macro notice, a
+'       save shows the notice and the end of the save hides it again, the
+'       Saved flag kept (#423)
 '     - ribbon: every Go to control of the K-SFTs Ribbon tab maps to the
 '       code name of a sheet of this workbook, and the command controls map
 '       to the macros of the sheet buttons (M_Ribbon.RibbonSheet and
@@ -56,7 +60,8 @@ Option Private Module
 '
 ' DEPENDENCIES
 '   TEST_Harness; M_Main (RunSFT, ValidateInputs, ClearOutputs,
-'   ShowSheetHelp, ToggleNavigationBar, NavigationBarShown, RunSFT_Silent and gSilent),
+'   ShowSheetHelp, ToggleNavigationBar, NavigationBarShown, RunSFT_Silent, gSilent,
+'   OpenOnCover and the Cover's notice),
 '   M_Ribbon (RibbonSheet, RibbonMacro) and the sheets of the template;
 '   the VBA and Excel object models.
 '
@@ -82,7 +87,7 @@ Option Private Module
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-28
 '==============================================================================
 
 '------------------------------------------------------------------------------
@@ -90,13 +95,18 @@ Option Private Module
 '------------------------------------------------------------------------------
     'A complete run starts every case and evaluates every assertion once
     Private Const SUITE_NAME                As String = "buttons"           'Suite name written to the log
-    Private Const EXPECTED_CASES            As Long = 8                     'Cases a complete run starts
-    Private Const EXPECTED_ASSERTIONS       As Long = 17                    'Assertions a complete run evaluates
+    Private Const EXPECTED_CASES            As Long = 9                     'Cases a complete run starts
+    Private Const EXPECTED_ASSERTIONS       As Long = 21                    'Assertions a complete run evaluates
 
-    'The sheets of the template, in tab order, and the three that carry commands
-    Private Const ALL_SHEETS                As String = "Home,Params,NettingSets,Transactions,Dashboard," & _
+    'The sheets of the template, in tab order; those with the navigation bar, every one but the Cover
+    '(#423); and the three that carry commands
+    Private Const ALL_SHEETS                As String = "Cover,Home,Params,NettingSets,Transactions,Dashboard," & _
         "Results,Positions,LegCalc,Checks,BankNettingSets,Reconciliation,BankTransactions," & _
         "TransactionReconciliation,ReconSummary,TestCatalogue,FormulaTest,Basel_vs_CRR,README"
+    Private Const BAR_SHEETS                As String = "Home,Params,NettingSets,Transactions,Dashboard," & _
+        "Results,Positions,LegCalc,Checks,BankNettingSets,Reconciliation,BankTransactions," & _
+        "TransactionReconciliation,ReconSummary,TestCatalogue,FormulaTest,Basel_vs_CRR,README"
+    Private Const COVER_SHEET               As String = "Cover"             'The sheet without the bar
     Private Const COMMAND_SHEETS            As String = "NettingSets,Transactions,Results"
 
     'The shapes and their macros
@@ -116,7 +126,7 @@ Option Private Module
     Private Const NAV_TOGGLE_SHOW           As String = "NavBarShow"        'Triangle that shows the bar
 
     'The controls of the K-SFTs Ribbon tab (src/workbook/customUI14.xml) and the macros of the commands
-    Private Const RIBBON_GO_CONTROLS        As String = "sfGo,sfGoHome,sfDashboard,sfGoDashboard,sfHelpReadme,sfGoREADME," & _
+    Private Const RIBBON_GO_CONTROLS        As String = "sfGo,sfGoCover,sfGoHome,sfDashboard,sfGoDashboard,sfHelpReadme,sfGoREADME," & _
         "sfHelpChecks,sfGoChecks,sfGoParams,sfGoNettingSets,sfGoTransactions," & _
         "sfGoResults,sfGoPositions,sfGoLegCalc,sfGoBankNettingSets," & _
         "sfGoReconciliation,sfGoBankTransactions,sfGoTransactionReconciliation," & _
@@ -161,7 +171,7 @@ Public Sub RunButtonTests()
 ' PURPOSE
 '   Run the button suite. A passing run ends with
 '   RESULT=PASS; suite=buttons; operation=PASS; completeness=COMPLETE;
-'   cases=8; assertions=17; failures=0; cleanup=PASS; recovery=NONE.
+'   cases=9; assertions=21; failures=0; cleanup=PASS; recovery=NONE.
 '
 ' WHY THIS EXISTS
 '   It is the documented test entry point of the suite.
@@ -189,7 +199,7 @@ Public Sub RunButtonTests()
 '       TEST_Buttons.RunButtonTests
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-28
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -232,7 +242,7 @@ Private Sub RunSuite()
 '
 ' BEHAVIOR
 '   1. Captures Calculation, EnableEvents, ScreenUpdating and the active sheet.
-'   2. Starts the run and runs the eight cases.
+'   2. Starts the run and runs the nine cases.
 '   3. Puts silent mode, the application state and the active sheet back, and
 '      ends the run.
 '
@@ -247,7 +257,7 @@ Private Sub RunSuite()
 '   None
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-28
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -283,6 +293,7 @@ Private Sub RunSuite()
         CaseClickClearButton
         CasePressFeedback
         CaseNavigationBar
+        CaseCoverNotice
         CaseRibbon
 
 '------------------------------------------------------------------------------
@@ -343,7 +354,7 @@ Private Sub CaseNoHelpButton()
 '   Nothing
 '
 ' BEHAVIOR
-'   Visits the 18 sheets and collects the ones that are missing or still
+'   Visits the 19 sheets and collects the ones that are missing or still
 '   have the shape. An empty list passes.
 '
 ' ERROR POLICY
@@ -920,10 +931,11 @@ Private Sub CaseNavigationBar()
 '                  CLICK THE TRIANGLES OF THE NAVIGATION BAR
 '------------------------------------------------------------------------------
 ' PURPOSE
-'   Every sheet has the four shapes of the navigation bar, both triangles run
-'   ToggleNavigationBar, the triangle that hides the bar hides column A and
-'   every shape of the bar on every sheet, and the one that shows it shows
-'   them again. 4 assertions.
+'   Every sheet but the Cover (#423) has the four shapes of the navigation
+'   bar, both triangles run ToggleNavigationBar, the triangle that hides the
+'   bar hides column A and every shape of the bar on every such sheet, and
+'   the one that shows it shows them again; column A of the Cover stays
+'   visible. 4 assertions.
 '
 ' WHY THIS EXISTS
 '   tools/navigation_bar.py draws the bar as XML; only Excel can show that
@@ -958,7 +970,7 @@ Private Sub CaseNavigationBar()
 '   Both clicks run the macro by name, as the other cases do.
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-28
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -983,7 +995,7 @@ Private Sub CaseNavigationBar()
     'Start the case
         TEST_Harness.BeginCase "navigation-bar"
     'Every sheet has the four shapes, and its triangles run the toggle
-        For Each SheetName In VBA.Split(ALL_SHEETS, ",")
+        For Each SheetName In VBA.Split(BAR_SHEETS, ",")
             Missing = Missing & BarMissing(FindSheet(VBA.CStr(SheetName)))
             If Not TriangleRunsToggle(FindSheet(VBA.CStr(SheetName)), NAV_TOGGLE_HIDE) Or _
                 Not TriangleRunsToggle(FindSheet(VBA.CStr(SheetName)), NAV_TOGGLE_SHOW) Then
@@ -993,7 +1005,7 @@ Private Sub CaseNavigationBar()
         TEST_Harness.AssertEqualText "navigation-bar-on-every-sheet", vbNullString, Missing
         TEST_Harness.AssertEqualText "triangles-run-the-toggle", vbNullString, WrongMacro
     'Hide the bar with the triangle of the first sheet
-        Set Sheet = FindSheet(VBA.Left$(VBA.CStr(ALL_SHEETS), VBA.InStr(1, ALL_SHEETS, ",", vbBinaryCompare) - 1))
+        Set Sheet = FindSheet(VBA.Left$(VBA.CStr(BAR_SHEETS), VBA.InStr(1, BAR_SHEETS, ",", vbBinaryCompare) - 1))
         M_Main.gSilent = True
         ClickButton Sheet, RequireButton(Sheet, NAV_TOGGLE_HIDE, vbNullString, PROC_NAME)
         TEST_Harness.AssertEqualText "click-hide-hides-the-bar", vbNullString, BarProblems(False)
@@ -1016,6 +1028,101 @@ CaseFailed:
     'Record the unexpected error first, while the error is still the live one
         TEST_Harness.RecordCaseError
     'Show the bar, put silent mode, the application state and the sheet back, ignoring a failure
+        On Error Resume Next
+        RestoreWorkbook
+
+End Sub
+
+Private Sub CaseCoverNotice()
+
+'
+'------------------------------------------------------------------------------
+'                     CHECK THE MACRO NOTICE OF THE COVER
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Opening shows the Cover without its macro notice; a save shows the
+'   notice, and the end of the save hides it again, the workbook's Saved
+'   flag kept (#423). 4 assertions.
+'
+' WHY THIS EXISTS
+'   The notice says that macros are disabled: it must be hidden while they
+'   run and saved shown, for a reader without them. Only Excel can hide a
+'   row of the protected Cover from a macro.
+'
+' INPUTS
+'   None
+'
+' RETURNS
+'   Nothing
+'
+' BEHAVIOR
+'   Calls M_Main.OpenOnCover, as Auto_Open does, and reads the active sheet
+'   and the notice; then M_Main.CoverNoticeBeforeSave and
+'   CoverNoticeAfterSave, as ThisWorkbook does around a save, reading the
+'   notice after each and the Saved flag at the end. The workbook is not
+'   saved.
+'
+' ERROR POLICY
+'   An unexpected error is recorded as an error of the case, then silent
+'   mode, the application state and the active sheet are put back.
+'
+' DEPENDENCIES
+'   M_Main.OpenOnCover, CoverNoticeShown, CoverNoticeBeforeSave,
+'   CoverNoticeAfterSave; TEST_Harness.
+'
+' NOTES
+'   With macros disabled none of this runs: the notice shows as saved, which
+'   is looked at by hand in the Excel run.
+'
+' UPDATED
+'   2026-12-28
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' DECLARE
+'------------------------------------------------------------------------------
+    Const PROC_NAME     As String = "TEST_Buttons.CaseCoverNotice"
+
+    Dim WasSaved        As Boolean  'The Saved flag before the case
+
+'------------------------------------------------------------------------------
+' INITIALIZE
+'------------------------------------------------------------------------------
+    'Record an unexpected error as an error of the case
+        On Error GoTo CaseFailed
+
+'------------------------------------------------------------------------------
+' RUN CASE
+'------------------------------------------------------------------------------
+    'Start the case
+        TEST_Harness.BeginCase "cover-notice"
+        WasSaved = ThisWorkbook.Saved
+    'Opening shows the Cover without the notice
+        M_Main.OpenOnCover
+        TEST_Harness.AssertEqualText "open-shows-the-cover", COVER_SHEET, ActiveSheet.Name
+        TEST_Harness.AssertTrue "open-hides-the-notice", Not M_Main.CoverNoticeShown(), "The notice row is shown"
+    'A save shows it, and the end of the save hides it again
+        M_Main.CoverNoticeBeforeSave
+        TEST_Harness.AssertTrue "save-shows-the-notice", M_Main.CoverNoticeShown(), "The notice row is hidden"
+        M_Main.CoverNoticeAfterSave
+        TEST_Harness.AssertEqualText "after-save-hides-it-saved-flag-kept", "False|" & VBA.CStr(WasSaved), _
+            VBA.CStr(M_Main.CoverNoticeShown()) & "|" & VBA.CStr(ThisWorkbook.Saved)
+    'Put the workbook back
+        RestoreWorkbook
+
+'------------------------------------------------------------------------------
+' EXIT PROCEDURE
+'------------------------------------------------------------------------------
+    'Exit before the error handler
+        Exit Sub
+
+'------------------------------------------------------------------------------
+' ERROR HANDLER
+'------------------------------------------------------------------------------
+CaseFailed:
+    'Record the unexpected error first, while the error is still the live one
+        TEST_Harness.RecordCaseError
+    'Put silent mode, the application state and the sheet back, ignoring a failure
         On Error Resume Next
         RestoreWorkbook
 
@@ -1240,10 +1347,11 @@ Private Function BarProblems( _
 '
 ' BEHAVIOR
 '   A shown bar has column A visible, both blocks and the hide triangle
-'   visible and the show triangle invisible; a hidden one the opposite.
+'   visible and the show triangle invisible; a hidden one the opposite. The
+'   Cover, without the bar, keeps column A visible in both.
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-28
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -1256,8 +1364,8 @@ Private Function BarProblems( _
 '------------------------------------------------------------------------------
 ' COMPARE
 '------------------------------------------------------------------------------
-    'Check column A and the four shapes of each sheet
-        For Each SheetName In VBA.Split(ALL_SHEETS, ",")
+    'Check column A and the four shapes of each sheet with the bar
+        For Each SheetName In VBA.Split(BAR_SHEETS, ",")
             Set Sheet = FindSheet(VBA.CStr(SheetName))
             InState = (Sheet.Columns(1).Hidden = Not Shown)
             InState = InState And (Sheet.Shapes("NavBarTop").Visible = Shown)
@@ -1266,6 +1374,8 @@ Private Function BarProblems( _
             InState = InState And (Sheet.Shapes(NAV_TOGGLE_SHOW).Visible = Not Shown)
             If Not InState Then BarProblems = BarProblems & SheetName & "; "
         Next SheetName
+    'The Cover keeps its column A, a margin, in both states
+        If FindSheet(COVER_SHEET).Columns(1).Hidden Then BarProblems = BarProblems & COVER_SHEET & "; "
 
 End Function
 

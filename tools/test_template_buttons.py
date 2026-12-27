@@ -24,9 +24,10 @@ XDR = "{http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing}"
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 RID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 
-TAB_ORDER = ["Home", "Params", "NettingSets", "Transactions", "Dashboard", "Results", "Positions", "LegCalc",
+TAB_ORDER = ["Cover", "Home", "Params", "NettingSets", "Transactions", "Dashboard", "Results", "Positions", "LegCalc",
              "Checks", "BankNettingSets", "Reconciliation", "BankTransactions", "TransactionReconciliation",
              "ReconSummary", "TestCatalogue", "FormulaTest", "Basel_vs_CRR", "README"]
+BANNER_SHEETS = [sheet for sheet in TAB_ORDER if sheet != "Cover"]  # the Cover has no banner, button or bar (#423)
 NAVY, BLUE = "1F3864", "DDEBF7"  # BLUE: the light fill of a secondary command, with navy text
 HELP_BUTTON = "btn_Help"  # the shape no sheet has: the Ribbon's Sheet help runs ShowSheetHelp
 COMMANDS = (("btn_RunSFT", "RunSFT", "Run SFT", NAVY), ("btn_ValidateInputs", "ValidateInputs", "Validate inputs", NAVY),
@@ -133,7 +134,7 @@ class TemplateButtonTests(unittest.TestCase):
         styles = self.package.read("xl/styles.xml").decode("utf-8")
         formats = re.findall(r"<xf [^>]*?(?:/>|>.*?</xf>)", re.search(r"<cellXfs[^>]*>(.*?)</cellXfs>", styles, re.S).group(1),  # type: ignore[union-attr]
                              re.S)
-        for name in TAB_ORDER:
+        for name in BANNER_SHEETS:
             sheet = self.sheet(name)
             for blank in ("B1", "B2"):
                 self.assertIsNone(re.search(rf'<c r="{blank}"[^>]*t="s"', sheet), f"{name}: text in {blank}")
@@ -156,7 +157,7 @@ class TemplateButtonTests(unittest.TestCase):
             self.assertNotIn("<controls", self.sheet(name), name)
 
     def test_every_sheet_has_the_expected_shapes_with_their_macros(self) -> None:
-        for name in TAB_ORDER:
+        for name in BANNER_SHEETS:
             expected = (COMMAND_SHEETS | PRICE_SHEET).get(name, ())
             found = []
             for shape in self.drawing(name).iter(XDR + "sp"):
@@ -176,20 +177,20 @@ class TemplateButtonTests(unittest.TestCase):
             self.assertRegex(source, rf"\nPublic Sub {macro}\(\)\r?\n", macro)
 
     def test_shape_identifiers_are_unique_in_each_drawing(self) -> None:
-        for name in TAB_ORDER:
+        for name in BANNER_SHEETS:
             ids = re.findall(r'<xdr:cNvPr id="(\d+)"', self.package.read(drawing_of(self.package, self.parts[name])
                                                                          ).decode("utf-8"))
             self.assertEqual(len(ids), len(set(ids)), name)
 
     def test_no_sheet_has_a_help_button(self) -> None:
         # The help of a sheet is the Ribbon's Sheet help; a Help shape on the sheet would only repeat it.
-        for name in TAB_ORDER:
+        for name in BANNER_SHEETS:
             shapes = [shape_name(shape) for shape in self.drawing(name).iter(XDR + "sp")]
             self.assertNotIn(HELP_BUTTON, shapes, name)
             self.assertFalse([anchor for anchor in self.drawing(name) if anchor.tag == XDR + "absoluteAnchor"], name)
 
     def test_the_commands_sit_in_one_group_clear_of_the_title_and_the_frozen_columns(self) -> None:
-        for name in TAB_ORDER:
+        for name in BANNER_SHEETS:
             # The groups of the navigation bar (tools/navigation_bar.py) are not commands.
             groups = [anchor for anchor in self.drawing(name)
                       if anchor.find(f"{XDR}grpSp/{XDR}nvGrpSpPr/{XDR}cNvPr[@name='btn_Group']") is not None]
@@ -258,7 +259,7 @@ class TemplateButtonTests(unittest.TestCase):
         self.assertIn(f'<c r="D{title}"', sheet)  # the source
 
     def test_every_sheet_freezes_its_title_rows_so_that_the_buttons_never_scroll(self) -> None:
-        for name in TAB_ORDER:
+        for name in BANNER_SHEETS:
             pane = re.search(r'<pane [^>]*ySplit="(\d+)"', self.sheet(name))
             self.assertIsNotNone(pane, name)
             assert pane is not None

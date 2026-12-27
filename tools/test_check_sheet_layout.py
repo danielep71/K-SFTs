@@ -35,7 +35,7 @@ def rewrite(path: Path, part: str, change: Callable[[str], str]) -> None:
 class LayoutTest(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = Path(tempfile.mkdtemp(prefix="sheet-layout-"))
-        for path in (STANDARD, TEMPLATE):
+        for path in (STANDARD, TEMPLATE, "VERSION"):
             (self.folder / path).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / path, self.folder / path)
         with zipfile.ZipFile(ROOT / TEMPLATE) as package:
@@ -67,7 +67,7 @@ class LayoutTest(unittest.TestCase):
         self.assertIn("TAB_ORDER == layout.SHEET_ORDER", source)
         self.assertIn("layout.ONE_PAGE", source)
         self.assertIn("set_footer(layout.FOOTER)", source)
-        self.assertEqual(check_sheet_layout.ONE_PAGE, {"Home", "Dashboard", "ReconSummary"})
+        self.assertEqual(check_sheet_layout.ONE_PAGE, {"Cover", "Home", "Dashboard", "ReconSummary"})
 
     def test_sheet_order(self) -> None:
         def swap(data: dict[str, object]) -> None:
@@ -170,8 +170,9 @@ class PrintMacroTests(unittest.TestCase):
         self.assertNotIn("SelectedSheets", fit_all.group(1))
         # The header of the last run (#402): "&" doubled, written only when it changes
         self.assertIn('VBA.Replace$(PrintHeaderText(), "&", "&&")', fit_all.group(1))
-        self.assertIn("If Sheet.PageSetup.LeftHeader <> Header Then Sheet.PageSetup.LeftHeader = Header",
+        self.assertIn("If Sheet.Name <> SH_COVER And Sheet.PageSetup.LeftHeader <> Header Then",
                       fit_all.group(1))
+        self.assertIn("Sheet.PageSetup.LeftHeader = Header", fit_all.group(1))
         self.assertRegex(main, r"\r\nPublic Function PrintHeaderText\(\) As String\r\n")
 
     def test_the_print_area_of_readme_holds_its_picture(self) -> None:

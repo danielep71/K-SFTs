@@ -29,7 +29,9 @@ Option Explicit
 '   A change of the reporting currency leaves the FX table on the old one,
 '   so the workbook offers to rebase it. A lookup of closing prices still
 '   running at a save or a close is stopped, so that no price formula is
-'   saved and no timer runs in a closed workbook.
+'   saved and no timer runs in a closed workbook. The Cover's macro notice,
+'   hidden while macros run, is saved shown, for a reader without macros
+'   (#423).
 '
 ' INPUTS
 '   None at module level
@@ -38,7 +40,9 @@ Option Explicit
 '   Nothing at module level
 '
 ' BEHAVIOR
-'   Workbook_BeforeSave: M_Main.CancelPriceLookup.
+'   Workbook_BeforeSave: M_Main.CancelPriceLookup and
+'   M_Main.CoverNoticeBeforeSave.
+'   Workbook_AfterSave: M_Main.CoverNoticeAfterSave.
 '   Workbook_BeforeClose: M_Main.CancelPriceLookup and
 '   M_Ribbon.CancelTabActivation.
 '   Workbook_BeforePrint: M_Main.FitPrintAreas.
@@ -58,7 +62,7 @@ Option Explicit
 '   Daniele Penza
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-28
 '------------------------------------------------------------------------------
 
 
@@ -66,14 +70,15 @@ Private Sub Workbook_BeforeSave(ByVal SaveAsUI As Boolean, Cancel As Boolean)
 
 '
 '------------------------------------------------------------------------------
-'                      SAVE NO FORMULA OF A PRICE LOOKUP
+'           SAVE NO FORMULA OF A PRICE LOOKUP, AND THE MACRO NOTICE
 '------------------------------------------------------------------------------
 ' PURPOSE
 '   Stop a lookup of closing prices that is still running, putting back
-'   the rates it wrote, so that the price formulas are not saved.
+'   the rates it wrote, so that the price formulas are not saved; save the
+'   Cover's macro notice shown (#423).
 '
 ' UPDATED
-'   2026-12-12
+'   2026-12-28
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -81,6 +86,34 @@ Private Sub Workbook_BeforeSave(ByVal SaveAsUI As Boolean, Cancel As Boolean)
 '------------------------------------------------------------------------------
     'A lookup still running
         M_Main.CancelPriceLookup
+
+'------------------------------------------------------------------------------
+' SHOW THE NOTICE
+'------------------------------------------------------------------------------
+    'The notice that macros are disabled, for a reader without them
+        M_Main.CoverNoticeBeforeSave
+
+End Sub
+
+Private Sub Workbook_AfterSave(ByVal Success As Boolean)
+
+'
+'------------------------------------------------------------------------------
+'                         HIDE THE MACRO NOTICE AGAIN
+'------------------------------------------------------------------------------
+' PURPOSE
+'   Hide the Cover's macro notice again after a save that showed it, since
+'   macros are running (#423).
+'
+' UPDATED
+'   2026-12-28
+'------------------------------------------------------------------------------
+
+'------------------------------------------------------------------------------
+' HIDE THE NOTICE
+'------------------------------------------------------------------------------
+    'The notice shown for the save
+        M_Main.CoverNoticeAfterSave
 
 End Sub
 

@@ -571,7 +571,7 @@ Public Function RibbonSheet( _
 '   None
 '
 ' UPDATED
-'   2026-12-06
+'   2026-12-28
 '------------------------------------------------------------------------------
 
 '------------------------------------------------------------------------------
@@ -579,6 +579,8 @@ Public Function RibbonSheet( _
 '------------------------------------------------------------------------------
     'The code name of the sheet of each Go to control; none for any other control
         Select Case ControlId
+            Case "sfGoCover"
+                RibbonSheet = "shCover"
             Case "sfGo", "sfGoHome"
                 RibbonSheet = "shHome"
             Case "sfDashboard", "sfGoDashboard"

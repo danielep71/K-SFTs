@@ -1,7 +1,8 @@
 # 📐 Sheet layout standard
 
 Every sheet of the workbook template [`src/workbook/SFT_Template.xlsx`](../src/workbook/SFT_Template.xlsx) follows one layout
-([#340](https://github.com/danielep71/K-SFTs/issues/340)). This page states the standard and the inventory of the eighteen sheets against it.
+([#340](https://github.com/danielep71/K-SFTs/issues/340)). This page states the standard and the inventory of the sheets against it: eighteen at #340, and the Cover
+added first by [#423](https://github.com/danielep71/K-SFTs/issues/423).
 The measurable part of the standard is in [`tools/sheet-layout.json`](../tools/sheet-layout.json): `tools/build_template.py` reads the sheet
 order and the one-page sheets from it, and `tools/check_sheet_layout.py` checks the template against it in the `sheet-layout` gate of
 `python tools/check.py`. The check reads the template as XML; how a sheet looks in Excel is checked by hand in the Excel run.
@@ -13,8 +14,8 @@ from row 7), and the layout adapts to them, not the reverse.
 
 | Item | Standard | Checked |
 | --- | --- | --- |
-| Sheet order | Home; the input sheets; the output sheets; the reconciliation sheets, each bank sheet before its comparison; the test sheets; the reference sheets, README last | yes |
-| Tab color | By role: input `BF9000`, output `2E75B6`, test `548235`, home and reference `1F3864` | yes |
+| Sheet order | The Cover; Home; the input sheets; the output sheets; the reconciliation sheets, each bank sheet before its comparison; the test sheets; the reference sheets, README last | yes |
+| Tab color | By role: input `BF9000`, output `2E75B6`, test `548235`, cover, home and reference `1F3864` | yes |
 | Banner | Rows 1 to 3: the brand band (row 1), the title band with the sheet's buttons (row 2), a spare row (row 3) | buttons by `tools/test_template_buttons.py` |
 | Left margin | Column A holds the navigation bar (18 characters), column B the gutter of its hide/show triangle (2 characters), on every sheet ([#341](https://github.com/danielep71/K-SFTs/issues/341)); the content starts in column C | yes |
 | Hidden columns | One spare column after the last column of the sheet, every column after it hidden | no |
@@ -28,6 +29,7 @@ from row 7), and the layout adapts to them, not the reverse.
 | Validation messages | Every validated cell has an input message; every rule (a list, a range, a formula) has an error message too | yes |
 | Input shading | On NettingSets, Transactions and Params, a value the engine would reject is shaded light red (`FFC7CE`, text `9C0006`) by a conditional format, which also sees a pasted value: a repeated ID or code, a code outside its list, a currency outside the FX table, a value that is not a number, a date or a CQS where one is needed, a leg whose netting set is not on NettingSets. The rules, and the Checks message each matches, are in `tools/input_rules.py` (#372); a rule reads a table of another sheet through a workbook name (`FX_Codes`, `NettingSet_IDs`), since Excel does not open a conditional format that refers to another sheet; every input column the engine reads has a validation | yes, by the `input-rules` gate |
 | Printing | Landscape, one page wide; Home, Dashboard and ReconSummary on one page. The print area starts in column C, without the navigation bar and its gutter, and ends at the last filled row and column of the template, or the bottom of a picture; the other sheets repeat their rows down to the table header (the banner, for Params and README) on every page. With macros enabled, every print or print preview first ends the print area of every worksheet at its last row with a value or the bottom of its last picture (`ThisWorkbook.Workbook_BeforePrint`, `M_Main.FitPrintAreas`). Every page has the footer of `tools/sheet-layout.json`, in 8 points: file and sheet on the left, `Page n of N` in the centre, the print date and time on the right (#402). With macros enabled, the same print writes in the left header the state of the last run (`M_Main.PrintHeaderText`): `Reporting date yyyy-mm-dd \| REGULATORY \| Run yyyy-mm-dd hh:mm:ss` (WHAT-IF in place of REGULATORY), or why there are no results (`… stopped: no results`, `Inputs validated …`, `Outputs cleared …`, `No run yet`) | yes, the footer |
+| Cover | The first sheet and the one the template opens on, of the role `cover` ([#423](https://github.com/danielep71/K-SFTs/issues/423)), with rules of its own in place of the banner, the margin, the frozen panes, the header rows and the printing above: no banner and no navigation bar (it is listed in the bar's Start section of the other sheets); gridlines and headings off, zoom 100%, no frozen panes; columns A and B are margins of 26 px and the grid columns 12 px; a macro notice in row 2 (`Cover_Notice`), hidden by `M_Main.OpenOnCover` when macros run and saved shown; the version label of `VERSION`, the title, the subtitle and the regulatory basis; six key facts, formulas of workbook names only (`Cover_Status`): reporting date, reporting currency, regime, last run, E\* and VALID netting sets; links to Home, the Dashboard and README; *Entity* and *Classification*, the only unlocked cells (`Cover_Entity`, `Cover_Classification`); a mosaic of filled cells in shades of the navy, from a fixed seed. One landscape page from A1, without header or footer. Written by `tools/cover_sheet.py` | yes, the page rules by this gate and the content by `cover_sheet.problems` |
 | Protection | Every sheet protected, without a password. The input sheets also allow filtering, sorting and inserting rows; Reconciliation, TransactionReconciliation and Checks allow filtering: a sheet with a filter on its header allows filtering when protected (#373) | protection by this gate, options by `tools/build_template.py` |
 
 ## Inventory
@@ -36,6 +38,7 @@ The state of each sheet at #340: what differed from the standard, and whether it
 
 | Sheet | Role | Header rows | Frozen at | Difference | Outcome |
 | --- | --- | --- | --- | --- | --- |
+| Cover | cover | none | none | Added by #423, after #340 | Its own rules: see Cover above |
 | Home | home | none | C4 | Printed portrait | Fixed: landscape, one page |
 | Params | input | 5, 22, 61, 99 | C4 | Headers in 11 pt; printed portrait, not fitted | Fixed: 9 pt like the other input sheets; landscape, one page wide |
 | NettingSets | input | 6 | D7 | Printed portrait, not fitted | Fixed |
@@ -69,7 +72,7 @@ The departures that the issue listed, and how the standard settles them:
 - **Freeze panes keeping zero to four columns.** Settled: columns A and B on every sheet, plus at most two key columns where a row is read by
   its identifiers (NettingSets, Transactions and the output tables).
 - **Page orientation unset or portrait.** Fixed: every sheet prints landscape, one page wide.
-- **Sheet order.** The template already followed the order of the standard; the gate now keeps it.
+- **Sheet order.** The template already followed the order of the standard; the gate now keeps it. The Cover came first with #423.
 
 ## Changing the layout
 

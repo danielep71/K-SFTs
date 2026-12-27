@@ -8,6 +8,7 @@
   "max_key_columns": 2,
   "footer": "&L&8&F - &A&C&8Page &P of &N&R&8Printed &D &T",
   "roles": {
+    "cover": {"tab_color": "1F3864", "header_fill": "1F3864", "header_font_size": 9},
     "home": {"tab_color": "1F3864", "header_fill": "1F3864", "header_font_size": 9},
     "input": {"tab_color": "BF9000", "header_fill": "1F3864", "header_font_size": 9, "override_fill": "C00000"},
     "output": {"tab_color": "2E75B6", "header_fill": "2E75B6", "header_font_size": 10},
@@ -16,6 +17,7 @@
   },
   "groups": [
     {"name": "home", "sheets": [
+      {"name": "Cover", "role": "cover", "header_rows": [], "one_page": true},
       {"name": "Home", "role": "home", "header_rows": [], "one_page": true}
     ]},
     {"name": "input", "sheets": [
