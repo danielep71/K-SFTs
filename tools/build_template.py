@@ -970,14 +970,20 @@ def fp_number(block: str, two_d: bool = False) -> str:
 # Only the rows up to the last one in use are read, so that the cost follows the portfolio, not the 5,000
 # formatted rows: one cell per sheet, in row 5, counts them (all formatted rows when it cannot, an error value
 # in an input).
-FP_USED = {}
-for sheet, header, rows, width in (("NettingSets", HDR_NS, NS_ROWS, len(NS_COLS)),
-                                   ("Transactions", HDR_TX, TX_ROWS, len(TX_COLS) - 1)):
+FP_USED: dict[str, str] = {}
+
+
+def fp_used(sheet: str, header: int, rows: int, width: int) -> None:
+    """The cell counting the rows in use on an input sheet, down to its last formatted row."""
     whole = f"{sheet}!$C${header + 2}:${xl_col_to_name(1 + width)}${header + 1 + rows}"
-    FP_USED[sheet] = xl_rowcol_to_cell(4, FP_FIRST_COL + len(FP_USED), row_abs=True, col_abs=True)
-    res.write_formula(4, FP_FIRST_COL + len(FP_USED) - 1,
-                      f"=IFERROR(MAX(1,SUMPRODUCT(MAX((LEN({whole})>0)*(ROW({whole})-{header + 1})))),{rows})",
+    col = FP_FIRST_COL + len(FP_USED)
+    FP_USED[sheet] = xl_rowcol_to_cell(4, col, row_abs=True, col_abs=True)
+    res.write_formula(4, col, f"=IFERROR(MAX(1,SUMPRODUCT(MAX((LEN({whole})>0)*(ROW({whole})-{header + 1})))),{rows})",
                       None, rows)
+
+
+fp_used("NettingSets", HDR_NS, NS_ROWS, len(NS_COLS))
+fp_used("Transactions", HDR_TX, TX_ROWS, len(TX_COLS) - 1)
 
 
 def fp_column(sheet: str, header: int, rows: int, col: int) -> str:
