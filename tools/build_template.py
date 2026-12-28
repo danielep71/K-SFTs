@@ -1787,7 +1787,7 @@ COVER_CACHED: dict[str, object] = {
     "Reporting date": (dt.datetime.fromisoformat(P["AsOfDate"]) - dt.datetime(1899, 12, 30)).days,
     "Reporting currency": P["ReportingCcy"], "Regime": P["Regime"], "Last run": "No run yet",
     "E* of the VALID netting sets": "-", "VALID netting sets": "-"}
-cover_sheet.write(wb, SHEETS["Cover"], fmt, (ROOT / "VERSION").read_text(encoding="utf-8").strip(), COVER_CACHED)
+cover_sheet.write(wb, SHEETS["Cover"], fmt, ROOT, COVER_CACHED)
 
 # Code names, sh + noun (docs/VBA_HOUSE_STYLE.md). Without them Excel assigns
 # defaults when the VBA project is first opened, which the import script

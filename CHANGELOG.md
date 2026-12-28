@@ -309,6 +309,15 @@ without a release, and of *v1.0.0 - First supported release*, in progress.
   written by `tools/cover_sheet.py` and checked within the `sheet-layout`
   gate; the button suite gains a case on the notice (9 cases, 21
   assertions). The template has 19 sheets; no figure and no message changes.
+- The Cover takes the look of the owner's cover design (#428): its mosaic,
+  taken cell by cell (12,045 cells in 357 shades, rows 1 to 86, columns AZ to
+  GJ) and kept in `tools/cover-mosaic.txt` in place of a mosaic drawn from a
+  seed; its grid (columns of 11 px, rows of 13 px, one landscape page
+  A1:GK87); and its colours and sizes for the title, the subtitle and the
+  links. The key facts, the links and the two fields take two rows each, so
+  that the mosaic keeps its proportions, and the values of the key facts
+  reach column AX: *Last run* with its date and time was cut off. The
+  `sheet-layout` gate fails on a fill of the Cover other than the mosaic's.
 
 ### Changed
 

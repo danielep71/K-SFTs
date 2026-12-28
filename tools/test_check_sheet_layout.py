@@ -35,7 +35,7 @@ def rewrite(path: Path, part: str, change: Callable[[str], str]) -> None:
 class LayoutTest(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = Path(tempfile.mkdtemp(prefix="sheet-layout-"))
-        for path in (STANDARD, TEMPLATE, "VERSION"):
+        for path in (STANDARD, TEMPLATE, "VERSION", "tools/cover-mosaic.txt"):
             (self.folder / path).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / path, self.folder / path)
         with zipfile.ZipFile(ROOT / TEMPLATE) as package:
